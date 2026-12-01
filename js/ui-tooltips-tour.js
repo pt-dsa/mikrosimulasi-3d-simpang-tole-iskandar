@@ -133,13 +133,13 @@
     },
     {
       target: "#tourTargetToolbar",
-      title: "Pemilihan Skenario, Tahun & Kecepatan",
-      body: "Bandingkan langsung Alt 0 (Eksisting), Alt 1 (MRLL), Alt 2 Terpilih (Kanalisasi + APILL Green Wave 80 detik), hingga Alt 3 (Pelebaran Mayor) dari tahun dasar 2026 sampai 2041 pada jam puncak Pagi, Siang, atau Sore.",
+      title: "Skenario, Pencahayaan 3D, Tahun & Kecepatan",
+      body: "Bandingkan langsung Alt 0–3, atur Pencahayaan 3D (Siang Cerah / Senja / Malam PJU), tahun proyeksi 2026–2041, dan periode jam puncak langsung dari bilah perintah atas.",
     },
     {
-      target: "#tourTargetCamera",
-      title: "Navigasi Sudut Pandang & Preset Kamera 3D",
-      body: "Pilih sudut pandang 3D Isometrik, 2D Top-Down, atau fokus ke Simpang KSU, Segmen Yogya Depok, Simpang Raden Saleh, hingga mode 'Ikuti Kendaraan' untuk melihat pergerakan kendaraan khas Depok dari dekat.",
+      target: "#tourTargetMapNav",
+      title: "Kompas Arah Utara (U) & Mode Geser Layar",
+      body: "Klik ikon Kompas (U) kapan saja untuk mengembalikan orientasi Utara di Atas. Klik tombol Putar/Geser untuk beralih antara memutar 3D atau menggeser layar (Pan) dengan klik kiri mouse.",
     },
     {
       target: "#tourTargetApill",
