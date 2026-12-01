@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <script>
+    try {
+      var savedTheme = localStorage.getItem("sim3d-color-scheme");
+      document.querySelector('meta[name="color-scheme"]').content = savedTheme || "light";
+    } catch (e) {
+      document.querySelector('meta[name="color-scheme"]').content = "light";
+    }
+  </script>
+  <title>Mikrosimulasi Lalu Lintas 3D Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh</title>
+  <link rel="icon" type="image/png" href="./assets/logo_kota_depok.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Command Bar -->
+    <header class="topbar" id="tourTargetHeader">
+      <div class="brand">
+        <div class="brand-logo-wrap">
+          <img
+            src="./assets/logo_kota_depok.png"
+            alt="Logo Pemerintah Kota Depok"
+            class="brand-logo"
+            width="42"
+            height="54"
+          />
+        </div>
+        <div class="brand-text">
+          <h1>Mikrosimulasi Lalu Lintas 3D Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh</h1>
+          <p>BIDANG BINA MARGA - DINAS PEKERJAAN UMUM DAN PENATAAN RUANG KOTA DEPOK</p>
+        </div>
+      </div>
+
+      <div class="toolbar-controls" id="tourTargetToolbar">
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">
+            Skenario
+            <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan" data-tip="Membandingkan kondisi tanpa penanganan (Alt 0) terhadap tiga skenario usulan: Alt 1 (MRLL & Teluk Halte), Alt 2 Terpilih (Kanalisasi + APILL Green Wave 80 detik), dan Alt 3 (Pelebaran Mayor + Pembebasan Lahan)." aria-label="Informasi Skenario">i</button>
+          </span>
+          <select id="scenarioSelect" aria-label="Pilih Skenario">
+            <option value="alt0">Alt 0: Eksisting (Without Project)</option>
+            <option value="alt1">Alt 1: MRLL + Teluk Halte</option>
+            <option value="alt2" selected>Alt 2: Kanalisasi + APILL Green Wave [Terpilih]</option>
+            <option value="alt3">Alt 3: Pelebaran Mayor + Lahan</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">
+            Tahun
+            <button type="button" class="info-btn" data-tip-title="Tahun Proyeksi (15 Tahun)" data-tip="Mengatur pertumbuhan volume lalu lintas sesuai proyeksi PKJI 2023 (+2,8%/tahun) dari tahun dasar 2026 hingga tahun rencana 2041 untuk menguji ketahanan simpang." aria-label="Informasi Tahun">i</button>
+          </span>
+          <select id="yearSelect" aria-label="Pilih Tahun Proyeksi">
+            <option value="2026" selected>2026 (Dasar)</option>
+            <option value="2031">2031 (+5 Thn)</option>
+            <option value="2036">2036 (+10 Thn)</option>
+            <option value="2041">2041 (+15 Thn)</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">
+            Periode
+            <button type="button" class="info-btn" data-tip-title="Periode Jam Pengamatan" data-tip="Memilih intensitas arus sesuai profil jam puncak koridor dari data SSOT/Traffic Counting: Puncak Pagi (07:00), Siang (12:00), atau Puncak Sore (17:00)." aria-label="Informasi Periode">i</button>
+          </span>
+          <select id="periodSelect" aria-label="Pilih Periode Jam">
+            <option value="pagi">Puncak Pagi (07:00)</option>
+            <option value="siang">Siang (12:00)</option>
+            <option value="sore" selected>Puncak Sore (17:00)</option>
+          </select>
+        </div>
+
+        <div class="playback-group">
+          <button id="btnPlayPause" type="button" class="btn btn-primary" title="Jeda atau lanjutkan simulasi">Jeda</button>
+          <button id="btnReset" type="button" class="btn btn-neu" title="Atur ulang waktu & arus simulasi">Reset</button>
+          <select id="speedSelect" title="Kecepatan simulasi" aria-label="Kecepatan Simulasi">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="5">5x</option>
+            <option value="8">8x</option>
+          </select>
+        </div>
+
+        <div class="header-actions">
+          <button id="btnDashboard" type="button" class="btn btn-accent" aria-expanded="false" aria-controls="dashboardDrawer">
+            <span class="btn-ic" aria-hidden="true">&#9636;</span>
+            <span>Mini Dashboard</span>
+          </button>
+          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Data SSOT & Impor Traffic Counting">
+            <span class="sync-dot" id="headerSyncDot"></span>
+            <span>Data &amp; TC</span>
+          </button>
+          <button id="btnVissimExport" type="button" class="btn btn-teal" title="Unduh paket file siap-buka untuk PTV VISSIM">
+            <span>Ekspor VISSIM</span>
+          </button>
+          <button id="btnStartTour" type="button" class="btn btn-neu" title="Buka Panduan Tur Interaktif">
+            <span>Tur</span>
+          </button>
+          <button id="btnThemeToggle" type="button" class="btn btn-icon-neu" aria-label="Ganti Tema Terang atau Gelap" title="Ganti Light / Dark Mode">
+            <span class="theme-ic-sun" aria-hidden="true">&#9728;</span>
+            <span class="theme-ic-moon" aria-hidden="true">&#9790;</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace: Left Controls + 3D Viewport + Right Telemetry -->
+    <main class="workspace" id="mainWorkspace">
+      <!-- Left Panel -->
+      <aside class="panel panel-left" id="leftPanel">
+        <div class="panel-section" id="tourTargetCamera">
+          <div class="sec-head">
+            <h2>Preset Kamera 3D</h2>
+            <button type="button" class="info-btn" data-tip-title="Navigasi Sudut Pandang 3D" data-tip="Klik tombol untuk berpindah cepat ke titik strategis koridor sepanjang 261,99 m. Anda juga dapat menyeret mouse untuk memutar, klik kanan untuk menggeser, dan scroll untuk zoom." aria-label="Informasi Preset Kamera">i</button>
+          </div>
+          <div class="cam-grid">
+            <button type="button" class="btn-cam active" data-cam="iso">3D Isometrik</button>
+            <button type="button" class="btn-cam" data-cam="top">2D Top-Down</button>
+            <button type="button" class="btn-cam" data-cam="ksu">Simpang KSU</button>
+            <button type="button" class="btn-cam" data-cam="yogya">Segmen Yogya</button>
+            <button type="button" class="btn-cam" data-cam="rs">Raden Saleh</button>
+            <button type="button" class="btn-cam" data-cam="follow">Ikuti Kendaraan</button>
+          </div>
+        </div>
+
+        <div class="panel-section" id="tourTargetApill">
+          <div class="sec-head">
+            <h2>Kontrol APILL &amp; Green Wave</h2>
+            <button type="button" class="info-btn" data-tip-title="Koordinasi Lampu Lalu Lintas (ATCS)" data-tip="Desain Alt 2 menggunakan siklus seragam 80 detik (Hijau Mayor 42d + Kuning 3d + Merah Semua 2d + Hijau Minor 23d + Kuning 3d + Merah Semua 2d + Proteksi Pejalan Kaki 5d) dengan offset gelombang hijau 22 detik antara KSU dan Raden Saleh." aria-label="Informasi Kontrol APILL">i</button>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="chkApill" checked />
+            <span>Aktifkan APILL Terkoordinasi</span>
+          </label>
+          <div class="phase-breakdown" id="phaseBreakdown">
+            Siklus 80d: Mayor 42d | Minor 23d | Pejalan Kaki 5d
+          </div>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Waktu Siklus: <strong id="lblCycle">80 det</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Siklus APILL (S)" data-tip="Total durasi satu putaran lengkap seluruh fase lampu lalu lintas di setiap simpang. Standar desain Alt 2 adalah 80 detik." aria-label="Info Waktu Siklus">i</button>
+            </span>
+            <input type="range" id="rngCycle" min="60" max="110" step="5" value="80" />
+          </label>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Hijau Jl. Tole Iskandar: <strong id="lblGreenMain">42 det</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Waktu Hijau Mayor (WH)" data-tip="Durasi lampu hijau bagi arus utama Jl. Tole Iskandar. Sisa waktu siklus dialokasikan secara proporsional untuk Jl. KSU / Jl. Raden Saleh serta 5 detik proteksi pejalan kaki." aria-label="Info Hijau Mayor">i</button>
+            </span>
+            <input type="range" id="rngGreenMain" min="25" max="55" step="1" value="42" />
+          </label>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Offset Green Wave (KSU-RS): <strong id="lblOffset">22 det</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Offset Gelombang Hijau" data-tip="Selisih waktu penyalaan hijau antara Simpang KSU dan Simpang Raden Saleh (jarak 261,99 m). Nilai 22 detik menyelaraskan rombongan kendaraan pada kecepatan ~43 km/jam agar bebas antrean balik (spillback)." aria-label="Info Offset Green Wave">i</button>
+            </span>
+            <input type="range" id="rngOffset" min="0" max="45" step="1" value="22" />
+          </label>
+        </div>
+
+        <div class="panel-section" id="tourTargetFriction">
+          <div class="sec-head">
+            <h2>Arus &amp; Hambatan Samping</h2>
+            <button type="button" class="info-btn" data-tip-title="Sensitivitas Volume & Hambatan Samping" data-tip="Uji ketahanan koridor dengan menaikkan/menurunkan volume arus serta mensimulasikan tingkat gangguan pinggir jalan (angkot ngetem, parkir liar, keluar-masuk akses Yogya Depok)." aria-label="Informasi Arus dan Hambatan Samping">i</button>
+          </div>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Pengali Volume Arus: <strong id="lblVolScale">1,00x</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Pengali Beban Lalu Lintas" data-tip="Mengalikan volume lalu lintas dasar (misalnya 1,20x berarti +20% lebih padat dari kondisi normal) untuk simulasi beban puncak khusus atau akhir pekan." aria-label="Info Pengali Volume">i</button>
+            </span>
+            <input type="range" id="rngVolScale" min="0.5" max="1.5" step="0.05" value="1.0" />
+          </label>
+          <label class="slider-row">
+            <span class="slider-head">
+              <span>Hambatan Samping / Ngetem: <strong id="lblFriction">20%</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Tingkat Hambatan Samping" data-tip="Persentase gangguan sisi jalan (angkot berhenti mendadak dan akses keluar-masuk toko). Pada Alt 0 eksisting mencapai kelas Tinggi (skor 748), sedangkan Alt 1-3 turun 57% menjadi kelas Sedang (skor 322)." aria-label="Info Hambatan Samping">i</button>
+            </span>
+            <input type="range" id="rngFriction" min="0" max="100" step="5" value="20" />
+          </label>
+          <label class="ctrl-inline">
+            <span>Pencahayaan 3D</span>
+            <select id="lightSelect" aria-label="Pencahayaan Scene 3D">
+              <option value="day" selected>Siang Cerah (Light)</option>
+              <option value="sunset">Senja Sore</option>
+              <option value="night">Malam (PJU + Lampu)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="panel-section">
+          <div class="sec-head">
+            <h2>Overlay &amp; Komposisi Kendaraan</h2>
+            <button type="button" class="info-btn" data-tip-title="Lapisan Visual & 5 Golongan Kendaraan" data-tip="Atur tampilan label landmark, 1.109 massa bangunan 3D OSM, dan peta panas (heatmap) kepadatan antrean. Persentase 5 golongan kendaraan otomatis mengikuti data SSOT atau hasil Traffic Counting yang diimpor." aria-label="Informasi Overlay">i</button>
+          </div>
+          <label class="toggle-row"><input type="checkbox" id="chkLabels" checked /><span>Label Landmark &amp; Simpang</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Massa Bangunan 3D OSM (1.109)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkHeatmap" /><span>Indikator Antrean &amp; Kepadatan</span></label>
+          <div class="legend-mini" id="vehicleLegend">
+            <div><span class="dot sm"></span>Sepeda Motor (<strong id="legSm">54,0%</strong>)</div>
+            <div><span class="dot mp"></span>Mobil Pribadi / MPV (<strong id="legMp">36,0%</strong>)</div>
+            <div><span class="dot au"></span>Angkot Depok (<strong id="legAu">6,0%</strong>)</div>
+            <div><span class="dot kb"></span>Truk / Kend. Berat (<strong id="legKb">3,7%</strong>)</div>
+            <div><span class="dot bus"></span>Bus Biskita Trans Depok (<strong id="legBus">0,3%</strong>)</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 3D WebGL Canvas Stage -->
+      <section class="viewport-wrap" id="tourTargetViewport">
+        <canvas id="simCanvas"></canvas>
+        <div id="labelLayer" class="label-layer"></div>
+
+        <!-- Panel Collapse Handles -->
+        <button type="button" id="btnToggleLeft" class="panel-collapse-btn left" title="Sembunyikan/tampilkan panel kontrol kiri" aria-label="Toggle Panel Kiri">&#9664;</button>
+        <button type="button" id="btnToggleRight" class="panel-collapse-btn right" title="Sembunyikan/tampilkan panel telemetri kanan" aria-label="Toggle Panel Kanan">&#9654;</button>
+
+        <!-- Top Status & Live Sync Notice -->
+        <div class="data-badge" id="dataStatusBadge">
+          <span class="status-pill-dot" id="statusPillDot"></span>
+          <span id="dataStatusText">Basis Data: Estimasi Sekunder Tervalidasi (2026) | Model: IDM + Wiedemann-74 | Jarak: 261,99 m</span>
+          <span class="fps-chip" id="lblFps">60 FPS</span>
+        </div>
+
+        <!-- Floating HUD bottom-left -->
+        <div class="hud-bottom" id="tourTargetHud">
+          <div class="hud-chip">
+            <span class="hud-lbl">Waktu Simulasi</span>
+            <strong id="lblSimTime">00:00:00</strong>
+          </div>
+          <div class="hud-chip">
+            <span class="sig-dot" id="dotKsuMain"></span>
+            <span>KSU: <strong id="lblSigKsu">HIJAU</strong></span>
+          </div>
+          <div class="hud-chip">
+            <span class="sig-dot" id="dotRsMain"></span>
+            <span>Raden Saleh: <strong id="lblSigRs">HIJAU</strong></span>
+          </div>
+          <div class="hud-chip ped-chip" id="pedPhaseBadge" hidden>
+            <span class="ped-ic" aria-hidden="true">&#128694;</span>
+            <strong id="lblPedPhase">PROTEKSI PEJALAN KAKI</strong>
+          </div>
+          <div class="hud-chip spillback-badge" id="spillbackBadge">
+            <span>Spillback: <strong id="lblSpillback">AMAN</strong></span>
+            <button type="button" class="info-btn info-sm" data-tip-title="Status Antrean Balik (Spillback)" data-tip="Memantau apakah panjang antrean kendaraan mendekati jarak antar simpang 261,99 m. Jika antrean melebihi ruang tampung, terjadi penguncian koridor (gridlock)." aria-label="Info Spillback">i</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Panel: Telemetry & SSOT Benchmark -->
+      <aside class="panel panel-right" id="rightPanel">
+        <div class="panel-section" id="tourTargetTelemetry">
+          <div class="sec-head">
+            <h2>Telemetri Simulasi Langsung</h2>
+            <button type="button" class="info-btn" data-tip-title="Indikator Kinerja Real-Time" data-tip="Metrik kinerja lalu lintas yang dihitung secara langsung setiap detik dari pergerakan seluruh kendaraan pada model 3D koridor simpang ganda." aria-label="Informasi Telemetri">i</button>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-head">Kendaraan Aktif <button type="button" class="info-btn info-xs" data-tip-title="Kendaraan Aktif di Koridor" data-tip="Jumlah kendaraan 3D yang sedang melintas di dalam jaringan simulasi sepanjang 840 m pada detik ini." aria-label="Info Kendaraan Aktif">i</button></span>
+              <strong id="kpiActive">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-head">Throughput (/jam) <button type="button" class="info-btn info-xs" data-tip-title="Keluaran Arus (Throughput)" data-tip="Perkiraan jumlah kendaraan per jam yang berhasil melintasi koridor simpang ganda secara lancar pada skenario aktif." aria-label="Info Throughput">i</button></span>
+              <strong id="kpiThroughput">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-head">Kecepatan Rata-rata <button type="button" class="info-btn info-xs" data-tip-title="Kecepatan Perjalanan Rata-Rata" data-tip="Kecepatan rata-rata seluruh kendaraan di koridor (km/jam). Makin tinggi berarti arus makin lancar." aria-label="Info Kecepatan">i</button></span>
+              <strong id="kpiSpeed">0,0 km/j</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-head">Tundaan Rata-rata <button type="button" class="info-btn info-xs" data-tip-title="Tundaan Kendaraan (detik)" data-tip="Rata-rata waktu berhenti atau merayap yang dialami kendaraan di simpang. Menjadi dasar penentuan Tingkat Pelayanan (LOS) sesuai Permenhub PM 96/2015." aria-label="Info Tundaan">i</button></span>
+              <strong id="kpiDelay">0,0 det</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-head">Antrean KSU <button type="button" class="info-btn info-xs" data-tip-title="Panjang Antrean Simpang KSU" data-tip="Estimasi panjang antrean kendaraan di pendekat Simpang Jl. Tole Iskandar - Jl. KSU (meter)." aria-label="Info Antrean KSU">i</button></span>
+              <strong id="kpiQueueKsu">0 m</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-head">Antrean Raden Saleh <button type="button" class="info-btn info-xs" data-tip-title="Panjang Antrean Simpang Raden Saleh" data-tip="Estimasi panjang antrean kendaraan di pendekat Simpang Jl. Tole Iskandar - Jl. Raden Saleh (meter)." aria-label="Info Antrean Raden Saleh">i</button></span>
+              <strong id="kpiQueueRs">0 m</strong>
+            </div>
+          </div>
+          <div class="los-banner" id="losBanner">
+            <span class="los-lbl-wrap">
+              <span>Tingkat Pelayanan (LOS) Simulasi</span>
+              <button type="button" class="info-btn info-xs" data-tip-title="Klasifikasi LOS (PM 96/2015)" data-tip="A (<5d sangat lancar), B (5-15d lancar), C (15-25d cukup lancar), D (25-40d mulai padat), E (40-60d jenuh), F (>60d macet parah)." aria-label="Info LOS">i</button>
+            </span>
+            <strong id="losGrade">B</strong>
+          </div>
+        </div>
+
+        <div class="panel-section">
+          <div class="sec-head">
+            <h2>Grafik Kecepatan &amp; Antrean Live</h2>
+            <button type="button" class="info-btn" data-tip-title="Tren Telemetri Berjalan" data-tip="Kurva hijau-toska menunjukkan fluktuasi kecepatan rata-rata (km/jam), sedangkan kurva oranye-amber menunjukkan puncak panjang antrean (meter) secara real-time." aria-label="Informasi Grafik Live">i</button>
+          </div>
+          <canvas id="liveChart" width="296" height="108"></canvas>
+        </div>
+
+        <div class="panel-section" id="tourTargetSsot">
+          <div class="sec-head">
+            <h2>Benchmark SSOT (PKJI 2023)</h2>
+            <button type="button" class="info-btn" data-tip-title="Data Acuan Terverifikasi (SSOT)" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) yang disinkronkan otomatis dari basis data kajian terbaru." aria-label="Informasi Benchmark SSOT">i</button>
+          </div>
+          <div class="ssot-subtabs" role="tablist" aria-label="Pilihan Simpang Benchmark">
+            <button type="button" class="mini-tab active" data-ssot-node="rs" role="tab" aria-selected="true">Raden Saleh</button>
+            <button type="button" class="mini-tab" data-ssot-node="ksu" role="tab" aria-selected="false">Simpang KSU</button>
+            <button type="button" class="mini-tab" data-ssot-node="ruas" role="tab" aria-selected="false">6 Ruas</button>
+          </div>
+          <div id="ssotBox" class="ssot-box">Memuat data SSOT...</div>
+        </div>
+
+        <div class="panel-section actions-row" id="tourTargetExports">
+          <button id="btnExportCsv" type="button" class="btn btn-neu">Ekspor CSV</button>
+          <button id="btnSnapshot" type="button" class="btn btn-primary">Simpan PNG 3D</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Animated Slide-Up Mini Dashboard Drawer (2G) -->
+  <section
+    id="dashboardDrawer"
+    class="dashboard-drawer"
+    aria-label="Mini Dashboard Analitik Studi Kelayakan"
+    aria-hidden="true"
+  >
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <div class="drawer-grip" aria-hidden="true"></div>
+        <h2>Mini Dashboard Analitik — Studi Kelayakan Simpang Ganda (2026–2041)</h2>
+        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan seluruh indikator kunci PKJI 2023, kinerja 6 ruas jalan, profil arus 24 jam, RAB & kelayakan ekonomi (NPV/BCR/IRR/Sensitivitas), serta Evaluasi Multikriteria (MCA) secara dinamis sementara simulasi 3D tetap berjalan di latar." aria-label="Info Mini Dashboard">i</button>
+      </div>
+      <div class="drawer-controls">
+        <button type="button" id="btnDrawerDock" class="btn btn-neu btn-sm" title="Ubah posisi drawer (Bawah / Kanan)">Mode Samping</button>
+        <button type="button" id="btnDrawerExpand" class="btn btn-neu btn-sm" title="Perluas atau perkecil ukuran drawer">Perluas</button>
+        <button type="button" id="btnDrawerClose" class="btn btn-primary btn-sm" aria-label="Tutup Mini Dashboard">Tutup</button>
+      </div>
+    </div>
+
+    <div class="drawer-tabs" role="tablist" aria-label="Tab Analitik Mini Dashboard">
+      <button type="button" class="dash-tab active" data-tab="proyeksi" role="tab" aria-selected="true">Proyeksi 2026–2041 (RS &amp; KSU)</button>
+      <button type="button" class="dash-tab" data-tab="ruas" role="tab" aria-selected="false">6 Ruas &amp; Hambatan Samping</button>
+      <button type="button" class="dash-tab" data-tab="traffic" role="tab" aria-selected="false">Arus 24 Jam &amp; 5 Golongan</button>
+      <button type="button" class="dash-tab" data-tab="ekonomi" role="tab" aria-selected="false">RAB, Ekonomi &amp; Sensitivitas</button>
+      <button type="button" class="dash-tab" data-tab="mca" role="tab" aria-selected="false">MCA &amp; Perlengkapan Jalan</button>
+    </div>
+
+    <div class="drawer-body" id="dashboardBody">
+      <!-- Populated dynamically by js/ui-dashboard.js -->
+    </div>
+  </section>
+
+  <!-- Modal Dialog: Live Data Sync & Traffic Counting Importer (2F) -->
+  <dialog id="dataSyncDialog" class="neu-dialog" closedby="any" aria-labelledby="dataSyncTitle">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap">
+        <h1 id="dataSyncTitle">Sinkronisasi Data SSOT &amp; Impor Traffic Counting</h1>
+        <button type="button" class="info-btn" data-tip-title="Mekanisme Auto-Update Data" data-tip="WebApp membaca data JSON hasil ekspor Excel SSOT secara langsung. Anda juga dapat mengunggah berkas CSV/JSON hasil pencacahan YOLO-OpenCV (counts_15min.csv) atau survei manual untuk langsung menguji skenario arus baru tanpa mengubah kode." aria-label="Info Data Sync">i</button>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <div class="sync-status-grid" id="syncStatusGrid">
+        <div class="sync-stat">
+          <span>Sumber Data Aktif</span>
+          <strong id="syncSourceLabel">SSOT Baseline 2026</strong>
+        </div>
+        <div class="sync-stat">
+          <span>Versi / Hash Data</span>
+          <strong id="syncVersionHash">-</strong>
+        </div>
+        <div class="sync-stat">
+          <span>Pembaruan Terakhir</span>
+          <strong id="syncTimestamp">-</strong>
+        </div>
+        <div class="sync-stat">
+          <span>Arus Puncak Aktif</span>
+          <strong id="syncPeakFlow">3.960 kend/jam</strong>
+        </div>
+      </div>
+
+      <div class="sync-actions-bar">
+        <label class="toggle-row">
+          <input type="checkbox" id="chkAutoPoll" checked />
+          <span>Auto-Sync berkala (cek pembaruan SSOT tiap 15 detik)</span>
+        </label>
+        <div class="sync-btn-pair">
+          <button type="button" id="btnReloadSsot" class="btn btn-primary btn-sm">Muat Ulang Data SSOT</button>
+          <button type="button" id="btnResetBaseline" class="btn btn-neu btn-sm" hidden>Kembalikan ke Baseline SSOT</button>
+        </div>
+      </div>
+
+      <div class="dropzone" id="tcDropzone" tabindex="0" role="button" aria-label="Unggah berkas CSV atau JSON Traffic Counting">
+        <div class="dropzone-ic" aria-hidden="true">&#8682;</div>
+        <p class="dropzone-title">Tarik &amp; Lepas Berkas Traffic Counting (CSV / JSON) atau Klik untuk Memilih</p>
+        <p class="dropzone-sub">
+          Mendukung: <code>counts_15min.csv</code> (output pipeline YOLO <code>scripts/traffic_cv/</code>),
+          <code>vissim_hourly_profile_2026.csv</code> (profil 24 jam SM/MP/AU/Bus/KB), atau <code>ssot_sim_data.json</code>.
+        </p>
+        <input type="file" id="tcFileInput" accept=".csv,.json,text/csv,application/json" hidden />
+      </div>
+
+      <div class="tc-sample-row">
+        <span>Ingin langsung mencoba?</span>
+        <button type="button" id="btnDownloadSampleTc" class="btn btn-neu btn-sm">Unduh Template CSV Traffic Counting</button>
+      </div>
+
+      <div id="tcImportResult" class="tc-import-result" hidden></div>
+    </div>
+  </dialog>
+
+  <!-- Modal Dialog: PTV VISSIM Exporter (2I) -->
+  <dialog id="vissimDialog" class="neu-dialog" closedby="any" aria-labelledby="vissimDialogTitle">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap">
+        <h1 id="vissimDialogTitle">Ekspor Paket Siap-Buka PTV VISSIM</h1>
+        <button type="button" class="info-btn" data-tip-title="Paket Kompatibel PTV VISSIM" data-tip="Menghasilkan berkas jaringan XML .inpx valid (Links, Connectors, Vehicle Compositions 5 golongan, Vehicle Inputs, Routing Decisions 8 lengan, Signal Controllers 80d + offset Green Wave, & Wiedemann-74) beserta CSV volume dan panduan impor." aria-label="Info Ekspor VISSIM">i</button>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <p class="dialog-lead">
+        Paket file dibangkitkan langsung dari parameter simulasi aktif saat ini sehingga dapat segera dibuka di <strong>PTV VISSIM</strong> (v2022–v2025) untuk validasi lanjutan maupun kalibrasi GEH.
+      </p>
+
+      <div class="vissim-summary-grid" id="vissimSummaryGrid">
+        <!-- Populated dynamically by js/vissim-exporter.js -->
+      </div>
+
+      <div class="vissim-files-list">
+        <h3>Isi Paket Unduhan (.ZIP)</h3>
+        <ul>
+          <li><code id="vissimInpxFilename">koridor_tole_iskandar_alt2_2026.inpx</code> — Jaringan 3D/2D XML lengkap (koordinat metrik koridor 261,99 m, 5 golongan, arus belok, APILL Green Wave, Wiedemann-74)</li>
+          <li><code>vissim_hourly_profile.csv</code> — Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>
+          <li><code>vissim_turning_volumes.csv</code> — Matriks pergerakan belok (BKi, Lurus, BKa) 8 pendekat Simpang KSU &amp; Raden Saleh</li>
+          <li><code>vissim_network_spec.json</code> — Spesifikasi parameter teknis, multi-seed, dan target kalibrasi GEH &lt; 5,0</li>
+          <li><code>README_IMPOR_VISSIM.txt</code> — Panduan praktis membuka file dan menjalankan simulasi di PTV VISSIM</li>
+        </ul>
+      </div>
+
+      <div class="dialog-footer-actions">
+        <button type="button" id="btnDownloadInpxOnly" class="btn btn-neu">Unduh .INPX Saja</button>
+        <button type="button" id="btnDownloadVissimZip" class="btn btn-teal">Unduh Paket Lengkap PTV VISSIM (.ZIP)</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Floating Tooltip Popover (2D - WCAG 1.4.13) -->
+  <div id="appTooltip" popover="hint" role="tooltip" class="neu-tooltip">
+    <strong id="appTooltipTitle"></strong>
+    <p id="appTooltipBody"></p>
+  </div>
+
+  <!-- Interactive Guided Tour Overlay (2E) -->
+  <div id="tourSpotlight" class="tour-spotlight" hidden aria-hidden="true"></div>
+  <dialog id="tourDialog" popover="manual" class="tour-dialog" aria-labelledby="tourStepTitle">
+    <div class="tour-head">
+      <span class="tour-badge" id="tourStepCounter">Langkah 1 / 9</span>
+      <button type="button" id="btnTourSkipTop" class="tour-close-x" aria-label="Lewati Panduan Tur">&times;</button>
+    </div>
+    <h2 id="tourStepTitle">Selamat Datang di Mikrosimulasi Lalu Lintas 3D</h2>
+    <p id="tourStepBody"></p>
+    <div class="tour-dots" id="tourDots" aria-hidden="true"></div>
+    <div class="tour-actions">
+      <button type="button" id="btnTourSkip" class="btn btn-neu btn-sm">Lewati</button>
+      <div class="tour-nav-right">
+        <button type="button" id="btnTourPrev" class="btn btn-neu btn-sm" hidden>Kembali</button>
+        <button type="button" id="btnTourNext" class="btn btn-primary btn-sm">Lanjutkan</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastBanner" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+  <!-- Vendor & Modular Application Scripts (100% Relative Paths for GitHub Pages) -->
+  <script src="./vendor/three.min.js"></script>
+  <script src="./vendor/OrbitControls.js"></script>
+  <script src="./js/ssot-store.js"></script>
+  <script src="./js/scene-world.js"></script>
+  <script src="./js/sim-engine.js"></script>
+  <script src="./js/ui-dashboard.js"></script>
+  <script src="./js/ui-tooltips-tour.js"></script>
+  <script src="./js/vissim-exporter.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
