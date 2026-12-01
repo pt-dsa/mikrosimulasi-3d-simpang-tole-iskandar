@@ -315,12 +315,15 @@
       const hamb = ssot.hambatan || [];
       const ht = ssot.hambatan_total || {};
       const dropPct = ht.skor_eksisting ? (((ht.skor_eksisting - ht.skor_terkelola) / ht.skor_eksisting) * 100).toFixed(1).replace(".", ",") : "57,0";
+      const maxRuas = ruas.reduce((best, r) => (!best || r.vc_ratio > best.vc_ratio ? r : best), null);
+      const maxVcText = maxRuas ? `${fmtId(maxRuas.vc_ratio, 3)} (LOS ${maxRuas.los})` : "0,802 (LOS D)";
+      const maxVcColor = maxRuas && maxRuas.vc_ratio >= 0.75 ? "var(--accent-amber, #D97706)" : "var(--accent-green)";
 
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>V/C Maksimum 6 Ruas (2026)</span><strong style="color:var(--accent-green)">0,521 (LOS A–C)</strong></div>
-            <div class="dash-kpi"><span>Diagnosis Akar Masalah</span><strong>Bottleneck di Simpang</strong></div>
+            <div class="dash-kpi"><span>V/C Maksimum 6 Ruas (2026)</span><strong style="color:${maxVcColor}">${maxVcText}</strong></div>
+            <div class="dash-kpi"><span>Diagnosis Akar Masalah</span><strong>Segmen 2/2-TT & Simpang Kritis</strong></div>
             <div class="dash-kpi"><span>Skor Hambatan Samping Eksisting</span><strong style="color:var(--accent-red)">${fmtId(ht.skor_eksisting, 1)} (${ht.kelas_eksisting})</strong></div>
             <div class="dash-kpi"><span>Setelah Penataan (Turun ${dropPct}%)</span><strong style="color:var(--accent-green)">${fmtId(ht.skor_terkelola, 1)} (${ht.kelas_terkelola})</strong></div>
           </div>

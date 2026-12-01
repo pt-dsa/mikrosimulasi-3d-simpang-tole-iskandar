@@ -335,7 +335,7 @@
           <tbody>${ruasRows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          Visual 3D: 2/2-TT real OSM/Street View | Kalibrasi SSOT 2/2-TT dijadwalkan di Tahap 3.
+          Terkalibrasi 2/2-TT real (OSM/Street View): Segmen Penghubung V/C = 0,802 (LOS D), selaras Dishub Depok.
         </div>`;
       return;
     }
