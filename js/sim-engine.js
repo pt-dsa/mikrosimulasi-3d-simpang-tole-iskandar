@@ -621,14 +621,14 @@
       }
     }
 
-    function isZebraClearOfVehicles(zm) {
+    function isZebraClearOfVehicles(zm, marginPerp = 13.0) {
       for (const v of state.vehicles) {
         if (!v._pos || !v.mesh.visible) continue;
         const dx = v._pos.x - zm.center.x;
         const dz = v._pos.z - zm.center.z;
         const alongD = Math.abs(dx * zm.along.x + dz * zm.along.z);
         const perpD = Math.abs(dx * zm.dir.x + dz * zm.dir.z);
-        if (alongD < zm.halfWidth + 3.8 && perpD < 13.0 && v.v > 0.7) return false;
+        if (alongD < zm.halfWidth + 3.8 && perpD < marginPerp && v.v > 0.7) return false;
       }
       return true;
     }
@@ -636,17 +636,17 @@
     function getZebraPedGreenWindow(zm, cfg) {
       if (zm.isPelicanMidblock) {
         if (cfg.scenario === "alt0" || cfg.scenario === "alt1") {
-          // Natural gap-crossing on flashing warning light at Yogya Depok (strictly clear of approaching vehicles!)
-          const clear = isZebraClearOfVehicles(zm);
+          // Natural gap-crossing on flashing warning light at Yogya Depok:
+          // Pedestrian steps off raised curb when immediate 6 m crossing zone is clear; approaching vehicles yield smoothly!
+          const clear = isZebraClearOfVehicles(zm, 6.0);
           return { green: clear, rem: clear ? 5.0 : 0 };
         }
         const sPel = getSignalState(state.simTime, cfg, "pelican", "midblock");
         return { green: sPel.pedActive, rem: sPel.pedRem };
       }
       if (!cfg.apillEnabled) {
-        // Alt 0/1 unsignalized: pedestrians cross naturally ONLY when the zebra corridor is verified clear!
-        const clear = isZebraClearOfVehicles(zm);
-        return { green: clear, rem: clear ? 4.5 : 0 };
+        // Alt 0/1 unsignalized: no formal zebra/pedestrian signal at KSU & Raden Saleh intersections
+        return { green: false, rem: 0 };
       }
       const sig = getSignalState(state.simTime, cfg, zm.node, zm.axis);
       if (sig.pedActive) return { green: true, rem: sig.pedRem };
@@ -660,6 +660,7 @@
         wRefs.warningFlashMat.color.setHex(flashOn ? 0xfacc15 : 0x5c4a08);
       }
 
+      const showAllCrossings = Boolean(cfg.apillEnabled);
       const zebraGreenState = {};
       for (const zm of (wRefs.zebraMeta || [])) {
         const zg = getZebraPedGreenWindow(zm, cfg);
@@ -670,13 +671,24 @@
 
       for (const ped of state.pedestrians) {
         const zm = ped.zm;
+        const isActiveCrossing = showAllCrossings || zm.isPelicanMidblock;
+        if (!isActiveCrossing) {
+          ped.mesh.visible = false;
+          ped.crossing = false;
+          ped.onAsphalt = false;
+          ped.u = ped.dirSign === 1 ? 0.0 : 1.0;
+          continue;
+        }
+        ped.mesh.visible = true;
+
         const totalSpan = Math.max(5.5, zm.pA.distanceTo(zm.pB));
         const zg = zebraGreenState[ped.zebraId] || { green: false, rem: 0 };
+        const clearMargin = showAllCrossings ? 13.0 : 6.0;
 
         if (!ped.crossing) {
           ped.waitTimer += dt;
           const timeNeeded = totalSpan / Math.max(1.2, ped.speedMs);
-          if (zg.green && zg.rem >= Math.min(timeNeeded * 0.6, 3.0) && ped.waitTimer >= ped.staggerDelay && isZebraClearOfVehicles(zm)) {
+          if (zg.green && zg.rem >= Math.min(timeNeeded * 0.6, 3.0) && ped.waitTimer >= ped.staggerDelay && isZebraClearOfVehicles(zm, clearMargin)) {
             ped.crossing = true;
           }
         }
@@ -989,6 +1001,7 @@
       reset,
       reseedForContext,
       step,
+      syncPedestrians: (cfg, wRefs) => updatePedestrians(0, cfg, wRefs),
       getSignalState: (cfg, nodeKey, axis) => getSignalState(state.simTime, cfg, nodeKey, axis),
       computePhaseDurations,
     };

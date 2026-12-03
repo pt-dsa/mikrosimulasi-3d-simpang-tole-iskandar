@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/scene-world.js — KAJIAN_2 v4.1 (Simpang Jl. Tole Iskandar - KSU - Raden Saleh)
    - Citra Satelit 1:1 UTM EPSG:32748 (Esri World Imagery Z19) + toggleable
-   - Poligon Aspal / Beton Rigid Barat KSU / Jalan Lokal / Sungai Sugutamu via Shapely unary_union
+   - Poligon Aspal Hotmix Seragam (Preservasi AC-BC/AC-WC Nov-Des 2026) / Jalan Lokal / Sungai Sugutamu
    - Ekstrusi Bangunan OSM Ear-Clipping (THREE.ShapeUtils.triangulateShape, MainRoadOverlaps=0)
    - Landmark Terverifikasi Google Maps & Street View (Jan 2024 + Audit Des 2026):
      Yogya Depok (fasad vertikal warna-warni + kanopi hijau), Gerbang Jl. Gema Pesona Estate
@@ -9,7 +9,10 @@
      (kubah bawang terakota-marun berpita emas + 1 menara persegi bertingkat di sisi barat),
      Masjid Jami' Al-Huda (menara ramping putih-krem kubah perak), SPBU Pertamina 34-16416
      (sisi selatan, kanopi merah-putih + totem + booth ATM), & Jembatan Sungai Sugutamu
-   - RHK Motor merah presisi + YBJ + Pad Trotoar Terangkat & Tactile Paving Kuning + Pelican Yogya
+   - Pemisahan Perlengkapan Jalan PM 13/2014 per Skenario:
+     Alt 0 (Eksisting): Warning Light Yogya + Rambu Peringatan dasar (tanpa APILL/zebra simpang)
+     Alt 1 (MRLL): + Rambu Larangan Parkir 25 m + Papan RPPJ Hijau + 2 Teluk Halte Biskita
+     Alt 2/3 (Rekomendasi): + APILL Green Wave + RHK Motor + YBJ + 7 Zebra/Tactile + Pelican Yogya
    ========================================================================== */
 (() => {
   "use strict";
@@ -25,7 +28,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     Procedural Seamless Textures (Asphalt, Rigid Concrete, YBJ, RHK, Signage)
+     Procedural Seamless Textures (Hotmix Asphalt, YBJ, RHK, Signage)
      ------------------------------------------------------------------------ */
   function makeAsphaltSeamlessTexture() {
     const cvs = document.createElement("canvas");
@@ -41,30 +44,6 @@
       ctx.fillStyle = `rgb(${v},${v + 4},${v + 8})`;
       ctx.fillRect(x, y, 2, 2);
     }
-    const tex = new THREE.CanvasTexture(cvs);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 4;
-    return tex;
-  }
-
-  function makeConcreteSeamlessTexture() {
-    const cvs = document.createElement("canvas");
-    cvs.width = 512;
-    cvs.height = 512;
-    const ctx = cvs.getContext("2d");
-    ctx.fillStyle = "#8a929c";
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 4500; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
-      const v = 122 + Math.floor(Math.random() * 26);
-      ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
-      ctx.fillRect(x, y, 2, 2);
-    }
-    ctx.fillStyle = "rgba(30, 41, 59, 0.32)";
-    for (let y = 0; y < 512; y += 128) ctx.fillRect(0, y, 512, 3);
-    for (let x = 0; x < 512; x += 256) ctx.fillRect(x, 0, 3, 512);
     const tex = new THREE.CanvasTexture(cvs);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -346,6 +325,9 @@
       centerDoubleYellowGroup: new THREE.Group(),
       ybjRhkGroup: new THREE.Group(),
       noParkingGroup: new THREE.Group(),
+      existingSignsGroup: new THREE.Group(),
+      mrllSignsGroup: new THREE.Group(),
+      alt2CrossingInfraGroup: new THREE.Group(),
       islandsGroup: new THREE.Group(),
       laybyGroup: new THREE.Group(),
       wideningGroup: new THREE.Group(),
@@ -415,24 +397,16 @@
     refs.localRoadGroup.visible = false;
     scene.add(refs.localRoadGroup);
 
-    // 4. SEAMLESS UNIFIED 2/2-TT ROAD SURFACE (Aspal + Beton Rigid Barat KSU per Street View!)
+    // 4. SEAMLESS UNIFIED 2/2-TT HOTMIX ASPHALT SURFACE (Preservasi Hotmix AC-BC/AC-WC Nov-Des 2026!)
+    // Seluruh Jl. Tole Iskandar (termasuk barat KSU hasil preservasi 2026), Jl. KSU, & Jl. Raden Saleh
+    // menggunakan permukaan aspal gelap realistis (TIDAK ada ruas berwarna putih menyilaukan).
     const texAsphalt = makeAsphaltSeamlessTexture();
     const unifiedAsphaltMat = new THREE.MeshStandardMaterial({
-      map: texAsphalt, roughness: 0.88, metalness: 0.04, side: THREE.DoubleSide,
+      map: texAsphalt, roughness: 0.90, metalness: 0.03, side: THREE.DoubleSide,
     });
     (geomData?.unified_road_polygons || []).forEach((pDict) => {
       const m = createUnifiedPolygonMesh(pDict, 0.058, unifiedAsphaltMat, 0.07);
       if (m) scene.add(m);
-    });
-
-    // Rigid Concrete slab west of Simpang KSU (exact Street View pavement transition!)
-    const texConcrete = makeConcreteSeamlessTexture();
-    const concreteMat = new THREE.MeshStandardMaterial({
-      map: texConcrete, roughness: 0.9, metalness: 0.02, side: THREE.DoubleSide,
-    });
-    (geomData?.tole_concrete_polygons || []).forEach((pDict) => {
-      const cm = createUnifiedPolygonMesh(pDict, 0.063, concreteMat, 0.065);
-      if (cm) scene.add(cm);
     });
 
     // Crisp Road Markings (White edge lines + Alt 0/1 faded/single white vs Alt 2/3 Double Yellow!)
@@ -514,11 +488,36 @@
     scene.add(refs.ybjRhkGroup);
 
     // 4C. Verified Pedestrian Crossings + Raised Concrete Sidewalk Waiting Pads + Tactile Paving!
+    // PENTING (Validasi Street View Jan 2024 & Kondisi Terkini 2026):
+    // - Pada Alt 0 (Eksisting) & Alt 1 (MRLL): TIDAK ADA lampu sinyal pejalan kaki & zebra cross di Simpang KSU/RS;
+    //   di depan Yogya Depok hanya ada 1 tiang Warning Light kuning berkedip eksisting di tepi utara!
+    // - Pada Alt 2 (Rekomendasi) & Alt 3: seluruh 7 zebra cross + pad trotoar tactile + lampu sinyal pejalan kaki AKTIF!
     const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
     const sidewalkPadMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.82 });
     const tactileMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 });
     const pedPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
     const pedHeadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+    refs.warningFlashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+    // Existing Street View 2-aspect yellow flashing warning light pole on North curb in front of Yogya Depok (ALWAYS visible!)
+    {
+      const yPoleSmp = toleHelper.sampleAtS(sYogyaOnTole + 3.0);
+      const northV = new THREE.Vector3(yPoleSmp.dir.z, 0, -yPoleSmp.dir.x);
+      const warnPos = yPoleSmp.pos.clone().addScaledVector(northV, 5.2);
+      const wGrp = new THREE.Group();
+      const wPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 4.2, 8), pedPoleMat);
+      wPost.position.y = 2.1;
+      const wBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.82, 0.32), pedHeadMat);
+      wBox.position.set(0, 3.85, 0);
+      const wL1 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), refs.warningFlashMat);
+      wL1.position.set(0.18, 4.02, 0);
+      const wL2 = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), refs.warningFlashMat);
+      wL2.position.set(-0.18, 3.68, 0);
+      wGrp.add(wPost, wBox, wL1, wL2);
+      wGrp.position.set(warnPos.x, 0, warnPos.z);
+      wGrp.rotation.y = rotYFromTangent(yPoleSmp.dir.x, yPoleSmp.dir.z);
+      refs.existingSignsGroup.add(wGrp);
+    }
 
     function addSidewalkPadAndPedSignal(zebraId, waitPos, alongZebra, perpRoad, isPelican) {
       const pad = new THREE.Group();
@@ -529,37 +528,25 @@
       pad.add(slab, guide);
       pad.position.set(waitPos.x, 0, waitPos.z);
       pad.rotation.y = rotYFromTangent(alongZebra.x, alongZebra.z);
-      scene.add(pad);
+      refs.alt2CrossingInfraGroup.add(pad);
 
-      // Compact Pedestrian Signal Pole on outer side of waiting bay
+      // Compact Pedestrian Signal Pole on outer side of waiting bay (ONLY Alt 2 & Alt 3!)
       const pGrp = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, isPelican ? 3.5 : 2.8, 8), pedPoleMat);
-      post.position.y = isPelican ? 1.75 : 1.4;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, isPelican ? 3.2 : 2.7, 8), pedPoleMat);
+      post.position.y = isPelican ? 1.6 : 1.35;
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.52, 0.26), pedHeadMat);
-      head.position.set(0, isPelican ? 2.85 : 2.55, 0);
+      head.position.set(0, isPelican ? 2.75 : 2.45, 0);
       const lensMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
       const lensF = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lensMat);
-      lensF.position.set(0.15, isPelican ? 2.85 : 2.55, 0);
+      lensF.position.set(0.15, isPelican ? 2.75 : 2.45, 0);
       const lensB = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lensMat);
-      lensB.position.set(-0.15, isPelican ? 2.85 : 2.55, 0);
+      lensB.position.set(-0.15, isPelican ? 2.75 : 2.45, 0);
       pGrp.add(post, head, lensF, lensB);
-
-      // Existing Street View 2-aspect yellow flashing warning light atop Yogya Depok pole!
-      if (isPelican) {
-        if (!refs.warningFlashMat) refs.warningFlashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-        const warnBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.65, 0.3), pedHeadMat);
-        warnBox.position.set(0, 3.55, 0);
-        const w1 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), refs.warningFlashMat);
-        w1.position.set(0, 3.7, 0.16);
-        const w2 = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), refs.warningFlashMat);
-        w2.position.set(0, 3.4, -0.16);
-        pGrp.add(warnBox, w1, w2);
-      }
 
       const polePos = waitPos.clone().addScaledVector(perpRoad, 1.35);
       pGrp.position.set(polePos.x, 0, polePos.z);
       pGrp.rotation.y = rotYFromTangent(alongZebra.x, alongZebra.z);
-      scene.add(pGrp);
+      refs.alt2CrossingInfraGroup.add(pGrp);
       if (!refs.pedSignalByZebra[zebraId]) refs.pedSignalByZebra[zebraId] = [];
       refs.pedSignalByZebra[zebraId].push(lensMat);
       refs.pedSignalMats.push(lensMat);
@@ -594,7 +581,7 @@
       }
       g.position.set(center.x, 0, center.z);
       g.rotation.y = rotYFromTangent(perpRoad.x, perpRoad.z);
-      scene.add(g);
+      refs.alt2CrossingInfraGroup.add(g);
 
       const waitA = pt(zc.waitA[0], zc.waitA[1], 0.081);
       const waitB = pt(zc.waitB[0], zc.waitB[1], 0.081);
@@ -619,6 +606,108 @@
         halfWidth: span * 0.5,
       });
     });
+
+    // 4D. 3D TRAFFIC SIGNS (PM 13/2014): Existing Warning Signs + Alt 1-3 No-Parking 25 m + RPPJ + Pelican Sign!
+    function makeTrafficSignBoard(kind) {
+      const cvs = document.createElement("canvas");
+      cvs.width = 128; cvs.height = 128;
+      const ctx = cvs.getContext("2d");
+      ctx.clearRect(0, 0, 128, 128);
+      if (kind === "no_park") {
+        // Standard Indonesian Larangan Parkir (Blue circle, red border & slash, white P)
+        ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.fillStyle = "#1d4ed8"; ctx.fill();
+        ctx.lineWidth = 14; ctx.strokeStyle = "#dc2626"; ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.font = "900 66px Calibri, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("P", 64, 68);
+        ctx.beginPath(); ctx.moveTo(26, 26); ctx.lineTo(102, 102); ctx.lineWidth = 13; ctx.strokeStyle = "#dc2626"; ctx.stroke();
+      } else if (kind === "warn_t") {
+        // Yellow diamond T-junction warning sign
+        ctx.save(); ctx.translate(64, 64); ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = "#facc15"; ctx.fillRect(-42, -42, 84, 84);
+        ctx.lineWidth = 6; ctx.strokeStyle = "#0f172a"; ctx.strokeRect(-42, -42, 84, 84);
+        ctx.restore();
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(58, 36, 12, 56); ctx.fillRect(36, 56, 30, 12);
+      } else if (kind === "pelican_info") {
+        // Blue square pedestrian crossing sign
+        ctx.fillStyle = "#0284c7"; ctx.fillRect(8, 8, 112, 112);
+        ctx.lineWidth = 6; ctx.strokeStyle = "#ffffff"; ctx.strokeRect(12, 12, 104, 104);
+        ctx.beginPath(); ctx.moveTo(64, 24); ctx.lineTo(104, 100); ctx.lineTo(24, 100); ctx.closePath();
+        ctx.fillStyle = "#ffffff"; ctx.fill();
+        ctx.fillStyle = "#0f172a"; ctx.font = "900 34px Calibri, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("PED", 64, 78);
+      }
+      return new THREE.CanvasTexture(cvs);
+    }
+
+    const texNoPark = makeTrafficSignBoard("no_park");
+    const texWarnT = makeTrafficSignBoard("warn_t");
+    const texPelInfo = makeTrafficSignBoard("pelican_info");
+    const signPoleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+
+    function addRoadsideSign(targetGroup, helper, sPos, sideSign, tex, reverseDir = false) {
+      const smp = helper.sampleAtS(Math.max(4, Math.min(helper.totalLen - 4, sPos)));
+      const travelDir = reverseDir ? smp.dir.clone().negate() : smp.dir.clone();
+      const leftV = new THREE.Vector3(travelDir.z, 0, -travelDir.x);
+      const pos = smp.pos.clone().addScaledVector(leftV, sideSign * 5.25);
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.75, 6), signPoleMat);
+      pole.position.y = 1.38;
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 0.85, 0.06),
+        [
+          signPoleMat, signPoleMat, signPoleMat, signPoleMat,
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+        ]
+      );
+      plate.position.y = 2.65;
+      g.add(pole, plate);
+      g.position.set(pos.x, 0, pos.z);
+      g.lookAt(pos.clone().sub(travelDir));
+      targetGroup.add(g);
+    }
+
+    function addRppjOverhead(targetGroup, helper, sPos, title, subtitle, reverseDir = false) {
+      const smp = helper.sampleAtS(Math.max(8, Math.min(helper.totalLen - 8, sPos)));
+      const travelDir = reverseDir ? smp.dir.clone().negate() : smp.dir.clone();
+      const leftV = new THREE.Vector3(travelDir.z, 0, -travelDir.x);
+      const pos = smp.pos.clone().addScaledVector(leftV, 5.4);
+      const g = new THREE.Group();
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 5.6, 8), signPoleMat);
+      post.position.y = 2.8;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 0.16), signPoleMat);
+      arm.position.set(2.2, 5.3, 0);
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(3.8, 1.3, 0.14),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture("#15803d", "#ffffff", title, subtitle) })
+      );
+      board.position.set(2.6, 5.2, 0.12);
+      g.add(post, arm, board);
+      g.position.set(pos.x, 0, pos.z);
+      g.lookAt(pos.clone().sub(travelDir));
+      targetGroup.add(g);
+    }
+
+    // Existing Warning Signs (Visible in Alt 0-3): T-junction warnings approaching KSU, Raden Saleh, & S-curve Baiturrahman
+    addRoadsideSign(refs.existingSignsGroup, toleHelper, sKsuOnTole - 58, 1, texWarnT, false);
+    addRoadsideSign(refs.existingSignsGroup, toleHelper, sRsOnTole + 56, 1, texWarnT, true);
+    addRoadsideSign(refs.existingSignsGroup, toleHelper, sRsOnTole + 95, 1, texWarnT, false);
+
+    // Alt 1-3 MRLL Signs: 8x No-Parking 25 m (P dicoret) + 2x RPPJ Hijau (KSU & Raden Saleh)
+    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sKsuOnTole - 28, 1, texNoPark, false);
+    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sKsuOnTole + 28, 1, texNoPark, true);
+    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sRsOnTole - 26, 1, texNoPark, false);
+    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sRsOnTole + 26, 1, texNoPark, true);
+    addRoadsideSign(refs.mrllSignsGroup, ksuHelper, ksuHelper.totalLen - 25, 1, texNoPark, false);
+    addRoadsideSign(refs.mrllSignsGroup, rsHelper, rsHelper.totalLen - 24, 1, texNoPark, false);
+    addRppjOverhead(refs.mrllSignsGroup, toleHelper, sKsuOnTole - 68, "SIMPANG KSU  |  RADEN SALEH", "Lurus: Simpangan  |  Kanan: Jl. KSU", false);
+    addRppjOverhead(refs.mrllSignsGroup, toleHelper, sRsOnTole + 68, "RADEN SALEH  |  KSU", "Lurus: Depok II  |  Kiri: Jl. Raden Saleh", true);
+
+    // Alt 2-3 Pelican Info Signs approaching Yogya Depok
+    addRoadsideSign(refs.alt2CrossingInfraGroup, toleHelper, sYogyaOnTole - 18, 1, texPelInfo, false);
+    addRoadsideSign(refs.alt2CrossingInfraGroup, toleHelper, sYogyaOnTole + 18, 1, texPelInfo, true);
+
+    scene.add(refs.existingSignsGroup, refs.mrllSignsGroup, refs.alt2CrossingInfraGroup);
 
     // 5. EXACT OSM BUILDING FOOTPRINTS (Ear-Clipping Concave Roof Triangulation — ZERO Roof Bugs!)
     const wallPos = [], wallNorm = [], wallCol = [];
@@ -1080,10 +1169,9 @@
       { text: "Jl. Raden Saleh", pos: pt(115, -135, 3.0), tier: "main", kind: "road" },
       { text: "Jl. Griya Depok Asri", pos: pt(-208, 66, 3.0), tier: "main", kind: "road" },
 
-      { text: "Pelican Crossing Yogya Depok", pos: pt(yogyaPelicanXY[0], yogyaPelicanXY[1], 6.5), tier: "detail", kind: "landmark" },
       { text: "Halte Biskita Raden Saleh II", pos: pt(-82, 19, 5.0), tier: "detail", kind: "landmark" },
       { text: "Halte Biskita Raden Saleh I", pos: pt(52, 13, 5.0), tier: "detail", kind: "landmark" },
-      { text: "Perkerasan Beton (Barat KSU)", pos: pt(-245, 22, 3.0), tier: "detail", kind: "road" },
+      { text: "RPPJ & Zona Larangan Parkir 25 m", pos: pt(-198, 22, 7.5), tier: "detail", kind: "road" },
       { text: "Gg. Setia II", pos: pt(72, -45, 2.6), tier: "detail", kind: "road" },
       { text: "Griya Asri Timur", pos: pt(89, 55, 2.6), tier: "detail", kind: "road" },
       { text: "Jl. Haji Bontong", pos: pt(200, -68, 2.6), tier: "detail", kind: "road" },
@@ -1125,10 +1213,13 @@
 
   function updateRoadMarkingStyle(worldRefs, scenario) {
     const isUpgraded = scenario === "alt2" || scenario === "alt3";
+    const hasMrll = scenario !== "alt0";
     worldRefs.centerSingleGroup.visible = !isUpgraded;
     worldRefs.centerDoubleYellowGroup.visible = isUpgraded;
     worldRefs.ybjRhkGroup.visible = isUpgraded;
-    worldRefs.noParkingGroup.visible = scenario !== "alt0";
+    worldRefs.noParkingGroup.visible = hasMrll;
+    worldRefs.mrllSignsGroup.visible = hasMrll;
+    worldRefs.alt2CrossingInfraGroup.visible = isUpgraded;
     worldRefs.pelicanGroup.visible = isUpgraded;
   }
 

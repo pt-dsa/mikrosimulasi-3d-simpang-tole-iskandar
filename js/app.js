@@ -611,33 +611,33 @@
     // 5 Verified Corridor Hotspots (User-Approved Q3!)
     const baseHotspots = [
       {
-        id: `${sc}_ksu`, num: 1, label: "Simpang KSU", area: "Titik 2 · Transisi Beton-Aspal",
+        id: `${sc}_ksu`, num: 1, label: "Simpang KSU", area: "Titik 2 · Preservasi Hotmix 2026",
         worldPos: pt(kx, ky, 8.2), camPos: [kx - 42, 50, -ky + 76], camTgt: [kx, 0, -ky],
         desc: sc === "alt0"
-          ? "Simpang-T 3 lengan tak bersinyal di peralihan beton rigid barat KSU dan aspal 2/2-TT; arus belok KSU memotong bebas arus mayor."
+          ? "Simpang-T 3 lengan tak bersinyal di atas aspal hotmix 2/2-TT (preservasi AC-BC/AC-WC Nov–Des 2026); belum ada APILL, zebra cross, maupun rambu larangan parkir—hanya rambu peringatan persimpangan."
           : sc === "alt1"
-            ? "Penertiban larangan parkir 25 m dan rambu MRLL tanpa APILL di Simpang KSU (hambatan samping turun, namun konflik prioritas masih ada)."
-            : `Master APILL ATCS (offset 0d, siklus ${CFG.cycleLen}d) + YBJ + RHK Motor + pulau kanalisasi ramping menjaga kelancaran hulu koridor.`,
+            ? "Pemasangan rambu Larangan Parkir 25 m (PM 13/2014) & papan RPPJ hijau tanpa APILL di Simpang KSU menurunkan hambatan samping, namun konflik prioritas masih terjadi."
+            : `Master APILL ATCS (offset 0d, siklus ${CFG.cycleLen}d) + YBJ + RHK Motor + zebra cross/trotoar tactile + RPPJ & pulau kanalisasi menjaga kelancaran hulu koridor.`,
         impact: `SSOT ${yrLbl}: DJ KSU = ${fmt(met.ksu.djEff, 3)} (LOS ${met.ksu.losEff}) | Tundaan ${fmt(met.ksu.tEff, 2)} det | Antrean ${fmt(met.ksu.qEff, 1)} m.`,
       },
       {
         id: `${sc}_yogya`, num: 2, label: "Yogya & Pelican", area: "Segmen Penghubung 261,99 m",
         worldPos: pt(yx, yy, 7.6), camPos: [yx, 44, -yy + 68], camTgt: [yx, 0, -yy - 8],
         desc: sc === "alt0"
-          ? "Depan gerbang bermedian Gema Pesona Estate & Yogya Depok: marka zebra cross pudar, hanya lampu warning kuning, angkot ngetem di tepi jalan."
+          ? "Depan gerbang bermedian Gema Pesona Estate & Yogya Depok: kondisi eksisting hanya dilengkapi tiang warning light kuning 2-aspek berkedip tanpa sinyal Pelican, sementara angkot ngetem di tepi jalan."
           : sc === "alt1"
-            ? "Penambahan 2 teluk halte Biskita (Raden Saleh I & II) & larangan berhenti menurunkan skor hambatan samping 57% (748 -> 322)."
-            : "Pembaruan Pelican Crossing midblock penuh + pad trotoar beton terangkat & tactile paving kuning + 2 teluk halte Biskita melindungi pejalan kaki.",
+            ? "Penambahan 2 teluk halte Biskita (Raden Saleh I & II) & rambu larangan berhenti 25 m menurunkan skor hambatan samping 57% (748 -> 322)."
+            : "Pembaruan Pelican Crossing midblock penuh (sinyal + rambu biru penyeberangan) + pad trotoar beton terangkat & tactile paving kuning + 2 teluk halte Biskita melindungi pejalan kaki.",
         impact: "Hambatan Samping Eksisting 748 (Tinggi) -> Terkelola 322 (Sedang, -57%) | 0 tabrakan pejalan kaki.",
       },
       {
         id: `${sc}_rs`, num: 3, label: "Raden Saleh / Mosta", area: "Titik 1 · Simpang Kritis",
         worldPos: pt(rx, ry, 8.2), camPos: [rx + 28, 48, -ry + 74], camTgt: [rx, 0, -ry],
         desc: sc === "alt0"
-          ? "T-junction tak bersinyal tepat di depan Mosta Furniture dengan kaki selatan Jl. Raden Saleh sempit (~5,5 m) tanpa marka, memicu antrean balik."
+          ? "T-junction tak bersinyal di depan Mosta Furniture (tanpa APILL & tanpa zebra cross/lampu pejalan kaki) dengan kaki selatan Jl. Raden Saleh sempit (~5,5 m), memicu antrean balik."
           : sc === "alt1"
-            ? "Penertiban parkir 25 m & marka bantu di mulut Jl. Raden Saleh meringankan gesekan namun belum memisahkan fase konflik belok kanan."
-            : `Slave APILL ATCS Green Wave (offset ${CFG.offsetSec}d) + RHK Motor + YBJ + pulau kanalisasi mengurai simpul paling kritis koridor.`,
+            ? "Pemasangan rambu Larangan Parkir 25 m, RPPJ hijau, & marka bantu di mulut Jl. Raden Saleh meringankan gesekan namun belum memisahkan fase konflik belok kanan."
+            : `Slave APILL ATCS Green Wave (offset ${CFG.offsetSec}d) + RHK Motor + YBJ + zebra cross/trotoar tactile + pulau kanalisasi mengurai simpul paling kritis koridor.`,
         impact: `SSOT ${yrLbl}: DJ RS = ${fmt(met.rs.djEff, 3)} (LOS ${met.rs.losEff}) | Tundaan ${fmt(met.rs.tEff, 2)} det | Antrean ${fmt(met.rs.qEff, 1)} m (<261,99 m).`,
       },
       {
@@ -879,6 +879,8 @@
     }
 
     window.SIM3D.World.updateRoadMarkingStyle(worldRefs, sc);
+    if (engine) engine.syncPedestrians(CFG, worldRefs);
+    if (engine) updateSignalVisuals();
     renderer.shadowMap.needsUpdate = true;
 
     document.getElementById("chkApill").checked = CFG.apillEnabled;
