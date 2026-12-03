@@ -1,7 +1,7 @@
 /* ==========================================================================
-   js/vissim-exporter.js
+   js/vissim-exporter.js — KAJIAN_2 v4.1 (Simpang Jl. Tole Iskandar - KSU - Raden Saleh)
    Generator Paket File Siap-Buka PTV VISSIM (.inpx XML + CSV + JSON + README)
-   Pure Client-Side ZIP Encoder (Zero CDN / Zero External Dependencies) (2I)
+   Pure Client-Side ZIP Encoder (STORE + IEEE CRC-32, Zero External Dependencies)
    ========================================================================== */
 (() => {
   "use strict";
@@ -16,16 +16,11 @@
       .replace(/"/g, "&quot;");
   }
 
-  /* ------------------------------------------------------------------------
-     Lightweight Standard ZIP (STORE method + IEEE CRC-32)
-     ------------------------------------------------------------------------ */
   const CRC_TABLE = (() => {
     const tbl = new Uint32Array(256);
     for (let n = 0; n < 256; n++) {
       let c = n;
-      for (let k = 0; k < 8; k++) {
-        c = (c & 1) ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      }
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
       tbl[n] = c >>> 0;
     }
     return tbl;
@@ -33,9 +28,7 @@
 
   function crc32(bytes) {
     let c = 0xffffffff;
-    for (let i = 0; i < bytes.length; i++) {
-      c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-    }
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
 
@@ -51,12 +44,11 @@
       const crc = crc32(dataBytes);
       const size = dataBytes.length;
 
-      // Local file header (30 bytes + name)
       const lh = new DataView(new ArrayBuffer(30));
       lh.setUint32(0, 0x04034b50, true);
       lh.setUint16(4, 20, true);
-      lh.setUint16(6, 0x0800, true); // UTF-8 filename flag
-      lh.setUint16(8, 0, true); // STORE
+      lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 0, true);
       lh.setUint16(10, 0, true);
       lh.setUint16(12, 0x5d81, true);
       lh.setUint32(14, crc, true);
@@ -64,10 +56,8 @@
       lh.setUint32(22, size, true);
       lh.setUint16(26, nameBytes.length, true);
       lh.setUint16(28, 0, true);
-
       localParts.push(new Uint8Array(lh.buffer), nameBytes, dataBytes);
 
-      // Central directory header (46 bytes + name)
       const ch = new DataView(new ArrayBuffer(46));
       ch.setUint32(0, 0x02014b50, true);
       ch.setUint16(4, 20, true);
@@ -86,7 +76,6 @@
       ch.setUint16(36, 0, true);
       ch.setUint32(38, 0, true);
       ch.setUint32(42, offset, true);
-
       centralParts.push(new Uint8Array(ch.buffer), nameBytes);
       offset += 30 + nameBytes.length + size;
     }
@@ -102,14 +91,9 @@
     eocd.setUint32(16, offset, true);
     eocd.setUint16(20, 0, true);
 
-    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd.buffer)], {
-      type: "application/zip",
-    });
+    return new Blob([...localParts, ...centralParts, new Uint8Array(eocd.buffer)], { type: "application/zip" });
   }
 
-  /* ------------------------------------------------------------------------
-     Valid PTV VISSIM .inpx XML Builder
-     ------------------------------------------------------------------------ */
   function buildInpxXml(cfg) {
     const ssot = window.SIM3D.SSOT.ssot || {};
     const comp = window.SIM3D.SSOT.getComposition();
@@ -117,7 +101,6 @@
     const phase = window.SIM3D.Engine.computePhaseDurations(cfg.cycleLen, cfg.greenMain);
     const hasSignals = cfg.apillEnabled;
 
-    // Proportional approach inputs (veh/h) matching corridor split
     const volEB = Math.round(demandHr * 0.39);
     const volWB = Math.round(demandHr * 0.39);
     const volKsu = Math.round(demandHr * 0.11);
@@ -196,34 +179,27 @@
   </vehicleCompositions>
 
   <links>
-    <!-- Koordinat metrik lokal berpusat di titik tengah koridor (EPSG:32748, KSU=(-130.26,13.81), RS=(130.26,-13.81)) -->
-    <link no="1" name="Jl. Tole Iskandar Eastbound (Barat -> Timur)" linkBehavType="1">
+    <link no="1" name="Jl. Tole Iskandar Eastbound (Barat -> Timur, 2/2-TT)" linkBehavType="1">
       <geometry>
         <points3D>
           <point3D x="-420.00" y="41.52" zOffset="0" />
           <point3D x="-130.26" y="13.81" zOffset="0" />
           <point3D x="130.26" y="-13.81" zOffset="0" />
-          <point3D x="420.00" y="-32.00" zOffset="0" />
+          <point3D x="420.00" y="-168.00" zOffset="0" />
         </points3D>
       </geometry>
-      <lanes>
-        <lane width="3.10" />
-        <lane width="3.10" />
-      </lanes>
+      <lanes><lane width="3.50" /><lane width="1.00" /></lanes>
     </link>
-    <link no="2" name="Jl. Tole Iskandar Westbound (Timur -> Barat)" linkBehavType="1">
+    <link no="2" name="Jl. Tole Iskandar Westbound (Timur -> Barat, 2/2-TT)" linkBehavType="1">
       <geometry>
         <points3D>
-          <point3D x="420.00" y="-25.50" zOffset="0" />
+          <point3D x="420.00" y="-161.50" zOffset="0" />
           <point3D x="130.26" y="-7.31" zOffset="0" />
           <point3D x="-130.26" y="20.31" zOffset="0" />
           <point3D x="-420.00" y="48.02" zOffset="0" />
         </points3D>
       </geometry>
-      <lanes>
-        <lane width="3.10" />
-        <lane width="3.10" />
-      </lanes>
+      <lanes><lane width="3.50" /><lane width="1.00" /></lanes>
     </link>
     <link no="3" name="Pendekat Selatan Jl. KSU (Parung Serab -> Simpang KSU)" linkBehavType="1">
       <geometry>
@@ -233,10 +209,7 @@
           <point3D x="-130.26" y="13.81" zOffset="0" />
         </points3D>
       </geometry>
-      <lanes>
-        <lane width="3.50" />
-        <lane width="3.50" />
-      </lanes>
+      <lanes><lane width="3.50" /></lanes>
     </link>
     <link no="4" name="Pendekat Selatan Jl. Raden Saleh (-> Simpang Raden Saleh)" linkBehavType="1">
       <geometry>
@@ -246,64 +219,32 @@
           <point3D x="130.26" y="-13.81" zOffset="0" />
         </points3D>
       </geometry>
-      <lanes>
-        <lane width="3.20" />
-        <lane width="3.20" />
-      </lanes>
+      <lanes><lane width="2.80" /></lanes>
     </link>
-    <!-- Connectors Belok di Simpang KSU dan Simpang Raden Saleh -->
-    <link no="101" name="Connector KSU Selatan -> Tole Iskandar Timur" linkBehavType="1">
-      <fromLinkEndSpec lane="3 1" pos="295.0" />
-      <toLinkEndSpec lane="1 1" pos="305.0" />
-    </link>
-    <link no="102" name="Connector KSU Selatan -> Tole Iskandar Barat" linkBehavType="1">
-      <fromLinkEndSpec lane="3 2" pos="295.0" />
-      <toLinkEndSpec lane="2 2" pos="560.0" />
-    </link>
-    <link no="103" name="Connector Raden Saleh -> Tole Iskandar Barat" linkBehavType="1">
-      <fromLinkEndSpec lane="4 2" pos="280.0" />
-      <toLinkEndSpec lane="2 1" pos="295.0" />
-    </link>
-    <link no="104" name="Connector Raden Saleh -> Tole Iskandar Timur" linkBehavType="1">
-      <fromLinkEndSpec lane="4 1" pos="280.0" />
-      <toLinkEndSpec lane="1 2" pos="565.0" />
-    </link>
+    <link no="101" name="Connector KSU Selatan -> Tole Iskandar Timur" linkBehavType="1"><fromLinkEndSpec lane="3 1" pos="295.0" /><toLinkEndSpec lane="1 1" pos="305.0" /></link>
+    <link no="102" name="Connector KSU Selatan -> Tole Iskandar Barat" linkBehavType="1"><fromLinkEndSpec lane="3 1" pos="295.0" /><toLinkEndSpec lane="2 1" pos="560.0" /></link>
+    <link no="103" name="Connector Raden Saleh -> Tole Iskandar Barat" linkBehavType="1"><fromLinkEndSpec lane="4 1" pos="280.0" /><toLinkEndSpec lane="2 1" pos="295.0" /></link>
+    <link no="104" name="Connector Raden Saleh -> Tole Iskandar Timur" linkBehavType="1"><fromLinkEndSpec lane="4 1" pos="280.0" /><toLinkEndSpec lane="1 1" pos="565.0" /></link>
   </links>
 
   <vehicleInputs>
-    <vehicleInput no="1" name="Arus Mayor Barat-Timur (Jl. Tole Iskandar)" link="1">
-      <timeIntVehVols>
-        <timeIntervalVehVolume timeInt="1 0" volume="${volEB}" vehComp="1" />
-      </timeIntVehVols>
-    </vehicleInput>
-    <vehicleInput no="2" name="Arus Mayor Timur-Barat (Jl. Tole Iskandar)" link="2">
-      <timeIntVehVols>
-        <timeIntervalVehVolume timeInt="1 0" volume="${volWB}" vehComp="1" />
-      </timeIntVehVols>
-    </vehicleInput>
-    <vehicleInput no="3" name="Arus Minor Jl. KSU / Parung Serab" link="3">
-      <timeIntVehVols>
-        <timeIntervalVehVolume timeInt="1 0" volume="${volKsu}" vehComp="1" />
-      </timeIntVehVols>
-    </vehicleInput>
-    <vehicleInput no="4" name="Arus Minor Jl. Raden Saleh" link="4">
-      <timeIntVehVols>
-        <timeIntervalVehVolume timeInt="1 0" volume="${volRs}" vehComp="1" />
-      </timeIntVehVols>
-    </vehicleInput>
+    <vehicleInput no="1" name="Arus Mayor Barat-Timur (Jl. Tole Iskandar)" link="1"><timeIntVehVols><timeIntervalVehVolume timeInt="1 0" volume="${volEB}" vehComp="1" /></timeIntVehVols></vehicleInput>
+    <vehicleInput no="2" name="Arus Mayor Timur-Barat (Jl. Tole Iskandar)" link="2"><timeIntVehVols><timeIntervalVehVolume timeInt="1 0" volume="${volWB}" vehComp="1" /></timeIntVehVols></vehicleInput>
+    <vehicleInput no="3" name="Arus Minor Jl. KSU / Parung Serab" link="3"><timeIntVehVols><timeIntervalVehVolume timeInt="1 0" volume="${volKsu}" vehComp="1" /></timeIntVehVols></vehicleInput>
+    <vehicleInput no="4" name="Arus Minor Jl. Raden Saleh" link="4"><timeIntVehVols><timeIntervalVehVolume timeInt="1 0" volume="${volRs}" vehComp="1" /></timeIntVehVols></vehicleInput>
   </vehicleInputs>
 
   <vehicleRoutingDecisionsStatic>
     <vehicleRoutingDecisionStatic no="1" name="Routing Simpang KSU Selatan" link="3" pos="240.0">
       <vehRoutSta>
         <vehicleRouteStatic no="1" name="KSU ke Timur (Tole Iskandar)" destLink="1" destPos="780.0" relFlow="0.55" />
-        <vehicleRouteStatic no="2" name="KSU ke Barat (Margonda)" destLink="2" destPos="780.0" relFlow="0.45" />
+        <vehicleRouteStatic no="2" name="KSU ke Barat (Depok II / Juanda)" destLink="2" destPos="780.0" relFlow="0.45" />
       </vehRoutSta>
     </vehicleRoutingDecisionStatic>
     <vehicleRoutingDecisionStatic no="2" name="Routing Simpang Raden Saleh Selatan" link="4" pos="230.0">
       <vehRoutSta>
-        <vehicleRouteStatic no="1" name="Raden Saleh ke Barat (KSU/Margonda)" destLink="2" destPos="780.0" relFlow="0.55" />
-        <vehicleRouteStatic no="2" name="Raden Saleh ke Timur (Simpangan)" destLink="1" destPos="780.0" relFlow="0.45" />
+        <vehicleRouteStatic no="1" name="Raden Saleh ke Barat (KSU / Depok II)" destLink="2" destPos="780.0" relFlow="0.55" />
+        <vehicleRouteStatic no="2" name="Raden Saleh ke Timur (Simpangan Depok)" destLink="1" destPos="780.0" relFlow="0.45" />
       </vehRoutSta>
     </vehicleRoutingDecisionStatic>
   </vehicleRoutingDecisionsStatic>
@@ -327,25 +268,23 @@ ${signalHeadsXml}
     return [
       "================================================================================",
       "PAKET IMPOR PTV VISSIM — STUDI KELAYAKAN SIMPANG GANDA KOTA DEPOK (ABT TA. 2026)",
-      "Koridor: Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh (Jarak 261,99 m)",
+      "Koridor: Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh (Jarak 261,99 m, 2/2-TT)",
       "Instansi: Bidang Bina Marga, DPUPR Kota Depok | Konsultan: PT. Dipha Spasia Aksata",
       "================================================================================",
       "",
-      `Skenario Aktif    : ${cfg.scenario.toUpperCase()}`,
-      `Tahun Proyeksi    : ${cfg.year}`,
-      `Periode Jam       : ${cfg.period.toUpperCase()}`,
-      `Volume Jam Puncak : ${demandHr.toLocaleString("id-ID")} kend/jam (pengali ${cfg.volScale.toFixed(2)}x)`,
+      `Skenario Aktif     : ${cfg.scenario.toUpperCase()}`,
+      `Tahun Proyeksi     : ${cfg.year} (Horizon 20 Tahun 2026-2046)`,
+      `Periode Jam        : ${cfg.period.toUpperCase()}`,
+      `Volume Jam Puncak  : ${demandHr.toLocaleString("id-ID")} kend/jam (pengali ${cfg.volScale.toFixed(2)}x)`,
       `APILL Terkoordinasi: ${cfg.apillEnabled ? "AKTIF" : "TIDAK AKTIF (Tak Bersinyal)"}`,
-      `Waktu Siklus      : ${phase.cycleLen} det (Mayor ${phase.gMain}d + Kuning 3d + AllRed 2d + Minor ${phase.gMinor}d + Kuning 3d + AllRed 2d + Pejalan Kaki ${phase.pedProtect}d)`,
-      `Offset Green Wave : ${cfg.offsetSec} det (Simpang KSU -> Simpang Raden Saleh)`,
+      `Waktu Siklus       : ${phase.cycleLen} det (Mayor ${phase.gMain}d + Kuning 3d + AllRed 2d + Minor ${phase.gMinor}d + Kuning 3d + AllRed 2d + Pejalan Kaki ${phase.pedProtect}d)`,
+      `Offset Green Wave  : ${cfg.offsetSec} det (Simpang KSU -> Simpang Raden Saleh)`,
       "",
       "LANGKAH IMPOR KE PTV VISSIM (v2022 - v2025):",
-      `1. Ekstrak seluruh berkas ZIP ini ke satu folder kerja lokal.`,
+      "1. Ekstrak seluruh berkas ZIP ini ke satu folder kerja lokal.",
       `2. Buka PTV VISSIM -> File -> Open -> pilih '${inpxName}'.`,
       "3. Periksa menu Signal Control -> Signal Controllers untuk memverifikasi fase & offset Green Wave.",
-      "4. Jika ingin memperbarui volume dari hasil survei lapangan primer, rujuk 'vissim_hourly_profile.csv'",
-      "   dan 'vissim_turning_volumes.csv' yang telah disinkronkan dari basis data SSOT / Traffic Counting.",
-      "5. Jalankan simulasi multi-seed (5 random seed: 42, 77, 101, 205, 309) dengan warm-up 600 det",
+      "4. Jalankan simulasi multi-seed (5 random seed: 42, 77, 101, 205, 309) dengan warm-up 600 det",
       "   dan evaluasi 3600 det, lalu cek kalibrasi target GEH < 5,0 pada minimal 85% titik pengamatan.",
       "",
     ].join("\r\n");
@@ -379,12 +318,13 @@ ${signalHeadsXml}
       <div class="vissim-stat"><span>Pengaturan APILL</span><strong>${cfg.apillEnabled ? `Siklus ${phase.cycleLen}d (${phase.gMain}d / ${phase.gMinor}d / Ped ${phase.pedProtect}d)` : "Tak Bersinyal (Unsignalized)"}</strong></div>
       <div class="vissim-stat"><span>Offset Green Wave &amp; Model</span><strong>Offset ${cfg.offsetSec}d | Wiedemann-74</strong></div>
     `;
-
+    window.SIM3D.Glossary?.decorate?.(dlg);
     dlg.showModal();
   }
 
-  function exportZipPackage(cfg) {
+  function buildPackageFiles(cfg) {
     const ssot = window.SIM3D.SSOT.ssot || {};
+    const meta = window.SIM3D.SSOT.meta || {};
     const inpxName = `koridor_tole_iskandar_${cfg.scenario}_${cfg.year}.inpx`;
     const phase = window.SIM3D.Engine.computePhaseDurations(cfg.cycleLen, cfg.greenMain);
 
@@ -395,6 +335,7 @@ ${signalHeadsXml}
         konsultan: "PT. Dipha Spasia Aksata",
         skenario_aktif: cfg.scenario,
         tahun: cfg.year,
+        horizon_evaluasi: "20 Tahun (2026-2046)",
         periode: cfg.period,
         jarak_antar_simpang_m: 261.99,
         radius_jaringan_m: 500,
@@ -410,23 +351,31 @@ ${signalHeadsXml}
           offset_ksu_to_rs_s: cfg.offsetSec,
         },
         random_seeds: [42, 77, 101, 205, 309],
-        sumber_data: ssot.status_sumber || "SSOT 2026",
+        version_hash: meta.version_hash || "",
+        sumber_data: ssot.status_sumber || "SSOT 2026-2046",
       },
       null,
       2
     );
 
-    const files = [
-      { name: inpxName, content: buildInpxXml(cfg) },
-      { name: "vissim_hourly_profile.csv", content: toCsv(ssot.hourly_24h || []) },
-      { name: "vissim_turning_volumes.csv", content: toCsv(ssot.turning || []) },
-      { name: "vissim_network_spec.json", content: specJson },
-      { name: "README_IMPOR_VISSIM.txt", content: buildReadme(cfg, inpxName) },
-    ];
+    return {
+      inpxName,
+      zipName: `PTV_VISSIM_ToleIskandar_${cfg.scenario}_${cfg.year}.zip`,
+      files: [
+        { name: inpxName, content: buildInpxXml(cfg) },
+        { name: "vissim_hourly_profile.csv", content: toCsv(ssot.hourly_24h || []) },
+        { name: "vissim_turning_volumes.csv", content: toCsv(ssot.turning || []) },
+        { name: "vissim_network_spec.json", content: specJson },
+        { name: "README_IMPOR_VISSIM.txt", content: buildReadme(cfg, inpxName) },
+      ],
+    };
+  }
 
-    const blob = buildZipBlob(files);
-    triggerDownload(blob, `PTV_VISSIM_ToleIskandar_${cfg.scenario}_${cfg.year}.zip`);
-    return { zipName: `PTV_VISSIM_ToleIskandar_${cfg.scenario}_${cfg.year}.zip`, fileCount: files.length };
+  function exportZipPackage(cfg) {
+    const pkg = buildPackageFiles(cfg);
+    const blob = buildZipBlob(pkg.files);
+    triggerDownload(blob, pkg.zipName);
+    return { zipName: pkg.zipName, fileCount: pkg.files.length, sizeBytes: blob.size };
   }
 
   function exportInpxOnly(cfg) {
@@ -439,6 +388,8 @@ ${signalHeadsXml}
   window.SIM3D.VissimExporter = {
     openDialog,
     buildInpxXml,
+    buildPackageFiles,
+    buildZipBlob,
     exportZipPackage,
     exportInpxOnly,
   };

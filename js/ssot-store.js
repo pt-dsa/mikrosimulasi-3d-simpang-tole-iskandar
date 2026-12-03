@@ -1,6 +1,6 @@
 /* ==========================================================================
-   js/ssot-store.js
-   Manajemen Data SSOT (2A) + Mekanisme Live Auto-Update & Impor Traffic Counting (2F)
+   js/ssot-store.js — KAJIAN_2 (Simpang Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh)
+   Manajemen Data SSOT (+20 Tahun 2026-2046) + Live Auto-Update + Impor Traffic Counting
    100% kompatibel dengan hosting statis GitHub Pages maupun server lokal FastAPI
    ========================================================================== */
 (() => {
@@ -46,9 +46,7 @@
         const resp = await fetch(url, { cache: "no-store" });
         if (!resp.ok) continue;
         const json = await resp.json();
-        if (json && json.ssot) {
-          return json;
-        }
+        if (json && json.ssot) return json;
       } catch (err) {
         lastErr = err;
       }
@@ -95,9 +93,7 @@
   function startAutoPoll() {
     if (store.pollTimerId) clearInterval(store.pollTimerId);
     store.pollTimerId = setInterval(() => {
-      if (store.autoPollEnabled && !document.hidden) {
-        checkAndReload(false);
-      }
+      if (store.autoPollEnabled && !document.hidden) checkAndReload(false);
     }, 15000);
   }
 
@@ -131,9 +127,7 @@
     for (let i = 1; i < lines.length; i++) {
       const cols = lines[i].split(delim).map((c) => c.trim().replace(/^"|"$/g, ""));
       const obj = {};
-      headers.forEach((h, idx) => {
-        obj[h] = cols[idx] ?? "";
-      });
+      headers.forEach((h, idx) => { obj[h] = cols[idx] ?? ""; });
       rows.push(obj);
     }
     return { headers, rows };
@@ -155,7 +149,6 @@
     const ssot = nextBundle.ssot;
     const lowerName = String(fileName || "").toLowerCase();
 
-    // Case 1: JSON Upload (full ssot_sim_data.json or ssot_cached_export.json)
     if (lowerName.endsWith(".json") || rawText.trim().startsWith("{")) {
       const parsed = JSON.parse(rawText);
       if (parsed.ssot && parsed.ssot.totals_24h) {
@@ -182,19 +175,16 @@
       return store.customImportSummary;
     }
 
-    // Case 2: CSV Upload
     const { headers, rows } = parseCsvText(rawText);
-    const hourlyMap = new Map(); // hour (0..23) -> { sm, mp, au, bus, kb }
+    const hourlyMap = new Map();
 
-    // Format 2A: YOLO 03_build_report_tables.py (`site, bin_start, golongan, count`)
     if (headers.includes("bin_start") && headers.includes("golongan") && headers.includes("count")) {
       const siteHourGol = new Map();
       const sites = new Set();
       for (const r of rows) {
         const site = r.site || "koridor";
         sites.add(site);
-        const dtStr = r.bin_start || "";
-        const m = dtStr.match(/(\d{1,2}):\d{2}/);
+        const m = (r.bin_start || "").match(/(\d{1,2}):\d{2}/);
         const hour = m ? Math.max(0, Math.min(23, parseInt(m[1], 10))) : 7;
         const gol = normalizeGolongan(r.golongan);
         const cnt = Math.max(0, Number(r.count) || 0);
@@ -209,7 +199,6 @@
         hourlyMap.get(h)[gol] += val / nSites;
       }
     } else if (headers.includes("sm") && headers.includes("mp")) {
-      // Format 2B: Hourly tabular CSV (`jam, periode, sm, mp, au, bus, kb`)
       for (let idx = 0; idx < rows.length; idx++) {
         const r = rows[idx];
         const jamStr = r.jam || r.hour || `${String(idx % 24).padStart(2, "0")}:00`;
@@ -232,7 +221,6 @@
     const observedHours = Array.from(hourlyMap.keys()).sort((a, b) => a - b);
     if (observedHours.length === 0) throw new Error("Tidak ada baris volume valid di berkas CSV.");
 
-    // Merge imported hours into 24h profile; if partial (<= 12 hours, e.g. 3-session peak protocol), scale unmeasured hours proportionally
     const baseHourly = ssot.hourly_24h || [];
     let obsTotalKend = 0;
     let baseMatchedKend = 0;
@@ -256,16 +244,11 @@
       let sm, mp, au, bus, kb;
       if (hourlyMap.has(h)) {
         const rec = hourlyMap.get(h);
-        sm = Math.round(rec.sm);
-        mp = Math.round(rec.mp);
-        au = Math.round(rec.au);
-        bus = Math.round(rec.bus);
-        kb = Math.round(rec.kb);
+        sm = Math.round(rec.sm); mp = Math.round(rec.mp); au = Math.round(rec.au);
+        bus = Math.round(rec.bus); kb = Math.round(rec.kb);
       } else {
-        sm = Math.round(baseRow.sm * scaleRatio);
-        mp = Math.round(baseRow.mp * scaleRatio);
-        au = Math.round(baseRow.au * scaleRatio);
-        bus = Math.round(baseRow.bus * scaleRatio);
+        sm = Math.round(baseRow.sm * scaleRatio); mp = Math.round(baseRow.mp * scaleRatio);
+        au = Math.round(baseRow.au * scaleRatio); bus = Math.round(baseRow.bus * scaleRatio);
         kb = Math.round(baseRow.kb * scaleRatio);
       }
       const total_kend = sm + mp + au + bus + kb;
@@ -275,11 +258,7 @@
         periode: hourlyMap.has(h) ? `${baseRow.periode} (TC)` : baseRow.periode,
         sm, mp, au, bus, kb, total_kend, total_smp,
       });
-      totals.sm += sm;
-      totals.mp += mp;
-      totals.au += au;
-      totals.bus += bus;
-      totals.kb += kb;
+      totals.sm += sm; totals.mp += mp; totals.au += au; totals.bus += bus; totals.kb += kb;
       totals.total_kend += total_kend;
       totals.total_smp = Number((totals.total_smp + total_smp).toFixed(1));
       if (total_kend > totals.peak_kend) {
@@ -288,7 +267,6 @@
       }
     }
 
-    // Apply proportional update to turning volumes and DJ estimates so Dashboard + VISSIM Export reflect the new Traffic Counting immediately!
     const peakRatio = ssot.totals_24h.peak_kend > 0 ? totals.peak_kend / ssot.totals_24h.peak_kend : 1.0;
     ssot.hourly_24h = newHourly;
     ssot.totals_24h = totals;
@@ -301,9 +279,7 @@
         const bka_kend = Math.round(t.bka_kend * peakRatio);
         return {
           ...t,
-          bki_kend,
-          lurus_kend,
-          bka_kend,
+          bki_kend, lurus_kend, bka_kend,
           total_kend: bki_kend + lurus_kend + bka_kend,
           bki_smp: Number((t.bki_smp * peakRatio).toFixed(1)),
           lurus_smp: Number((t.lurus_smp * peakRatio).toFixed(1)),
@@ -320,6 +296,7 @@
         dj_2031: Number((p.dj_2031 * peakRatio).toFixed(3)),
         dj_2036: Number((p.dj_2036 * peakRatio).toFixed(3)),
         dj_2041: Number((p.dj_2041 * peakRatio).toFixed(3)),
+        dj_2046: Number(((p.dj_2046 ?? p.dj_2041 * 1.148) * peakRatio).toFixed(3)),
       }));
     ssot.proyeksi = rescaleProyeksi(ssot.proyeksi);
     ssot.proyeksi_ksu = rescaleProyeksi(ssot.proyeksi_ksu);
@@ -349,60 +326,32 @@
   }
 
   function generateSampleTrafficCountingCsv() {
-    const lines = [
-      "site,bin_start,golongan,count",
-      "simpang_raden_saleh,2026-11-04 07:00:00,SM,520",
-      "simpang_raden_saleh,2026-11-04 07:00:00,MP,350",
-      "simpang_raden_saleh,2026-11-04 07:00:00,AU,62",
-      "simpang_raden_saleh,2026-11-04 07:00:00,KB,38",
-      "simpang_raden_saleh,2026-11-04 07:00:00,Bus,4",
-      "simpang_raden_saleh,2026-11-04 07:15:00,SM,545",
-      "simpang_raden_saleh,2026-11-04 07:15:00,MP,362",
-      "simpang_raden_saleh,2026-11-04 07:15:00,AU,58",
-      "simpang_raden_saleh,2026-11-04 07:15:00,KB,40",
-      "simpang_raden_saleh,2026-11-04 07:15:00,Bus,3",
-      "simpang_raden_saleh,2026-11-04 07:30:00,SM,530",
-      "simpang_raden_saleh,2026-11-04 07:30:00,MP,348",
-      "simpang_raden_saleh,2026-11-04 07:30:00,AU,60",
-      "simpang_raden_saleh,2026-11-04 07:30:00,KB,35",
-      "simpang_raden_saleh,2026-11-04 07:30:00,Bus,4",
-      "simpang_raden_saleh,2026-11-04 07:45:00,SM,515",
-      "simpang_raden_saleh,2026-11-04 07:45:00,MP,338",
-      "simpang_raden_saleh,2026-11-04 07:45:00,AU,55",
-      "simpang_raden_saleh,2026-11-04 07:45:00,KB,34",
-      "simpang_raden_saleh,2026-11-04 07:45:00,Bus,3",
-      "simpang_raden_saleh,2026-11-04 17:00:00,SM,585",
-      "simpang_raden_saleh,2026-11-04 17:00:00,MP,392",
-      "simpang_raden_saleh,2026-11-04 17:00:00,AU,65",
-      "simpang_raden_saleh,2026-11-04 17:00:00,KB,41",
-      "simpang_raden_saleh,2026-11-04 17:00:00,Bus,4",
-      "simpang_raden_saleh,2026-11-04 17:15:00,SM,600",
-      "simpang_raden_saleh,2026-11-04 17:15:00,MP,405",
-      "simpang_raden_saleh,2026-11-04 17:15:00,AU,64",
-      "simpang_raden_saleh,2026-11-04 17:15:00,KB,40",
-      "simpang_raden_saleh,2026-11-04 17:15:00,Bus,4",
-      "simpang_raden_saleh,2026-11-04 17:30:00,SM,590",
-      "simpang_raden_saleh,2026-11-04 17:30:00,MP,398",
-      "simpang_raden_saleh,2026-11-04 17:30:00,AU,66",
-      "simpang_raden_saleh,2026-11-04 17:30:00,KB,42",
-      "simpang_raden_saleh,2026-11-04 17:30:00,Bus,3",
-      "simpang_raden_saleh,2026-11-04 17:45:00,SM,575",
-      "simpang_raden_saleh,2026-11-04 17:45:00,MP,385",
-      "simpang_raden_saleh,2026-11-04 17:45:00,AU,62",
-      "simpang_raden_saleh,2026-11-04 17:45:00,KB,39",
-      "simpang_raden_saleh,2026-11-04 17:45:00,Bus,4",
-    ];
+    const h7 = store.baselineBundle?.ssot?.hourly_24h?.[7] || { sm: 1986, mp: 1324, au: 221, bus: 12, kb: 137 };
+    const h17 = store.baselineBundle?.ssot?.hourly_24h?.[17] || { sm: 2138, mp: 1426, au: 238, bus: 12, kb: 146 };
+    const lines = ["site,bin_start,golongan,count"];
+    const emitHour = (hourStr, rec) => {
+      const bins = ["00", "15", "30", "45"];
+      const weights = [0.24, 0.26, 0.26, 0.24];
+      bins.forEach((mm, idx) => {
+        const w = weights[idx];
+        lines.push(`simpang_raden_saleh,2026-11-04 ${hourStr}:${mm}:00,SM,${Math.round(rec.sm * w)}`);
+        lines.push(`simpang_raden_saleh,2026-11-04 ${hourStr}:${mm}:00,MP,${Math.round(rec.mp * w)}`);
+        lines.push(`simpang_raden_saleh,2026-11-04 ${hourStr}:${mm}:00,AU,${Math.round(rec.au * w)}`);
+        lines.push(`simpang_raden_saleh,2026-11-04 ${hourStr}:${mm}:00,KB,${Math.round(rec.kb * w)}`);
+        lines.push(`simpang_raden_saleh,2026-11-04 ${hourStr}:${mm}:00,Bus,${Math.max(1, Math.round(rec.bus * w))}`);
+      });
+    };
+    emitHour("07", h7);
+    emitHour("17", h17);
     return lines.join("\n");
   }
 
   /* ------------------------------------------------------------------------
-     Dynamic SSOT Derived Metrics (ZERO Hardcode)
+     Dynamic SSOT Derived Metrics (+20 Thn 2026-2046 & 24h Cycle — ZERO Hardcode)
      ------------------------------------------------------------------------ */
   function getComposition() {
     const t = store.activeBundle?.ssot?.totals_24h;
-    if (!t || !t.total_kend) {
-      return { sm: 0.54, mp: 0.36, au: 0.06, kb: 0.037, bus: 0.003 };
-    }
+    if (!t || !t.total_kend) return { sm: 0.54, mp: 0.36, au: 0.06, kb: 0.037, bus: 0.003 };
     return {
       sm: t.sm / t.total_kend,
       mp: t.mp / t.total_kend,
@@ -412,22 +361,135 @@
     };
   }
 
-  function getPeriodHourlyDemand(period) {
-    const h24 = store.activeBundle?.ssot?.hourly_24h;
-    const peak = store.activeBundle?.ssot?.totals_24h?.peak_kend || 3960;
-    if (!Array.isArray(h24) || h24.length < 18) {
-      return period === "pagi" ? peak * 0.93 : period === "siang" ? peak * 0.71 : peak;
-    }
-    if (period === "pagi") return h24[7]?.total_kend || peak * 0.93;
-    if (period === "siang") return h24[12]?.total_kend || peak * 0.71;
-    return h24[17]?.total_kend || peak;
+  function getYearGrowthFactor(year) {
+    const yrOffset = Math.max(0, (parseInt(year, 10) || 2026) - 2026);
+    const rate = Number(store.activeBundle?.ssot?.parameters?.P09?.nilai || 0.028);
+    return Math.pow(1 + rate, yrOffset);
   }
 
-  function getEffectiveDemandRate(year, period, volScale) {
-    const basePeriod = getPeriodHourlyDemand(period);
-    const yrOffset = parseInt(year, 10) - 2026;
-    const yrMul = Math.pow(1.028, yrOffset);
+  function getRepresentativeHour(period, dynamicHour = 17) {
+    if (period === "cycle24") return Math.max(0, Math.min(23, Math.floor(dynamicHour)));
+    if (period === "pagi") return 7;
+    if (period === "siang") return 12;
+    return 17;
+  }
+
+  function getLightingForHour(hour) {
+    const h = ((Number(hour) % 24) + 24) % 24;
+    if (h >= 19 || h < 5) return "night";
+    if ((h >= 5 && h < 7) || (h >= 17 && h < 19)) return "sunset";
+    return "day";
+  }
+
+  function getPeriodHourlyDemand(period, dynamicHour = 17) {
+    const h24 = store.activeBundle?.ssot?.hourly_24h;
+    const peak = store.activeBundle?.ssot?.totals_24h?.peak_kend || 3960;
+    if (!Array.isArray(h24) || h24.length < 24) {
+      return period === "pagi" ? peak * 0.93 : period === "siang" ? peak * 0.71 : peak;
+    }
+    const h = getRepresentativeHour(period, dynamicHour);
+    return h24[h]?.total_kend || peak;
+  }
+
+  function getEffectiveDemandRate(year, period, volScale = 1.0, dynamicHour = 17) {
+    const basePeriod = getPeriodHourlyDemand(period, dynamicHour);
+    const yrMul = getYearGrowthFactor(year);
     return basePeriod * yrMul * volScale;
+  }
+
+  function getPeriodSnapshot(year, period, volScale = 1.0, dynamicHour = 17) {
+    const ssot = store.activeBundle?.ssot;
+    const h24 = ssot?.hourly_24h || [];
+    const peakKend = ssot?.totals_24h?.peak_kend || 3960;
+    const peakSmp = ssot?.totals_24h?.peak_smp || 2368;
+    const h = getRepresentativeHour(period, dynamicHour);
+    const row = h24[h] || { jam: `${String(h).padStart(2, "0")}:00`, periode: "Puncak Sore", total_kend: peakKend, total_smp: peakSmp };
+    const yrMul = getYearGrowthFactor(year);
+    const growthPct = (yrMul - 1) * 100;
+    const periodRatio = row.total_kend / Math.max(1, peakKend);
+    const corridorKendHr = Math.round(row.total_kend * yrMul * volScale);
+    const corridorSmpHr = Number((row.total_smp * yrMul * volScale).toFixed(1));
+    const periodLabelMap = {
+      pagi: "Puncak Pagi (07:00)",
+      siang: "Siang (12:00)",
+      sore: "Puncak Sore (17:00)",
+      cycle24: `Dinamis 24J (${String(h).padStart(2, "0")}:00 · ${row.periode || "Normal"})`,
+    };
+    return {
+      year: String(year || "2026"),
+      yrMul,
+      growthPct,
+      period,
+      hour: h,
+      hourLabel: `${String(h).padStart(2, "0")}:00`,
+      periodLabel: periodLabelMap[period] || periodLabelMap.sore,
+      periodRatio,
+      totalFactor: periodRatio * yrMul * volScale,
+      corridorKendHr,
+      corridorSmpHr,
+      autoLight: getLightingForHour(period === "cycle24" ? dynamicHour : h),
+    };
+  }
+
+  function classifyLosFromDelay(d) {
+    if (d <= 5) return "A";
+    if (d <= 15) return "B";
+    if (d <= 25) return "C";
+    if (d <= 40) return "D";
+    if (d <= 60) return "E";
+    return "F";
+  }
+
+  function computeNodeMetrics(pr, yrKey, scalePeriod, isPeakBase) {
+    const djPeak = Number(pr[`dj_${yrKey}`] ?? pr.dj_2026 ?? 0.6);
+    const dj26 = Number(pr.dj_2026 ?? djPeak);
+    const dj46 = Number(pr.dj_2046 ?? pr.dj_2041 ?? djPeak);
+    const t26 = Number(pr.t_2026 ?? 10.0);
+    const t46 = Number(pr.t_2046 ?? pr.t_2041 ?? t26);
+    const q26 = Number(pr.q_len_2026_m ?? 50.0);
+    const q46 = Number(pr.q_len_2046_m ?? pr.q_len_2041_m ?? q26);
+    const frac = dj46 > dj26 + 1e-4 ? Math.max(0, Math.min(1, (djPeak - dj26) / (dj46 - dj26))) : 0;
+    const curveFrac = Math.pow(frac, 1.38);
+
+    const tPeak = yrKey === "2026" ? t26 : yrKey === "2041" && pr.t_2041 !== undefined ? Number(pr.t_2041) : yrKey === "2046" ? t46 : t26 + (t46 - t26) * curveFrac;
+    const qPeak = yrKey === "2026" ? q26 : yrKey === "2041" && pr.q_len_2041_m !== undefined ? Number(pr.q_len_2041_m) : yrKey === "2046" ? q46 : q26 + (q46 - q26) * curveFrac;
+
+    const djEff = Number((djPeak * scalePeriod).toFixed(3));
+    const delayScale = scalePeriod < 0.99 ? Math.pow(scalePeriod, 1.25) : Math.pow(scalePeriod, 1.45);
+    const tEff = Number(Math.max(4.5, tPeak * delayScale).toFixed(2));
+    const qEff = Number(Math.max(6.0, qPeak * delayScale).toFixed(1));
+    const losPeak =
+      yrKey === "2026"
+        ? (pr.los_2026 || classifyLosFromDelay(tPeak))
+        : yrKey === "2041" && pr.los_2041
+          ? pr.los_2041
+          : yrKey === "2046" && pr.los_2046
+            ? pr.los_2046
+            : classifyLosFromDelay(tPeak);
+    const losEff = isPeakBase ? losPeak : classifyLosFromDelay(tEff);
+    return { djPeak, djEff, tPeak: Number(tPeak.toFixed(2)), tEff, qPeak: Number(qPeak.toFixed(1)), qEff, losPeak, losEff };
+  }
+
+  function getScenarioMetricsForYear(scenario, year = "2026", period = "sore", dynamicHour = 17, volScale = 1.0) {
+    const ssot = store.activeBundle?.ssot || {};
+    const idxMap = { alt0: 0, alt1: 1, alt2: 2, alt3: 3 };
+    const sIdx = idxMap[scenario] ?? 2;
+    const prRs = ssot.proyeksi?.[sIdx] || {};
+    const prKsu = ssot.proyeksi_ksu?.[sIdx] || {};
+    const yrKey = ["2026", "2031", "2036", "2041", "2046"].includes(String(year)) ? String(year) : "2026";
+    const snap = getPeriodSnapshot(yrKey, period, volScale, dynamicHour);
+    const scalePeriod = Math.max(0.12, snap.periodRatio * volScale);
+    const isPeakBase = period === "sore" && Math.abs(volScale - 1.0) < 0.01;
+
+    const rs = computeNodeMetrics(prRs, yrKey, scalePeriod, isPeakBase);
+    const ksu = computeNodeMetrics(prKsu, yrKey, scalePeriod, isPeakBase);
+    return {
+      year: yrKey,
+      rs,
+      ksu,
+      combinedQueueM: Number((rs.qEff + ksu.qEff).toFixed(1)),
+      snapshot: snap,
+    };
   }
 
   function getAlt2SignalDesign() {
@@ -447,24 +509,12 @@
   }
 
   window.SIM3D.SSOT = {
-    get state() {
-      return store;
-    },
-    get bundle() {
-      return store.activeBundle;
-    },
-    get ssot() {
-      return store.activeBundle?.ssot || null;
-    },
-    get geometry() {
-      return store.activeBundle?.geometry || null;
-    },
-    get meta() {
-      return store.activeBundle?.meta || {};
-    },
-    subscribe(fn) {
-      store.listeners.push(fn);
-    },
+    get state() { return store; },
+    get bundle() { return store.activeBundle; },
+    get ssot() { return store.activeBundle?.ssot || null; },
+    get geometry() { return store.activeBundle?.geometry || null; },
+    get meta() { return store.activeBundle?.meta || {}; },
+    subscribe(fn) { store.listeners.push(fn); },
     loadInitial,
     checkAndReload,
     setAutoPoll,
@@ -472,8 +522,13 @@
     importTrafficDataFile,
     generateSampleTrafficCountingCsv,
     getComposition,
+    getYearGrowthFactor,
+    getRepresentativeHour,
+    getLightingForHour,
     getPeriodHourlyDemand,
     getEffectiveDemandRate,
+    getPeriodSnapshot,
+    getScenarioMetricsForYear,
     getAlt2SignalDesign,
   };
 })();
