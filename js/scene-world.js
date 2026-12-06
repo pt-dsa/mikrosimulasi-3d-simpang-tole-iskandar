@@ -1,18 +1,11 @@
 /* ==========================================================================
-   js/scene-world.js — KAJIAN_2 v4.1 (Simpang Jl. Tole Iskandar - KSU - Raden Saleh)
-   - Citra Satelit 1:1 UTM EPSG:32748 (Esri World Imagery Z19) + toggleable
-   - Poligon Aspal Hotmix Seragam (Preservasi AC-BC/AC-WC Nov-Des 2026) / Jalan Lokal / Sungai Sugutamu
-   - Ekstrusi Bangunan OSM Ear-Clipping (THREE.ShapeUtils.triangulateShape, MainRoadOverlaps=0)
-   - Landmark Terverifikasi Google Maps & Street View (Jan 2024 + Audit Des 2026):
-     Yogya Depok (fasad vertikal warna-warni + kanopi hijau), Gerbang Jl. Gema Pesona Estate
-     (bermedian + pergola hitam + gazebo kubah marun), Mosta Furniture, Masjid Jami' Baiturrahman
-     (kubah bawang terakota-marun berpita emas + 1 menara persegi bertingkat di sisi barat),
-     Masjid Jami' Al-Huda (menara ramping putih-krem kubah perak), SPBU Pertamina 34-16416
-     (sisi selatan, kanopi merah-putih + totem + booth ATM), & Jembatan Sungai Sugutamu
-   - Pemisahan Perlengkapan Jalan PM 13/2014 per Skenario:
-     Alt 0 (Eksisting): Warning Light Yogya + Rambu Peringatan dasar (tanpa APILL/zebra simpang)
-     Alt 1 (MRLL): + Rambu Larangan Parkir 25 m + Papan RPPJ Hijau + 2 Teluk Halte Biskita
-     Alt 2/3 (Rekomendasi): + APILL Green Wave + RHK Motor + YBJ + 7 Zebra/Tactile + Pelican Yogya
+   js/scene-world.js - KAJIAN_2 v5.8 (Simpang Jl. Tole Iskandar - KSU - Raden Saleh)
+   - Hierarki Monoton Depth Stack WebGL (Anti-Blitz, Satelit & Zebra Selalu Tajam)
+   - Citra Satelit 1:1 UTM EPSG:32748 (Esri World Imagery Z19) + Aspal Hotmix Seragam
+   - 2.127 Bangunan OSM Ear-Clipping + Jendela Malam & PJU LED Hemat GPU
+   - Pemisahan 3 Grup Perlengkapan Jalan PM 13/2014 per Skenario (Alt 0-3)
+   - RPPJ 2048x1024 (Tiang di Belakang Papan), Panah Lajur Atlas, & 4 Badge Arah 360 deg
+   - 5 Pita Koridor Antrean Dinamis + Layer Kebencanaan (Sugutamu/Genangan) + Hujan 3D
    ========================================================================== */
 (() => {
   "use strict";
@@ -27,8 +20,90 @@
     return Math.atan2(-dirZ, dirX);
   }
 
+  const UNIT_BOX_GEO = new THREE.BoxGeometry(1, 1, 1);
+  const UNIT_PLANE_GEO = new THREE.PlaneGeometry(1, 1);
+  UNIT_PLANE_GEO.rotateX(-Math.PI / 2);
+
+  function makeGroupMatrix(pos3, rotY = 0) {
+    const o = new THREE.Object3D();
+    o.position.copy(pos3);
+    o.rotation.set(0, rotY, 0);
+    o.updateMatrix();
+    return o.matrix.clone();
+  }
+
+  function mergeStaticPartsToMesh(parts, roughness = 0.72, metalness = 0.08) {
+    const pos = [];
+    const norm = [];
+    const col = [];
+    const c = new THREE.Color();
+    const vPos = new THREE.Vector3();
+    const vNorm = new THREE.Vector3();
+    const m4 = new THREE.Matrix4();
+    const nMat = new THREE.Matrix3();
+    const q = new THREE.Quaternion();
+    const euler = new THREE.Euler();
+    const tPos = new THREE.Vector3();
+    const tScale = new THREE.Vector3();
+
+    for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+      const p = parts[pIdx];
+      const src = p.geo.index ? p.geo.toNonIndexed() : p.geo;
+      const pAttr = src.attributes.position;
+      const nAttr = src.attributes.normal;
+      c.setHex(p.color ?? 0xffffff);
+      tPos.set(p.x || 0, p.y || 0, p.z || 0);
+      euler.set(p.rx || 0, p.ry || 0, p.rz || 0, "YXZ");
+      q.setFromEuler(euler);
+      tScale.set(p.sx || 1, p.sy || 1, p.sz || 1);
+      m4.compose(tPos, q, tScale);
+      if (p.parentMatrix) m4.premultiply(p.parentMatrix);
+      nMat.getNormalMatrix(m4);
+
+      for (let i = 0; i < pAttr.count; i++) {
+        vPos.fromBufferAttribute(pAttr, i).applyMatrix4(m4);
+        pos.push(vPos.x, vPos.y, vPos.z);
+        if (nAttr) {
+          vNorm.fromBufferAttribute(nAttr, i).applyMatrix3(nMat).normalize();
+          norm.push(vNorm.x, vNorm.y, vNorm.z);
+        } else {
+          norm.push(0, 1, 0);
+        }
+        col.push(c.r, c.g, c.b);
+      }
+      if (src !== p.geo) src.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function flushPlaneBucket(sceneOrGroup, bucket, mat, renderOrder = 2) {
+    if (!bucket.length) return null;
+    const inst = new THREE.InstancedMesh(UNIT_PLANE_GEO, mat, bucket.length);
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < bucket.length; i++) {
+      const b = bucket[i];
+      dummy.position.set(b.x, b.y, b.z);
+      dummy.rotation.set(0, b.rotY, 0);
+      dummy.scale.set(b.sx, 1, b.sz);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.renderOrder = renderOrder;
+    sceneOrGroup.add(inst);
+    return inst;
+  }
+
   /* ------------------------------------------------------------------------
-     Procedural Seamless Textures (Hotmix Asphalt, YBJ, RHK, Signage)
+     Procedural Seamless Textures (Hotmix Asphalt, YBJ, RHK, RPPJ, Signage)
      ------------------------------------------------------------------------ */
   function makeAsphaltSeamlessTexture() {
     const cvs = document.createElement("canvas");
@@ -37,7 +112,7 @@
     const ctx = cvs.getContext("2d");
     ctx.fillStyle = "#2e353f";
     ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 6200; i++) {
+    for (let i = 0; i < 7200; i++) {
       const x = Math.random() * 512;
       const y = Math.random() * 512;
       const v = 37 + Math.floor(Math.random() * 28);
@@ -72,21 +147,24 @@
 
   function makeRhkRedTexture() {
     const cvs = document.createElement("canvas");
-    cvs.width = 256;
-    cvs.height = 128;
+    cvs.width = 512;
+    cvs.height = 256;
     const ctx = cvs.getContext("2d");
     ctx.fillStyle = "#b91c1c";
-    ctx.fillRect(0, 0, 256, 128);
+    ctx.fillRect(0, 0, 512, 256);
     ctx.strokeStyle = "#f8fafc";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 248, 120);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "900 32px Calibri, sans-serif";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, 498, 242);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 512, 20);
+    ctx.fillRect(0, 236, 512, 20);
+    ctx.fillStyle = "rgba(255,255,255,0.96)";
+    ctx.font = "900 58px Calibri, Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("RHK MOTOR", 128, 64);
+    ctx.fillText("RHK MOTOR", 256, 130);
     const tex = new THREE.CanvasTexture(cvs);
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     return tex;
   }
 
@@ -125,6 +203,346 @@
       ctx.font = "700 22px Calibri, Segoe UI, sans-serif";
       ctx.fillText(subtitle, 256, 92);
     }
+    return new THREE.CanvasTexture(cvs);
+  }
+
+  // 2x2 Atlas Texture for Crisp 2048x1024 Green 3D RPPJ Overhead Gantries
+  function makeRppjAtlasTexture(entries) {
+    const cvs = document.createElement("canvas");
+    cvs.width = 2048;
+    cvs.height = 1024;
+    const ctx = cvs.getContext("2d");
+    entries.slice(0, 4).forEach((ent, i) => {
+      const ox = (i % 2) * 1024;
+      const oy = Math.floor(i / 2) * 512;
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.fillStyle = "#046c4e";
+      ctx.fillRect(0, 0, 1024, 512);
+      ctx.strokeStyle = "#022c22";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 1014, 502);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 14;
+      ctx.strokeRect(24, 24, 976, 464);
+
+      function drawRow(lineText, subText, yMain, ySub, subColor) {
+        const parts = String(lineText || "").trim().split(/\s+/);
+        const arrowSym = parts[0] || "↑";
+        const roadTxt = parts.slice(1).join(" ");
+        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.fillRect(54, yMain - 46, 92, 92);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(54, yMain - 46, 92, 92);
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "900 62px Segoe UI, Calibri, Arial, sans-serif";
+        ctx.fillText(arrowSym, 100, yMain + 2);
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 50px Segoe UI, Calibri, Arial, sans-serif";
+        ctx.fillText(roadTxt, 168, yMain - 6);
+
+        ctx.fillStyle = subColor;
+        ctx.font = "700 32px Segoe UI, Calibri, Arial, sans-serif";
+        ctx.fillText(subText || "", 168, ySub);
+      }
+
+      drawRow(ent.line1, ent.sub1, 132, 198, "#d1fae5");
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(52, 256);
+      ctx.lineTo(972, 256);
+      ctx.stroke();
+      drawRow(ent.line2, ent.sub2, 344, 412, "#fde68a");
+      ctx.restore();
+    });
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.anisotropy = 16;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeArrowAtlasTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 768;
+    cvs.height = 512;
+    const ctx = cvs.getContext("2d");
+    ctx.clearRect(0, 0, 768, 512);
+
+    function drawArrowTile(col, row, drawFn) {
+      ctx.save();
+      ctx.translate(col * 256, row * 256);
+      ctx.fillStyle = "rgba(241, 245, 249, 0.94)";
+      ctx.strokeStyle = "rgba(241, 245, 249, 0.94)";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      drawFn(ctx);
+      ctx.restore();
+    }
+
+    const head = (c, tipX, tipY, ang, sz = 36) => {
+      c.beginPath();
+      c.moveTo(tipX, tipY);
+      c.lineTo(tipX - Math.cos(ang - 0.52) * sz, tipY - Math.sin(ang - 0.52) * sz);
+      c.lineTo(tipX - Math.cos(ang + 0.52) * sz, tipY - Math.sin(ang + 0.52) * sz);
+      c.closePath();
+      c.fill();
+    };
+
+    drawArrowTile(0, 0, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(32, 128); c.lineTo(204, 128); c.stroke();
+      head(c, 228, 128, 0, 44);
+    });
+    drawArrowTile(1, 0, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(34, 164); c.lineTo(118, 164); c.quadraticCurveTo(158, 164, 158, 118); c.lineTo(158, 56); c.stroke();
+      head(c, 158, 30, -Math.PI / 2, 42);
+    });
+    drawArrowTile(2, 0, (c) => {
+      c.lineWidth = 22;
+      c.beginPath(); c.moveTo(34, 92); c.lineTo(118, 92); c.quadraticCurveTo(158, 92, 158, 138); c.lineTo(158, 200); c.stroke();
+      head(c, 158, 226, Math.PI / 2, 42);
+    });
+    drawArrowTile(0, 1, (c) => {
+      c.lineWidth = 20;
+      c.beginPath(); c.moveTo(28, 108); c.lineTo(202, 108); c.stroke();
+      head(c, 226, 108, 0, 38);
+      c.beginPath(); c.moveTo(86, 108); c.quadraticCurveTo(142, 108, 142, 160); c.lineTo(142, 202); c.stroke();
+      head(c, 142, 226, Math.PI / 2, 36);
+    });
+    drawArrowTile(1, 1, (c) => {
+      c.lineWidth = 20;
+      c.beginPath(); c.moveTo(28, 148); c.lineTo(202, 148); c.stroke();
+      head(c, 226, 148, 0, 38);
+      c.beginPath(); c.moveTo(86, 148); c.quadraticCurveTo(142, 148, 142, 96); c.lineTo(142, 54); c.stroke();
+      head(c, 142, 30, -Math.PI / 2, 36);
+    });
+    drawArrowTile(2, 1, (c) => {
+      c.lineWidth = 20;
+      c.beginPath(); c.moveTo(32, 128); c.lineTo(192, 128); c.stroke();
+      head(c, 214, 128, 0, 34);
+      c.beginPath(); c.moveTo(84, 128); c.quadraticCurveTo(132, 128, 132, 78); c.lineTo(132, 46); c.stroke();
+      head(c, 132, 24, -Math.PI / 2, 32);
+      c.beginPath(); c.moveTo(84, 128); c.quadraticCurveTo(132, 128, 132, 178); c.lineTo(132, 210); c.stroke();
+      head(c, 132, 232, Math.PI / 2, 32);
+    });
+
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function buildPavementArrowsMesh(specs) {
+    if (!specs.length) return null;
+    const pos = [], norm = [], uvs = [], idx = [];
+    let vOff = 0;
+
+    for (const sp of specs) {
+      const smp = sp.helper.sampleAtS(Math.max(2, Math.min(sp.helper.totalLen - 2, sp.s)));
+      const fwdX = sp.reverse ? -smp.dir.x : smp.dir.x;
+      const fwdZ = sp.reverse ? -smp.dir.z : smp.dir.z;
+      const leftX = fwdZ;
+      const leftZ = -fwdX;
+      const cx = smp.pos.x + leftX * (sp.lat || 0);
+      const cz = smp.pos.z + leftZ * (sp.lat || 0);
+      const y = sp.y || 0.080;
+      const hw = (sp.len || 4.4) * 0.5;
+      const hh = (sp.wid || 1.9) * 0.5;
+
+      const p00 = [cx - fwdX * hw - leftX * hh, y, cz - fwdZ * hw - leftZ * hh];
+      const p10 = [cx + fwdX * hw - leftX * hh, y, cz + fwdZ * hw - leftZ * hh];
+      const p11 = [cx + fwdX * hw + leftX * hh, y, cz + fwdZ * hw + leftZ * hh];
+      const p01 = [cx - fwdX * hw + leftX * hh, y, cz - fwdZ * hw + leftZ * hh];
+      pos.push(...p00, ...p10, ...p11, ...p01);
+      for (let n = 0; n < 4; n++) norm.push(0, 1, 0);
+
+      const tile = sp.tile || 0;
+      const col = tile % 3;
+      const row = Math.floor(tile / 3);
+      const u0 = col / 3 + 0.008;
+      const u1 = (col + 1) / 3 - 0.008;
+      const v1 = 1 - row / 2 - 0.01;
+      const v0 = 1 - (row + 1) / 2 + 0.01;
+      uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      idx.push(vOff, vOff + 1, vOff + 2, vOff, vOff + 2, vOff + 3);
+      vOff += 4;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({
+      map: makeArrowAtlasTexture(),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 2;
+    return mesh;
+  }
+
+  function makeQueueCorridorTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 128;
+    cvs.height = 128;
+    const ctx = cvs.getContext("2d");
+    ctx.clearRect(0, 0, 128, 128);
+    const latGrad = ctx.createLinearGradient(0, 0, 128, 0);
+    latGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.0)");
+    latGrad.addColorStop(0.16, "rgba(255, 255, 255, 0.78)");
+    latGrad.addColorStop(0.5, "rgba(255, 255, 255, 0.92)");
+    latGrad.addColorStop(0.84, "rgba(255, 255, 255, 0.78)");
+    latGrad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = latGrad;
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.48)";
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const cy of [34, 98]) {
+      ctx.beginPath();
+      ctx.moveTo(36, cy - 14);
+      ctx.lineTo(64, cy + 8);
+      ctx.lineTo(92, cy - 14);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makeSoftRadialHeatTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 256;
+    cvs.height = 256;
+    const ctx = cvs.getContext("2d");
+    const grad = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
+    grad.addColorStop(0.0, "rgba(255, 255, 255, 0.92)");
+    grad.addColorStop(0.38, "rgba(255, 255, 255, 0.56)");
+    grad.addColorStop(0.72, "rgba(255, 255, 255, 0.18)");
+    grad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(cvs);
+  }
+
+  function buildQueueCorridorMesh(ptsHeadToTail, widthM, yHeight, tex) {
+    if (!ptsHeadToTail || ptsHeadToTail.length < 2) return null;
+    const curve = new THREE.CatmullRomCurve3(ptsHeadToTail, false, "centripetal", 0.35);
+    const totalLen = Math.max(4, curve.getLength());
+    const segCount = Math.max(12, Math.round(totalLen / 3.5));
+    const samples = curve.getPoints(segCount);
+
+    const pos = [], uvs = [], idx = [];
+    let dist = 0;
+    for (let i = 0; i < samples.length; i++) {
+      if (i > 0) dist += samples[i].distanceTo(samples[i - 1]);
+      const p0 = samples[Math.max(0, i - 1)];
+      const p1 = samples[Math.min(samples.length - 1, i + 1)];
+      const d = new THREE.Vector3().subVectors(p1, p0);
+      d.y = 0;
+      if (d.lengthSq() < 1e-6) d.set(1, 0, 0);
+      d.normalize();
+      const perp = new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(widthM * 0.5);
+      const l = samples[i].clone().add(perp);
+      const r = samples[i].clone().sub(perp);
+      pos.push(l.x, yHeight, l.z, r.x, yHeight, r.z);
+      uvs.push(0, dist * 0.09, 1, dist * 0.09);
+      if (i < samples.length - 1) {
+        const b = i * 2;
+        idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: 0x10b981,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2.5,
+      polygonOffsetUnits: -5,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 5;
+    mesh.userData = { totalLen, segCount };
+    return mesh;
+  }
+
+  function makeWaterRippleTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 256;
+    cvs.height = 256;
+    const ctx = cvs.getContext("2d");
+    ctx.fillStyle = "#0369a1";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 48; i++) {
+      const x = (i * 53) % 256;
+      const y = (i * 97) % 256;
+      const r = 10 + (i % 4) * 8;
+      ctx.strokeStyle = i % 2 === 0 ? "rgba(186,230,253,0.45)" : "rgba(56,189,248,0.38)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 6);
+    return tex;
+  }
+
+  function makePjuPoolTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 128;
+    cvs.height = 128;
+    const ctx = cvs.getContext("2d");
+    const grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    grad.addColorStop(0.0, "rgba(255, 245, 200, 0.92)");
+    grad.addColorStop(0.32, "rgba(254, 224, 138, 0.52)");
+    grad.addColorStop(0.68, "rgba(251, 191, 36, 0.16)");
+    grad.addColorStop(1.0, "rgba(251, 191, 36, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(cvs);
+  }
+
+  function makePjuConeTexture() {
+    const cvs = document.createElement("canvas");
+    cvs.width = 64;
+    cvs.height = 128;
+    const ctx = cvs.getContext("2d");
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0.0, "rgba(255, 248, 210, 0.65)");
+    grad.addColorStop(0.35, "rgba(254, 228, 150, 0.24)");
+    grad.addColorStop(0.85, "rgba(251, 191, 36, 0.06)");
+    grad.addColorStop(1.0, "rgba(251, 191, 36, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 128);
     return new THREE.CanvasTexture(cvs);
   }
 
@@ -208,7 +626,7 @@
     return mesh;
   }
 
-  function createSolidRibbon(coords2D, width, y, mat) {
+  function createSolidRibbon(coords2D, width, y, mat, renderOrder = 2) {
     if (!coords2D || coords2D.length < 2) return null;
     const rawPts = coords2D.map(([dx, dy]) => pt(dx, dy, y));
     const pts = [rawPts[0]];
@@ -217,8 +635,7 @@
     }
     if (pts.length < 2) return null;
 
-    const pos = [];
-    const idx = [];
+    const pos = [], idx = [];
     for (let i = 0; i < pts.length; i++) {
       const p0 = pts[Math.max(0, i - 1)];
       const p1 = pts[Math.min(pts.length - 1, i + 1)];
@@ -241,7 +658,46 @@
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
+    mesh.renderOrder = renderOrder;
     return mesh;
+  }
+
+  function mergeMeshesToSingle(meshes, mat, renderOrder = 0, receiveShadow = false) {
+    if (!meshes || !meshes.length) return null;
+    if (meshes.length === 1) {
+      meshes[0].renderOrder = renderOrder;
+      meshes[0].receiveShadow = receiveShadow;
+      return meshes[0];
+    }
+    const pos = [], norm = [], uv = [];
+    const vP = new THREE.Vector3(), vN = new THREE.Vector3();
+    const nMat = new THREE.Matrix3();
+    for (const m of meshes) {
+      m.updateMatrix();
+      nMat.getNormalMatrix(m.matrix);
+      const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+      const pA = src.attributes.position;
+      const nA = src.attributes.normal;
+      const uA = src.attributes.uv;
+      for (let i = 0; i < pA.count; i++) {
+        vP.fromBufferAttribute(pA, i).applyMatrix4(m.matrix);
+        pos.push(vP.x, vP.y, vP.z);
+        if (nA) { vN.fromBufferAttribute(nA, i).applyMatrix3(nMat).normalize(); norm.push(vN.x, vN.y, vN.z); }
+        else norm.push(0, 1, 0);
+        if (uA) uv.push(uA.getX(i), uA.getY(i));
+        else uv.push(0, 0);
+      }
+      if (src !== m.geometry) src.dispose();
+      m.geometry.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.Float32BufferAttribute(norm, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    const out = new THREE.Mesh(geo, mat);
+    out.renderOrder = renderOrder;
+    out.receiveShadow = receiveShadow;
+    return out;
   }
 
   function addSolidLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, width, y, mat) {
@@ -256,20 +712,16 @@
     const lLast = new THREE.Vector3(last.dir.z, 0, -last.dir.x);
     const pLast = last.pos.clone().addScaledVector(lLast, lateralLeft);
     coords.push([pLast.x, -pLast.z]);
-    const mesh = createSolidRibbon(coords, width, y, mat);
+    const mesh = createSolidRibbon(coords, width, y, mat, 2);
     if (mesh) group.add(mesh);
   }
 
-  function addDashedLineAlongHelper(group, helper, sStart, sEnd, lateralLeft, dashLen, gapLen, width, y, mat) {
+  function addDashedLineAlongHelper(bucket, helper, sStart, sEnd, lateralLeft, dashLen, gapLen, width, y) {
     for (let s = sStart; s < sEnd - dashLen * 0.5; s += dashLen + gapLen) {
       const smp = helper.sampleAtS(s + dashLen * 0.5);
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
       const p = smp.pos.clone().addScaledVector(leftV, lateralLeft);
-      const seg = new THREE.Mesh(new THREE.PlaneGeometry(dashLen, width), mat);
-      seg.rotation.x = -Math.PI / 2;
-      seg.rotation.z = rotYFromTangent(smp.dir.x, smp.dir.z);
-      seg.position.set(p.x, y, p.z);
-      group.add(seg);
+      bucket.push({ x: p.x, y, z: p.z, rotY: rotYFromTangent(smp.dir.x, smp.dir.z), sx: dashLen, sz: width });
     }
   }
 
@@ -284,6 +736,51 @@
     const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
     geo.rotateX(-Math.PI / 2);
     return geo;
+  }
+
+  // Helper: check if 2D local point (dx, dy) is inside any unified road polygon + optional clearance margin
+  function buildRoadPolygonChecker(polyList) {
+    const rings = [];
+    for (const pDict of polyList || []) {
+      if (pDict && Array.isArray(pDict.ext) && pDict.ext.length >= 3) {
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const [x, y] of pDict.ext) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x;
+          if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+        rings.push({ ext: pDict.ext, holes: pDict.holes || [], minX, maxX, minY, maxY });
+      }
+    }
+    function pip(px, py, ring) {
+      let inside = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0], yi = ring[i][1];
+        const xj = ring[j][0], yj = ring[j][1];
+        const hit = ((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi);
+        if (hit) inside = !inside;
+      }
+      return inside;
+    }
+    function isInside(px, py) {
+      for (const r of rings) {
+        if (px < r.minX || px > r.maxX || py < r.minY || py > r.maxY) continue;
+        if (pip(px, py, r.ext)) {
+          let inHole = false;
+          for (const h of r.holes) { if (pip(px, py, h)) { inHole = true; break; } }
+          if (!inHole) return true;
+        }
+      }
+      return false;
+    }
+    function isClearWithMargin(px, py, margin = 0.25) {
+      if (isInside(px, py)) return false;
+      if (margin <= 0) return true;
+      for (const [ox, oy] of [[margin, 0], [-margin, 0], [0, margin], [0, -margin]]) {
+        if (isInside(px + ox, py + oy)) return false;
+      }
+      return true;
+    }
+    return { isInside, isClearWithMargin };
   }
 
   /* ------------------------------------------------------------------------
@@ -305,6 +802,7 @@
     const sKsuOnTole = toleHelper.closestS(ksuXY[0], ksuXY[1]);
     const sRsOnTole = toleHelper.closestS(rsXY[0], rsXY[1]);
     const sYogyaOnTole = toleHelper.closestS(yogyaPelicanXY[0], yogyaPelicanXY[1]);
+    const roadChecker = buildRoadPolygonChecker(geomData?.unified_road_polygons || []);
 
     const refs = {
       ksuXY,
@@ -317,17 +815,31 @@
       sRsOnTole,
       sYogyaOnTole,
       groundMat: null,
+      satMat: null,
       satelliteMesh: null,
+      asphaltMat: null,
       gridHelper: null,
       localRoadGroup: new THREE.Group(),
       osmBuildingsMesh: null,
+      osmNightWindowsMesh: null,
+      nightBuildingsGroup: new THREE.Group(),
+      nightWinMat: null,
+      pjuGlowGroup: new THREE.Group(),
+      pjuLampMat: null,
+      pjuPoolMat: null,
+      pjuConeMat: null,
+      pjuBulbGlowMat: null,
+      pjuPositions: [],
       centerSingleGroup: new THREE.Group(),
       centerDoubleYellowGroup: new THREE.Group(),
       ybjRhkGroup: new THREE.Group(),
+      rhkMeshes: [],
       noParkingGroup: new THREE.Group(),
       existingSignsGroup: new THREE.Group(),
       mrllSignsGroup: new THREE.Group(),
       alt2CrossingInfraGroup: new THREE.Group(),
+      zebraInstMesh: null,
+      zebraMat: null,
       islandsGroup: new THREE.Group(),
       laybyGroup: new THREE.Group(),
       wideningGroup: new THREE.Group(),
@@ -337,122 +849,236 @@
       heatmapGroup: new THREE.Group(),
       vehicleGroup: new THREE.Group(),
       pedestrianGroup: new THREE.Group(),
-      pjuLampMat: null,
+      hazardLayerGroup: new THREE.Group(),
+      hazardFloodGroup: new THREE.Group(),
+      hazardFloodMats: [],
+      hazardWaterTex: null,
+      hazardAnchors: [],
+      rainGroup: new THREE.Group(),
+      rainState: null,
       signalBulbs: { ksuMain: [], ksuMinor: [], rsMain: [], rsMinor: [], pelican: [] },
       pedSignalMats: [],
       pedSignalByZebra: {},
+      poleAuditCoords: [],
       zebraMeta: [],
       labelAnchors: [],
+      directionAnchors: [],
     };
 
-    // 1. Base Ground + 1:1 Orthorectified Esri Satellite Basemap (EPSG:32748)
-    refs.groundMat = new THREE.MeshStandardMaterial({ color: 0xa2b69c, roughness: 0.98 });
+    const staticLandmarkParts = [];
+
+    function nudgeOffRoad(pos3, outwardDir, stepM = 0.6, maxTries = 12) {
+      const p = pos3.clone();
+      for (let t = 0; t < maxTries; t++) {
+        if (roadChecker.isClearWithMargin(p.x, -p.z, 0.3)) return p;
+        p.addScaledVector(outwardDir, stepM);
+      }
+      return p;
+    }
+
+    // 1. Base Ground + 1:1 Orthorectified Esri Satellite Basemap (Monotonic Depth Stack!)
+    refs.groundMat = new THREE.MeshLambertMaterial({
+      color: 0x8ea38a,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
+    });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1320, 1280), refs.groundMat);
     ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.35;
     ground.receiveShadow = true;
+    ground.renderOrder = 0;
     scene.add(ground);
 
     const satLoader = new THREE.TextureLoader();
     const satTex = satLoader.load("./assets/satellite_basemap_500m.jpg");
-    satTex.anisotropy = 8;
-    const satMat = new THREE.MeshStandardMaterial({ map: satTex, roughness: 0.94, metalness: 0.0 });
-    refs.satelliteMesh = new THREE.Mesh(new THREE.PlaneGeometry(satExtent * 2, satExtent * 2), satMat);
+    satTex.anisotropy = 4;
+    refs.satMat = new THREE.MeshLambertMaterial({ map: satTex });
+    refs.satelliteMesh = new THREE.Mesh(new THREE.PlaneGeometry(satExtent * 2, satExtent * 2), refs.satMat);
     refs.satelliteMesh.rotation.x = -Math.PI / 2;
-    refs.satelliteMesh.position.y = 0.015;
+    refs.satelliteMesh.position.y = 0.000;
     refs.satelliteMesh.receiveShadow = true;
+    refs.satelliteMesh.renderOrder = 1;
     scene.add(refs.satelliteMesh);
 
     refs.gridHelper = new THREE.GridHelper(1120, 56, 0x8ea6be, 0xb2c5d8);
     refs.gridHelper.position.y = 0.018;
     refs.gridHelper.material.transparent = true;
-    refs.gridHelper.material.opacity = 0.16;
+    refs.gridHelper.material.opacity = 0.14;
     refs.gridHelper.visible = false;
+    refs.gridHelper.renderOrder = 0;
     scene.add(refs.gridHelper);
 
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(498.0, 500.5, 128),
-      new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
+      new THREE.MeshBasicMaterial({
+        color: 0x0284c7,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -0.5,
+        polygonOffsetUnits: -1,
+      })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.026;
+    ring.position.y = 0.036;
+    ring.renderOrder = 1;
     scene.add(ring);
 
-    // 2. Sungai Sugutamu (Seamless Shapely unary_union polygons — ZERO carpet-fold spikes!)
-    const riverMat = new THREE.MeshStandardMaterial({ color: 0x1b6f8c, roughness: 0.28, metalness: 0.22, side: THREE.DoubleSide });
+    // 2. Sungai Sugutamu (Seamless Shapely unary_union polygons)
+    const riverMat = new THREE.MeshStandardMaterial({
+      color: 0x1b6f8c,
+      roughness: 0.28,
+      metalness: 0.22,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.5,
+      polygonOffsetUnits: -1,
+    });
     if (Array.isArray(geomData?.river_sugutamu_polygons) && geomData.river_sugutamu_polygons.length > 0) {
+      const rivMeshes = [];
       geomData.river_sugutamu_polygons.forEach((pDict) => {
-        const rm = createUnifiedPolygonMesh(pDict, 0.025, riverMat, 0.04);
-        if (rm) scene.add(rm);
+        const rm = createUnifiedPolygonMesh(pDict, 0.045, riverMat, 0.04);
+        if (rm) rivMeshes.push(rm);
       });
+      const mergedRiv = mergeMeshesToSingle(rivMeshes, riverMat, 0, false);
+      if (mergedRiv) scene.add(mergedRiv);
     }
 
-    // 3. Local OSM Roads (Seamless Shapely polygons — shown cleanly when Satellite OFF!)
-    const localRoadMat = new THREE.MeshStandardMaterial({ color: 0x47515e, roughness: 0.92, side: THREE.DoubleSide });
+    // 3. Local OSM Roads (shown cleanly when Satellite OFF)
+    const localRoadMat = new THREE.MeshLambertMaterial({ color: 0x47515e, side: THREE.DoubleSide });
     if (Array.isArray(geomData?.local_road_polygons) && geomData.local_road_polygons.length > 0) {
+      const lrMeshes = [];
       geomData.local_road_polygons.forEach((pDict) => {
         const lm = createUnifiedPolygonMesh(pDict, 0.032, localRoadMat, 0.05);
-        if (lm) refs.localRoadGroup.add(lm);
+        if (lm) lrMeshes.push(lm);
       });
+      const mergedLr = mergeMeshesToSingle(lrMeshes, localRoadMat, 0, false);
+      if (mergedLr) refs.localRoadGroup.add(mergedLr);
     }
     refs.localRoadGroup.visible = false;
     scene.add(refs.localRoadGroup);
 
-    // 4. SEAMLESS UNIFIED 2/2-TT HOTMIX ASPHALT SURFACE (Preservasi Hotmix AC-BC/AC-WC Nov-Des 2026!)
-    // Seluruh Jl. Tole Iskandar (termasuk barat KSU hasil preservasi 2026), Jl. KSU, & Jl. Raden Saleh
-    // menggunakan permukaan aspal gelap realistis (TIDAK ada ruas berwarna putih menyilaukan).
+    // 4. SEAMLESS UNIFIED 2/2-TT HOTMIX ASPHALT SURFACE (Preservasi AC-BC/AC-WC Nov-Des 2026)
     const texAsphalt = makeAsphaltSeamlessTexture();
-    const unifiedAsphaltMat = new THREE.MeshStandardMaterial({
-      map: texAsphalt, roughness: 0.90, metalness: 0.03, side: THREE.DoubleSide,
+    refs.asphaltMat = new THREE.MeshLambertMaterial({
+      map: texAsphalt,
+      side: THREE.DoubleSide,
     });
+    const asphMeshes = [];
     (geomData?.unified_road_polygons || []).forEach((pDict) => {
-      const m = createUnifiedPolygonMesh(pDict, 0.058, unifiedAsphaltMat, 0.07);
-      if (m) scene.add(m);
+      const m = createUnifiedPolygonMesh(pDict, 0.064, refs.asphaltMat, 0.07);
+      if (m) asphMeshes.push(m);
+    });
+    const mergedAsph = mergeMeshesToSingle(asphMeshes, refs.asphaltMat, 1, true);
+    if (mergedAsph) scene.add(mergedAsph);
+
+    // Crisp Road Markings (polygonOffset -1/-2, depthWrite: false, renderOrder = 2)
+    const markWhiteMat = new THREE.MeshBasicMaterial({
+      color: 0xf1f5f9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    const markYellowMat = new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
+    const markRedMat = new THREE.MeshBasicMaterial({
+      color: 0xef4444,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
     });
 
-    // Crisp Road Markings (White edge lines + Alt 0/1 faded/single white vs Alt 2/3 Double Yellow!)
-    const markWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide });
-    const markYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
-    const markRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide });
-
-    // Edge lines along Jl. Tole Iskandar (skipping junction openings)
+    const edgeTmpGrp = new THREE.Group();
     const addEdgePair = (s0, s1) => {
       if (s1 <= s0 + 4) return;
-      addSolidLineAlongHelper(scene, toleHelper, s0, s1, 4.05, 0.16, 0.072, markWhiteMat);
-      addSolidLineAlongHelper(scene, toleHelper, s0, s1, -4.05, 0.16, 0.072, markWhiteMat);
+      addSolidLineAlongHelper(edgeTmpGrp, toleHelper, s0, s1, 4.05, 0.16, 0.076, markWhiteMat);
+      addSolidLineAlongHelper(edgeTmpGrp, toleHelper, s0, s1, -4.05, 0.16, 0.076, markWhiteMat);
     };
     addEdgePair(4, sKsuOnTole - 14);
     addEdgePair(sKsuOnTole + 14, sRsOnTole - 13);
     addEdgePair(sRsOnTole + 13, toleHelper.totalLen - 4);
+    const mergedEdges = mergeMeshesToSingle(edgeTmpGrp.children.slice(), markWhiteMat, 2, false);
+    if (mergedEdges) scene.add(mergedEdges);
 
-    // Centerline Alt 0/1: dashed white (matching worn/simple 2/2-TT)
-    addDashedLineAlongHelper(refs.centerSingleGroup, toleHelper, 6, sKsuOnTole - 14, 0, 3.5, 4.5, 0.15, 0.073, markWhiteMat);
-    addDashedLineAlongHelper(refs.centerSingleGroup, toleHelper, sKsuOnTole + 14, sRsOnTole - 13, 0, 3.5, 4.5, 0.15, 0.073, markWhiteMat);
-    addDashedLineAlongHelper(refs.centerSingleGroup, toleHelper, sRsOnTole + 13, toleHelper.totalLen - 6, 0, 3.5, 4.5, 0.15, 0.073, markWhiteMat);
+    // Centerline Alt 0/1: dashed white (batched into 1 InstancedMesh!)
+    const whiteDashBucket = [];
+    addDashedLineAlongHelper(whiteDashBucket, toleHelper, 6, sKsuOnTole - 14, 0, 3.5, 4.5, 0.15, 0.077);
+    addDashedLineAlongHelper(whiteDashBucket, toleHelper, sKsuOnTole + 14, sRsOnTole - 13, 0, 3.5, 4.5, 0.15, 0.077);
+    addDashedLineAlongHelper(whiteDashBucket, toleHelper, sRsOnTole + 13, toleHelper.totalLen - 6, 0, 3.5, 4.5, 0.15, 0.077);
+    flushPlaneBucket(refs.centerSingleGroup, whiteDashBucket, markWhiteMat, 2);
     scene.add(refs.centerSingleGroup);
 
-    // Centerline Alt 2/3: solid double yellow lines (PM 34/2014 anti-overtake on 2/2-TT corridor!)
+    // Centerline Alt 2/3: solid double yellow lines (PM 34/2014, 1 merged draw call!)
+    const dblTmpGrp = new THREE.Group();
     for (const seg of [[6, sKsuOnTole - 14], [sKsuOnTole + 14, sRsOnTole - 13], [sRsOnTole + 13, toleHelper.totalLen - 6]]) {
-      addSolidLineAlongHelper(refs.centerDoubleYellowGroup, toleHelper, seg[0], seg[1], 0.14, 0.14, 0.074, markYellowMat);
-      addSolidLineAlongHelper(refs.centerDoubleYellowGroup, toleHelper, seg[0], seg[1], -0.14, 0.14, 0.074, markYellowMat);
+      addSolidLineAlongHelper(dblTmpGrp, toleHelper, seg[0], seg[1], 0.14, 0.14, 0.077, markYellowMat);
+      addSolidLineAlongHelper(dblTmpGrp, toleHelper, seg[0], seg[1], -0.14, 0.14, 0.077, markYellowMat);
     }
-    // KSU centerline
-    addSolidLineAlongHelper(refs.centerDoubleYellowGroup, ksuHelper, 8, ksuHelper.totalLen - 14, 0, 0.15, 0.073, markYellowMat);
+    addSolidLineAlongHelper(dblTmpGrp, ksuHelper, 8, ksuHelper.totalLen - 14, 0, 0.15, 0.077, markYellowMat);
+    const mergedDbl = mergeMeshesToSingle(dblTmpGrp.children.slice(), markYellowMat, 2, false);
+    if (mergedDbl) refs.centerDoubleYellowGroup.add(mergedDbl);
     scene.add(refs.centerDoubleYellowGroup);
 
-    // Alt 1/2/3 No-Parking 25 m Red-Yellow Curb Lines approaching Simpang KSU & Simpang Raden Saleh
+    // Pavement Lane Arrows (1 merged atlas draw call!)
+    const arrowSpecs = [
+      { helper: toleHelper, s: sKsuOnTole - 32, lat: 2.1, tile: 3, len: 4.4, wid: 1.9, y: 0.080 },
+      { helper: toleHelper, s: sKsuOnTole + 32, lat: -2.1, tile: 4, len: 4.4, wid: 1.9, y: 0.080, reverse: true },
+      { helper: toleHelper, s: sRsOnTole - 30, lat: 2.1, tile: 3, len: 4.4, wid: 1.9, y: 0.080 },
+      { helper: toleHelper, s: sRsOnTole + 30, lat: -2.1, tile: 4, len: 4.4, wid: 1.9, y: 0.080, reverse: true },
+      { helper: ksuHelper, s: ksuHelper.totalLen - 28, lat: 1.7, tile: 1, len: 4.0, wid: 1.6, y: 0.080 },
+      { helper: rsHelper, s: rsHelper.totalLen - 26, lat: 1.4, tile: 2, len: 3.8, wid: 1.4, y: 0.080 },
+    ];
+    const pArrowsMesh = buildPavementArrowsMesh(arrowSpecs);
+    if (pArrowsMesh) scene.add(pArrowsMesh);
+
+    // Alt 1/2/3 No-Parking 25 m Red-Yellow Curb Lines (batched into 1 InstancedMesh!)
+    const noParkBucket = [];
     for (const [sA, sB] of [
       [sKsuOnTole - 42, sKsuOnTole - 14], [sKsuOnTole + 14, sKsuOnTole + 42],
       [sRsOnTole - 40, sRsOnTole - 13], [sRsOnTole + 13, sRsOnTole + 40],
     ]) {
-      addDashedLineAlongHelper(refs.noParkingGroup, toleHelper, sA, sB, 4.25, 2.0, 2.0, 0.24, 0.076, markRedMat);
-      addDashedLineAlongHelper(refs.noParkingGroup, toleHelper, sA, sB, -4.25, 2.0, 2.0, 0.24, 0.076, markRedMat);
+      addDashedLineAlongHelper(noParkBucket, toleHelper, sA, sB, 4.25, 2.0, 2.0, 0.24, 0.078);
+      addDashedLineAlongHelper(noParkBucket, toleHelper, sA, sB, -4.25, 2.0, 2.0, 0.24, 0.078);
     }
+    flushPlaneBucket(refs.noParkingGroup, noParkBucket, markRedMat, 2);
     scene.add(refs.noParkingGroup);
 
-    // 4B. Yellow Box Junctions (YBJ) + Red RHK Motor Boxes (Alt 2 & Alt 3!)
-    const ybjMat = new THREE.MeshBasicMaterial({ map: makeYellowBoxTexture(), transparent: true, opacity: 0.88, side: THREE.DoubleSide });
-    const rhkMat = new THREE.MeshBasicMaterial({ map: makeRhkRedTexture(), transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+    // 4B. Yellow Box Junctions (YBJ, renderOrder = 2) + Red RHK Motor Boxes (renderOrder = 3)
+    const ybjMat = new THREE.MeshBasicMaterial({
+      map: makeYellowBoxTexture(),
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1.2,
+      polygonOffsetUnits: -2.4,
+      side: THREE.DoubleSide,
+    });
+    const rhkMat = new THREE.MeshBasicMaterial({
+      map: makeRhkRedTexture(),
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1.5,
+      polygonOffsetUnits: -3,
+      side: THREE.DoubleSide,
+    });
 
+    const ybjMeshes = [];
     [
       { s: sKsuOnTole, bw: 10.2, bh: 8.4 },
       { s: sRsOnTole, bw: 9.2, bh: 8.2 },
@@ -461,11 +1087,13 @@
       const ybj = new THREE.Mesh(new THREE.PlaneGeometry(jn.bw, jn.bh), ybjMat);
       ybj.rotation.x = -Math.PI / 2;
       ybj.rotation.z = rotYFromTangent(smp.dir.x, smp.dir.z);
-      ybj.position.set(smp.pos.x, 0.076, smp.pos.z);
-      refs.ybjRhkGroup.add(ybj);
+      ybj.position.set(smp.pos.x, 0.079, smp.pos.z);
+      ybjMeshes.push(ybj);
     });
+    const mergedYbj = mergeMeshesToSingle(ybjMeshes, ybjMat, 2, false);
+    if (mergedYbj) refs.ybjRhkGroup.add(mergedYbj);
 
-    // Precision Red RHK Motor Boxes behind stop lines on Indonesian LEFT-HAND approach lanes!
+    const rhkTmpMeshes = [];
     function addRhkBox(helper, sCenter, latLeft, lenM, widthM, reverseHeading = false) {
       const smp = helper.sampleAtS(sCenter);
       const dir = reverseHeading ? smp.dir.clone().negate() : smp.dir.clone();
@@ -474,38 +1102,46 @@
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(lenM, widthM), rhkMat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.rotation.z = rotYFromTangent(dir.x, dir.z);
-      mesh.position.set(p.x, 0.077, p.z);
-      refs.ybjRhkGroup.add(mesh);
+      mesh.position.set(p.x, 0.082, p.z);
+      rhkTmpMeshes.push(mesh);
     }
-    // KSU EB, KSU WB, KSU South Minor
     addRhkBox(toleHelper, sKsuOnTole - 15.8, 2.15, 4.2, 3.6, false);
     addRhkBox(toleHelper, sKsuOnTole + 15.8, 2.15, 4.2, 3.6, true);
     addRhkBox(ksuHelper, ksuHelper.totalLen - 15.6, 1.7, 3.8, 3.0, false);
-    // Raden Saleh EB, Raden Saleh WB, Raden Saleh South Minor
     addRhkBox(toleHelper, sRsOnTole - 15.0, 2.15, 4.2, 3.6, false);
     addRhkBox(toleHelper, sRsOnTole + 15.0, 2.15, 4.2, 3.6, true);
     addRhkBox(rsHelper, rsHelper.totalLen - 14.5, 1.35, 3.4, 2.4, false);
+    const mergedRhk = mergeMeshesToSingle(rhkTmpMeshes, rhkMat, 3, false);
+    if (mergedRhk) {
+      refs.ybjRhkGroup.add(mergedRhk);
+      refs.rhkMeshes.push(mergedRhk);
+    }
     scene.add(refs.ybjRhkGroup);
 
-    // 4C. Verified Pedestrian Crossings + Raised Concrete Sidewalk Waiting Pads + Tactile Paving!
-    // PENTING (Validasi Street View Jan 2024 & Kondisi Terkini 2026):
-    // - Pada Alt 0 (Eksisting) & Alt 1 (MRLL): TIDAK ADA lampu sinyal pejalan kaki & zebra cross di Simpang KSU/RS;
-    //   di depan Yogya Depok hanya ada 1 tiang Warning Light kuning berkedip eksisting di tepi utara!
-    // - Pada Alt 2 (Rekomendasi) & Alt 3: seluruh 7 zebra cross + pad trotoar tactile + lampu sinyal pejalan kaki AKTIF!
-    const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
-    const sidewalkPadMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.82 });
-    const tactileMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.65 });
-    const pedPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.35 });
-    const pedHeadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55 });
+    // 4C. Verified Pedestrian Crossings (InstancedMesh renderOrder = 4) + Raised Pads + Ped Signals
+    refs.zebraMat = new THREE.MeshBasicMaterial({
+      color: 0xf8fafc,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    });
+    const zebraStripeBucket = [];
+    const pedSignalMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const pedHeadMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
+    const pedLensDualGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.30, 8);
+    pedLensDualGeo.rotateZ(Math.PI / 2);
     refs.warningFlashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
-    // Existing Street View 2-aspect yellow flashing warning light pole on North curb in front of Yogya Depok (ALWAYS visible!)
+    // Existing 2-aspect yellow flashing warning light pole on North curb in front of Yogya Depok
     {
       const yPoleSmp = toleHelper.sampleAtS(sYogyaOnTole + 3.0);
       const northV = new THREE.Vector3(yPoleSmp.dir.z, 0, -yPoleSmp.dir.x);
-      const warnPos = yPoleSmp.pos.clone().addScaledVector(northV, 5.2);
+      const warnPos = nudgeOffRoad(yPoleSmp.pos.clone().addScaledVector(northV, 5.2), northV);
+      refs.poleAuditCoords.push({ kind: "warning_light", id: "warn_yogya", x: warnPos.x, y: -warnPos.z });
       const wGrp = new THREE.Group();
-      const wPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 4.2, 8), pedPoleMat);
+      const wPost = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 4.2, 8), pedSignalMat);
       wPost.position.y = 2.1;
       const wBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.82, 0.32), pedHeadMat);
       wBox.position.set(0, 3.85, 0);
@@ -519,74 +1155,76 @@
       refs.existingSignsGroup.add(wGrp);
     }
 
-    function addSidewalkPadAndPedSignal(zebraId, waitPos, alongZebra, perpRoad, isPelican) {
-      const pad = new THREE.Group();
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.18, 2.8), sidewalkPadMat);
-      slab.position.y = 0.09;
-      const guide = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.19, 2.4), tactileMat);
-      guide.position.set(0.82, 0.095, 0);
-      pad.add(slab, guide);
-      pad.position.set(waitPos.x, 0, waitPos.z);
-      pad.rotation.y = rotYFromTangent(alongZebra.x, alongZebra.z);
-      refs.alt2CrossingInfraGroup.add(pad);
+    const alt2StaticParts = [];
+    const pedLensInst = new THREE.InstancedMesh(pedLensDualGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 16);
+    pedLensInst.count = 0;
+    pedLensInst.frustumCulled = false;
+    refs.alt2CrossingInfraGroup.add(pedLensInst);
+    const pedLensDummy = new THREE.Object3D();
+    const pedInitCol = new THREE.Color(0xef4444);
 
-      // Compact Pedestrian Signal Pole on outer side of waiting bay (ONLY Alt 2 & Alt 3!)
-      const pGrp = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, isPelican ? 3.2 : 2.7, 8), pedPoleMat);
-      post.position.y = isPelican ? 1.6 : 1.35;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.52, 0.26), pedHeadMat);
-      head.position.set(0, isPelican ? 2.75 : 2.45, 0);
-      const lensMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-      const lensF = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lensMat);
-      lensF.position.set(0.15, isPelican ? 2.75 : 2.45, 0);
-      const lensB = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lensMat);
-      lensB.position.set(-0.15, isPelican ? 2.75 : 2.45, 0);
-      pGrp.add(post, head, lensF, lensB);
+    function addSidewalkPadAndPedSignal(zebraId, waitPos, alongZebra, perpRoad, isPelican, endTag) {
+      const yaw = rotYFromTangent(alongZebra.x, alongZebra.z);
+      const padMat4 = makeGroupMatrix(new THREE.Vector3(waitPos.x, 0, waitPos.z), yaw);
+      alt2StaticParts.push(
+        { geo: UNIT_BOX_GEO, sx: 2.8, sy: 0.18, sz: 2.8, y: 0.09, color: 0xcbd5e1, parentMatrix: padMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.4, sy: 0.19, sz: 2.4, x: 0.82, y: 0.095, color: 0xfacc15, parentMatrix: padMat4 }
+      );
 
-      const polePos = waitPos.clone().addScaledVector(perpRoad, 1.35);
-      pGrp.position.set(polePos.x, 0, polePos.z);
-      pGrp.rotation.y = rotYFromTangent(alongZebra.x, alongZebra.z);
-      refs.alt2CrossingInfraGroup.add(pGrp);
+      const outwardHint = alongZebra.clone().negate();
+      let polePos = waitPos.clone().addScaledVector(perpRoad, 1.35);
+      if (!roadChecker.isClearWithMargin(polePos.x, -polePos.z, 0.3)) {
+        polePos = nudgeOffRoad(waitPos.clone().addScaledVector(outwardHint, 1.25), outwardHint);
+      }
+      refs.poleAuditCoords.push({ kind: "ped_signal", id: `${zebraId}_${endTag}`, x: polePos.x, y: -polePos.z });
+      const pMat4 = makeGroupMatrix(new THREE.Vector3(polePos.x, 0, polePos.z), yaw);
+      const pH = isPelican ? 3.2 : 2.7;
+      const hY = isPelican ? 2.75 : 2.45;
+      alt2StaticParts.push(
+        { geo: UNIT_BOX_GEO, sx: 0.14, sy: pH, sz: 0.14, y: pH * 0.5, color: 0x334155, parentMatrix: pMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.28, sy: 0.52, sz: 0.26, y: hY, color: 0x0f172a, parentMatrix: pMat4 }
+      );
+      const lIdx = pedLensInst.count++;
+      pedLensDummy.position.set(polePos.x, hY, polePos.z);
+      pedLensDummy.rotation.set(0, yaw, 0);
+      pedLensDummy.updateMatrix();
+      pedLensInst.setMatrixAt(lIdx, pedLensDummy.matrix);
+      pedLensInst.setColorAt(lIdx, pedInitCol);
+      pedLensInst.instanceMatrix.needsUpdate = true;
+      if (pedLensInst.instanceColor) pedLensInst.instanceColor.needsUpdate = true;
       if (!refs.pedSignalByZebra[zebraId]) refs.pedSignalByZebra[zebraId] = [];
-      refs.pedSignalByZebra[zebraId].push(lensMat);
-      refs.pedSignalMats.push(lensMat);
+      refs.pedSignalByZebra[zebraId].push({ inst: pedLensInst, index: lIdx });
       return 0.18;
     }
 
     const crossings = Array.isArray(geomData?.pedestrian_crossings) ? geomData.pedestrian_crossings : [];
     crossings.forEach((zc) => {
-      const pA = pt(zc.curbA[0], zc.curbA[1], 0.081);
-      const pB = pt(zc.curbB[0], zc.curbB[1], 0.081);
+      const pA = pt(zc.curbA[0], zc.curbA[1], 0.085);
+      const pB = pt(zc.curbB[0], zc.curbB[1], 0.085);
       const diff = new THREE.Vector3().subVectors(pB, pA);
       const span = diff.length();
       const alongZebra = diff.clone().normalize();
       const perpRoad = new THREE.Vector3(-alongZebra.z, 0, alongZebra.x).normalize();
       const center = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
       const stripeW = zc.stripeWidth || 2.6;
+      const zRotY = rotYFromTangent(perpRoad.x, perpRoad.z);
 
-      const g = new THREE.Group();
       const numStripes = Math.max(4, Math.floor(span / 1.05));
       for (let i = 0; i < numStripes; i++) {
         const u = (i + 0.5) / numStripes - 0.5;
-        const stripe = new THREE.Mesh(new THREE.PlaneGeometry(stripeW, 0.5), zMat);
-        stripe.rotation.x = -Math.PI / 2;
-        stripe.position.set(0, 0.081, u * (span - 0.7));
-        g.add(stripe);
+        const sp = center.clone().addScaledVector(alongZebra, u * (span - 0.7));
+        zebraStripeBucket.push({ x: sp.x, y: 0.085, z: sp.z, rotY: zRotY, sx: stripeW, sz: 0.50 });
       }
       if (zc.hasStopLine) {
-        const sl = new THREE.Mesh(new THREE.PlaneGeometry(0.4, span * 0.45), zMat);
-        sl.rotation.x = -Math.PI / 2;
-        sl.position.set((zc.stopDirSign || 1) * (stripeW * 0.5 + 1.05), 0.082, (zc.stopDirSign || 1) < 0 ? -span * 0.23 : span * 0.23);
-        g.add(sl);
+        const slPos = center.clone().addScaledVector(perpRoad, (zc.stopDirSign || 1) * (stripeW * 0.5 + 1.05));
+        slPos.addScaledVector(alongZebra, (zc.stopDirSign || 1) < 0 ? -span * 0.23 : span * 0.23);
+        zebraStripeBucket.push({ x: slPos.x, y: 0.086, z: slPos.z, rotY: zRotY, sx: 0.40, sz: span * 0.45 });
       }
-      g.position.set(center.x, 0, center.z);
-      g.rotation.y = rotYFromTangent(perpRoad.x, perpRoad.z);
-      refs.alt2CrossingInfraGroup.add(g);
 
-      const waitA = pt(zc.waitA[0], zc.waitA[1], 0.081);
-      const waitB = pt(zc.waitB[0], zc.waitB[1], 0.081);
-      const waitAY = addSidewalkPadAndPedSignal(zc.id, waitA, alongZebra, perpRoad, Boolean(zc.isPelicanMidblock));
-      const waitBY = addSidewalkPadAndPedSignal(zc.id, waitB, alongZebra.clone().negate(), perpRoad, Boolean(zc.isPelicanMidblock));
+      const waitA = pt(zc.waitA[0], zc.waitA[1], 0.085);
+      const waitB = pt(zc.waitB[0], zc.waitB[1], 0.085);
+      const waitAY = addSidewalkPadAndPedSignal(zc.id, waitA, alongZebra, perpRoad, Boolean(zc.isPelicanMidblock), "A");
+      const waitBY = addSidewalkPadAndPedSignal(zc.id, waitB, alongZebra.clone().negate(), perpRoad, Boolean(zc.isPelicanMidblock), "B");
 
       refs.zebraMeta.push({
         id: zc.id,
@@ -607,28 +1245,27 @@
       });
     });
 
-    // 4D. 3D TRAFFIC SIGNS (PM 13/2014): Existing Warning Signs + Alt 1-3 No-Parking 25 m + RPPJ + Pelican Sign!
+    refs.zebraInstMesh = flushPlaneBucket(refs.alt2CrossingInfraGroup, zebraStripeBucket, refs.zebraMat, 4);
+
+    // 4D. 3D TRAFFIC SIGNS (PM 13/2014) + RPPJ 2048x1024 HD (Pole strictly behind plate!)
     function makeTrafficSignBoard(kind) {
       const cvs = document.createElement("canvas");
       cvs.width = 128; cvs.height = 128;
       const ctx = cvs.getContext("2d");
       ctx.clearRect(0, 0, 128, 128);
       if (kind === "no_park") {
-        // Standard Indonesian Larangan Parkir (Blue circle, red border & slash, white P)
         ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.fillStyle = "#1d4ed8"; ctx.fill();
         ctx.lineWidth = 14; ctx.strokeStyle = "#dc2626"; ctx.stroke();
         ctx.fillStyle = "#ffffff"; ctx.font = "900 66px Calibri, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("P", 64, 68);
         ctx.beginPath(); ctx.moveTo(26, 26); ctx.lineTo(102, 102); ctx.lineWidth = 13; ctx.strokeStyle = "#dc2626"; ctx.stroke();
       } else if (kind === "warn_t") {
-        // Yellow diamond T-junction warning sign
         ctx.save(); ctx.translate(64, 64); ctx.rotate(Math.PI / 4);
         ctx.fillStyle = "#facc15"; ctx.fillRect(-42, -42, 84, 84);
         ctx.lineWidth = 6; ctx.strokeStyle = "#0f172a"; ctx.strokeRect(-42, -42, 84, 84);
         ctx.restore();
         ctx.fillStyle = "#0f172a"; ctx.fillRect(58, 36, 12, 56); ctx.fillRect(36, 56, 30, 12);
       } else if (kind === "pelican_info") {
-        // Blue square pedestrian crossing sign
         ctx.fillStyle = "#0284c7"; ctx.fillRect(8, 8, 112, 112);
         ctx.lineWidth = 6; ctx.strokeStyle = "#ffffff"; ctx.strokeRect(12, 12, 104, 104);
         ctx.beginPath(); ctx.moveTo(64, 24); ctx.lineTo(104, 100); ctx.lineTo(24, 100); ctx.closePath();
@@ -642,97 +1279,166 @@
     const texNoPark = makeTrafficSignBoard("no_park");
     const texWarnT = makeTrafficSignBoard("warn_t");
     const texPelInfo = makeTrafficSignBoard("pelican_info");
-    const signPoleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+    const signPoleMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
 
-    function addRoadsideSign(targetGroup, helper, sPos, sideSign, tex, reverseDir = false) {
-      const smp = helper.sampleAtS(Math.max(4, Math.min(helper.totalLen - 4, sPos)));
-      const travelDir = reverseDir ? smp.dir.clone().negate() : smp.dir.clone();
-      const leftV = new THREE.Vector3(travelDir.z, 0, -travelDir.x);
-      const pos = smp.pos.clone().addScaledVector(leftV, sideSign * 5.25);
-      const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.75, 6), signPoleMat);
-      pole.position.y = 1.38;
-      const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.85, 0.85, 0.06),
-        [
-          signPoleMat, signPoleMat, signPoleMat, signPoleMat,
-          new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
-          new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
-        ]
-      );
-      plate.position.y = 2.65;
-      g.add(pole, plate);
-      g.position.set(pos.x, 0, pos.z);
-      g.lookAt(pos.clone().sub(travelDir));
-      targetGroup.add(g);
+    const signPlateGeo = new THREE.PlaneGeometry(0.85, 0.85);
+    function addBatchedSigns(targetGroup, entries, tex, partsBucket) {
+      if (!entries.length) return;
+      const plateMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+      const plateInst = new THREE.InstancedMesh(signPlateGeo, plateMat, entries.length);
+      const d = new THREE.Object3D();
+      entries.forEach((en, idx) => {
+        const smp = en.helper.sampleAtS(Math.max(4, Math.min(en.helper.totalLen - 4, en.sPos)));
+        const travelDir = en.reverseDir ? smp.dir.clone().negate() : smp.dir.clone();
+        const leftV = new THREE.Vector3(travelDir.z, 0, -travelDir.x);
+        const pos = nudgeOffRoad(smp.pos.clone().addScaledVector(leftV, en.sideSign * 5.25), leftV.clone().multiplyScalar(en.sideSign));
+        refs.poleAuditCoords.push({ kind: "road_sign", id: en.kindId, x: pos.x, y: -pos.z });
+        const rotY = rotYFromTangent(-travelDir.x, -travelDir.z) - Math.PI / 2;
+        const pMat4 = makeGroupMatrix(pos, rotY);
+        partsBucket.push(
+          { geo: UNIT_BOX_GEO, sx: 0.09, sy: 2.75, sz: 0.09, y: 1.38, color: 0x94a3b8, parentMatrix: pMat4 },
+          { geo: UNIT_BOX_GEO, sx: 0.87, sy: 0.87, sz: 0.04, y: 2.65, z: -0.025, color: 0x64748b, parentMatrix: pMat4 }
+        );
+        d.position.set(pos.x, 2.65, pos.z);
+        d.rotation.set(0, rotY, 0);
+        d.updateMatrix();
+        plateInst.setMatrixAt(idx, d.matrix);
+      });
+      plateInst.instanceMatrix.needsUpdate = true;
+      targetGroup.add(plateInst);
     }
 
-    function addRppjOverhead(targetGroup, helper, sPos, title, subtitle, reverseDir = false) {
-      const smp = helper.sampleAtS(Math.max(8, Math.min(helper.totalLen - 8, sPos)));
-      const travelDir = reverseDir ? smp.dir.clone().negate() : smp.dir.clone();
-      const leftV = new THREE.Vector3(travelDir.z, 0, -travelDir.x);
-      const pos = smp.pos.clone().addScaledVector(leftV, 5.4);
-      const g = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 5.6, 8), signPoleMat);
-      post.position.y = 2.8;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.16, 0.16), signPoleMat);
-      arm.position.set(2.2, 5.3, 0);
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(3.8, 1.3, 0.14),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture("#15803d", "#ffffff", title, subtitle) })
+    const existStaticParts = [];
+    addBatchedSigns(refs.existingSignsGroup, [
+      { kindId: "warn_ksu_w", helper: toleHelper, sPos: sKsuOnTole - 58, sideSign: 1, reverseDir: false },
+      { kindId: "warn_rs_e1", helper: toleHelper, sPos: sRsOnTole + 56, sideSign: 1, reverseDir: true },
+      { kindId: "warn_rs_e2", helper: toleHelper, sPos: sRsOnTole + 95, sideSign: 1, reverseDir: false },
+    ], texWarnT, existStaticParts);
+    if (existStaticParts.length) refs.existingSignsGroup.add(mergeStaticPartsToMesh(existStaticParts, 0.65, 0.12));
+
+    const mrllStaticParts = [];
+    addBatchedSigns(refs.mrllSignsGroup, [
+      { kindId: "np_ksu_w", helper: toleHelper, sPos: sKsuOnTole - 28, sideSign: 1, reverseDir: false },
+      { kindId: "np_ksu_e", helper: toleHelper, sPos: sKsuOnTole + 28, sideSign: 1, reverseDir: true },
+      { kindId: "np_rs_w", helper: toleHelper, sPos: sRsOnTole - 26, sideSign: 1, reverseDir: false },
+      { kindId: "np_rs_e", helper: toleHelper, sPos: sRsOnTole + 26, sideSign: 1, reverseDir: true },
+      { kindId: "np_ksu_s", helper: ksuHelper, sPos: ksuHelper.totalLen - 25, sideSign: 1, reverseDir: false },
+      { kindId: "np_rs_s", helper: rsHelper, sPos: rsHelper.totalLen - 24, sideSign: 1, reverseDir: false },
+    ], texNoPark, mrllStaticParts);
+    const rppjSpecs = [
+      {
+        helper: toleHelper, s: sKsuOnTole - 68, latPost: 5.55, armDir: -1, flipHeading: false,
+        line1: "↑  SIMPANGAN DEPOK", sub1: "Jl. Tole Iskandar Timur · Jl. Raya Bogor",
+        line2: "↘  JL. RAYA PARUNG SERAB (KSU)", sub2: "GDC · Citayam · St. Depok Lama",
+      },
+      {
+        helper: toleHelper, s: sRsOnTole + 68, latPost: 5.55, armDir: -1, flipHeading: true,
+        line1: "↑  JL. TOLE ISKANDAR BARAT", sub1: "Masjid Al-Huda · Jembatan Panus",
+        line2: "↙  JL. RADEN SALEH", sub2: "SMAN 3 Depok · RS Hasanah Graha Afiah",
+      },
+    ];
+    const rppjPos = [], rppjNorm = [], rppjUv = [], rppjIdx = [];
+    let rppjV = 0;
+    const rppjTmpMat = new THREE.Matrix4();
+    const rppjBoxGeo = new THREE.PlaneGeometry(6.6, 2.6);
+    rppjSpecs.forEach((rp, ti) => {
+      const smp = rp.helper.sampleAtS(Math.max(8, Math.min(rp.helper.totalLen - 8, rp.s)));
+      const dX = rp.flipHeading ? -smp.dir.x : smp.dir.x;
+      const dZ = rp.flipHeading ? -smp.dir.z : smp.dir.z;
+      const leftX = dZ, leftZ = -dX;
+      const leftV = new THREE.Vector3(leftX, 0, leftZ);
+      const rawPost = new THREE.Vector3(smp.pos.x + leftX * rp.latPost, 0, smp.pos.z + leftZ * rp.latPost);
+      const postPos = nudgeOffRoad(rawPost, leftV);
+      refs.poleAuditCoords.push({ kind: "rppj", id: `rppj_${ti}`, x: postPos.x, y: -postPos.z });
+      const rotY = rotYFromTangent(dX, dZ);
+      const rpMat4 = makeGroupMatrix(postPos, rotY);
+      const armZ = rp.armDir * 2.8;
+      mrllStaticParts.push(
+        { geo: UNIT_BOX_GEO, sx: 0.30, sy: 6.4, sz: 0.30, x: 0.28, y: 3.2, color: 0x334155, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.20, sy: 0.20, sz: 5.4, x: 0.28, y: 6.2, z: armZ, color: 0x334155, parentMatrix: rpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.14, sy: 2.74, sz: 6.76, x: 0.04, y: 5.5, z: armZ * 1.12, color: 0x064e3b, parentMatrix: rpMat4 }
       );
-      board.position.set(2.6, 5.2, 0.12);
-      g.add(post, arm, board);
-      g.position.set(pos.x, 0, pos.z);
-      g.lookAt(pos.clone().sub(travelDir));
-      targetGroup.add(g);
+      const faceLocal = new THREE.Object3D();
+      faceLocal.position.set(-0.05, 5.5, armZ * 1.12);
+      faceLocal.rotation.y = -Math.PI / 2;
+      faceLocal.updateMatrix();
+      rppjTmpMat.multiplyMatrices(rpMat4, faceLocal.matrix);
+      const fGeo = rppjBoxGeo.clone();
+      fGeo.applyMatrix4(rppjTmpMat);
+      const pAttr = fGeo.attributes.position, nAttr = fGeo.attributes.normal, uAttr = fGeo.attributes.uv;
+      const col = ti % 2, row = Math.floor(ti / 2);
+      const u0 = col * 0.5 + 0.002, u1 = (col + 1) * 0.5 - 0.002;
+      const v1 = 1 - row * 0.5 - 0.003, v0 = 1 - (row + 1) * 0.5 + 0.003;
+      for (let k = 0; k < pAttr.count; k++) {
+        rppjPos.push(pAttr.getX(k), pAttr.getY(k), pAttr.getZ(k));
+        rppjNorm.push(nAttr.getX(k), nAttr.getY(k), nAttr.getZ(k));
+        rppjUv.push(u0 + uAttr.getX(k) * (u1 - u0), v0 + uAttr.getY(k) * (v1 - v0));
+      }
+      const fIdx = fGeo.index;
+      for (let k = 0; k < fIdx.count; k++) rppjIdx.push(rppjV + fIdx.getX(k));
+      rppjV += pAttr.count;
+      fGeo.dispose();
+    });
+    rppjBoxGeo.dispose();
+    if (rppjV > 0) {
+      const rGeo = new THREE.BufferGeometry();
+      rGeo.setAttribute("position", new THREE.Float32BufferAttribute(rppjPos, 3));
+      rGeo.setAttribute("normal", new THREE.Float32BufferAttribute(rppjNorm, 3));
+      rGeo.setAttribute("uv", new THREE.Float32BufferAttribute(rppjUv, 2));
+      rGeo.setIndex(rppjIdx);
+      const rMat = new THREE.MeshBasicMaterial({ map: makeRppjAtlasTexture(rppjSpecs) });
+      refs.mrllSignsGroup.add(new THREE.Mesh(rGeo, rMat));
+    }
+    if (mrllStaticParts.length) {
+      refs.mrllSignsGroup.add(mergeStaticPartsToMesh(mrllStaticParts, 0.65, 0.12));
     }
 
-    // Existing Warning Signs (Visible in Alt 0-3): T-junction warnings approaching KSU, Raden Saleh, & S-curve Baiturrahman
-    addRoadsideSign(refs.existingSignsGroup, toleHelper, sKsuOnTole - 58, 1, texWarnT, false);
-    addRoadsideSign(refs.existingSignsGroup, toleHelper, sRsOnTole + 56, 1, texWarnT, true);
-    addRoadsideSign(refs.existingSignsGroup, toleHelper, sRsOnTole + 95, 1, texWarnT, false);
-
-    // Alt 1-3 MRLL Signs: 8x No-Parking 25 m (P dicoret) + 2x RPPJ Hijau (KSU & Raden Saleh)
-    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sKsuOnTole - 28, 1, texNoPark, false);
-    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sKsuOnTole + 28, 1, texNoPark, true);
-    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sRsOnTole - 26, 1, texNoPark, false);
-    addRoadsideSign(refs.mrllSignsGroup, toleHelper, sRsOnTole + 26, 1, texNoPark, true);
-    addRoadsideSign(refs.mrllSignsGroup, ksuHelper, ksuHelper.totalLen - 25, 1, texNoPark, false);
-    addRoadsideSign(refs.mrllSignsGroup, rsHelper, rsHelper.totalLen - 24, 1, texNoPark, false);
-    addRppjOverhead(refs.mrllSignsGroup, toleHelper, sKsuOnTole - 68, "SIMPANG KSU  |  RADEN SALEH", "Lurus: Simpangan  |  Kanan: Jl. KSU", false);
-    addRppjOverhead(refs.mrllSignsGroup, toleHelper, sRsOnTole + 68, "RADEN SALEH  |  KSU", "Lurus: Depok II  |  Kiri: Jl. Raden Saleh", true);
-
-    // Alt 2-3 Pelican Info Signs approaching Yogya Depok
-    addRoadsideSign(refs.alt2CrossingInfraGroup, toleHelper, sYogyaOnTole - 18, 1, texPelInfo, false);
-    addRoadsideSign(refs.alt2CrossingInfraGroup, toleHelper, sYogyaOnTole + 18, 1, texPelInfo, true);
+    addBatchedSigns(refs.alt2CrossingInfraGroup, [
+      { kindId: "pel_sign_w", helper: toleHelper, sPos: sYogyaOnTole - 18, sideSign: 1, reverseDir: false },
+      { kindId: "pel_sign_e", helper: toleHelper, sPos: sYogyaOnTole + 18, sideSign: 1, reverseDir: true },
+    ], texPelInfo, alt2StaticParts);
+    if (alt2StaticParts.length) {
+      refs.alt2CrossingInfraGroup.add(mergeStaticPartsToMesh(alt2StaticParts, 0.72, 0.08));
+    }
 
     scene.add(refs.existingSignsGroup, refs.mrllSignsGroup, refs.alt2CrossingInfraGroup);
 
-    // 5. EXACT OSM BUILDING FOOTPRINTS (Ear-Clipping Concave Roof Triangulation — ZERO Roof Bugs!)
+    // 5. 2,127 OSM BUILDING FOOTPRINTS + REALISTIC NIGHT LIT WINDOWS (1 Batched Mesh!)
     const wallPos = [], wallNorm = [], wallCol = [];
-    const palettes = [
-      [0.88, 0.90, 0.92], [0.84, 0.87, 0.90], [0.90, 0.85, 0.79], [0.80, 0.84, 0.89],
-    ];
-    const roofPal = [
-      [0.64, 0.32, 0.24], [0.55, 0.36, 0.27], [0.43, 0.49, 0.56], [0.57, 0.40, 0.28],
-    ];
+    const winPos = [], winCol = [];
+    const palettes = [[0.88, 0.90, 0.92], [0.84, 0.87, 0.90], [0.90, 0.85, 0.79], [0.80, 0.84, 0.89]];
+    const roofPal = [[0.64, 0.32, 0.24], [0.55, 0.36, 0.27], [0.43, 0.49, 0.56], [0.57, 0.40, 0.28]];
+    const winPal = [[1.0, 0.91, 0.62], [0.99, 0.84, 0.46], [1.0, 0.97, 0.84], [0.86, 0.94, 1.0]];
+
+    function pushQuadVerts(posArr, colArr, pA, pB, pC, pD, rgb) {
+      posArr.push(
+        pA[0], pA[1], pA[2], pB[0], pB[1], pB[2], pC[0], pC[1], pC[2],
+        pA[0], pA[1], pA[2], pC[0], pC[1], pC[2], pD[0], pD[1], pD[2]
+      );
+      for (let k = 0; k < 6; k++) colArr.push(rgb[0], rgb[1], rgb[2]);
+    }
 
     (geomData?.buildings || []).forEach((b, idx) => {
       const ring = b.poly;
       if (!ring || ring.length < 3) return;
       const area = b.area || 45;
+      const dist = Math.hypot(b.cx || 0, b.cy || 0);
       const h = area > 380 ? 8.8 + (idx % 2) * 1.2 : area > 140 ? 6.2 + (idx % 3) * 0.8 : 4.0 + (idx % 3) * 0.7;
       const wCol = palettes[idx % palettes.length];
       const rCol = roofPal[idx % roofPal.length];
       const pts3 = ring.map(([dx, dy]) => pt(dx, dy, 0));
+
+      let cX = 0, cZ = 0;
+      for (let i = 0; i < pts3.length; i++) { cX += pts3[i].x; cZ += pts3[i].z; }
+      cX /= pts3.length; cZ /= pts3.length;
+      const floors = Math.max(1, Math.min(3, Math.floor((h - 0.8) / 2.65)));
 
       for (let i = 0; i < pts3.length; i++) {
         const p0 = pts3[i];
         const p1 = pts3[(i + 1) % pts3.length];
         const ex = p1.x - p0.x, ez = p1.z - p0.z;
         const len = Math.hypot(ex, ez) || 1;
-        const nx = ez / len, nz = -ex / len;
+        let nx = ez / len, nz = -ex / len;
         const shade = 0.88 + 0.12 * Math.abs(nx);
         const verts = [
           [p0.x, 0, p0.z], [p1.x, 0, p1.z], [p1.x, h, p1.z],
@@ -743,6 +1449,33 @@
           wallNorm.push(nx, 0, nz);
           wallCol.push(wCol[0] * shade, wCol[1] * shade, wCol[2] * shade);
         });
+
+        if (len >= 2.8) {
+          const midX = (p0.x + p1.x) * 0.5, midZ = (p0.z + p1.z) * 0.5;
+          if ((midX - cX) * nx + (midZ - cZ) * nz < 0) { nx = -nx; nz = -nz; }
+          const tx = ex / len, tz = ez / len;
+          const bayPitch = 2.8;
+          const bays = Math.min(8, Math.floor((len - 0.9) / bayPitch));
+          const startOff = (len - bays * bayPitch) * 0.5 + bayPitch * 0.5;
+          const litThreshold = dist < 240 ? 60 : 45;
+          for (let fl = 0; fl < floors; fl++) {
+            const y0 = 1.15 + fl * 2.55;
+            const y1 = Math.min(h - 0.55, y0 + 1.08);
+            if (y1 - y0 < 0.55) continue;
+            for (let bIdx = 0; bIdx < bays; bIdx++) {
+              const seed = ((idx * 37 + i * 19 + fl * 29 + bIdx * 13) & 0x7fffffff) % 100;
+              if (seed >= litThreshold) continue;
+              const along = startOff + bIdx * bayPitch;
+              const hw = 0.56;
+              const ax = p0.x + tx * (along - hw) + nx * 0.11;
+              const az = p0.z + tz * (along - hw) + nz * 0.11;
+              const bx = p0.x + tx * (along + hw) + nx * 0.11;
+              const bz = p0.z + tz * (along + hw) + nz * 0.11;
+              const cPick = winPal[(idx + fl + bIdx) % (area > 220 ? 4 : 3)];
+              pushQuadVerts(winPos, winCol, [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], cPick);
+            }
+          }
+        }
       }
 
       const contour = pts3.map((p) => new THREE.Vector2(p.x, p.z));
@@ -764,215 +1497,203 @@
       bg.setAttribute("position", new THREE.Float32BufferAttribute(wallPos, 3));
       bg.setAttribute("normal", new THREE.Float32BufferAttribute(wallNorm, 3));
       bg.setAttribute("color", new THREE.Float32BufferAttribute(wallCol, 3));
-      const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.04, side: THREE.DoubleSide });
+      const bMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       refs.osmBuildingsMesh = new THREE.Mesh(bg, bMat);
       refs.osmBuildingsMesh.castShadow = true;
       refs.osmBuildingsMesh.receiveShadow = true;
       scene.add(refs.osmBuildingsMesh);
     }
 
-    // 6. STREET VIEW VERIFIED REAL DEPOK LANDMARKS (Identical Visual Fidelity!)
+    // 6. REAL DEPOK LANDMARKS (Batched Static Geometry + Textured Signs + Night Glow!)
     const yogyaSmp = toleHelper.sampleAtS(sYogyaOnTole);
-    // 6A. Yogya Depok (North of Tole Iskandar: colorful vertical striped upper facade, green canopy/pillars, red 3D sign, totem!)
-    const yogya = new THREE.Group();
-    const yApron = new THREE.Mesh(new THREE.BoxGeometry(44, 0.14, 28), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }));
-    yApron.position.set(0, 0.07, 4);
-    const yBody = new THREE.Mesh(new THREE.BoxGeometry(38, 10.2, 22), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.58 }));
-    yBody.position.y = 5.1; yBody.castShadow = true;
+    const yogyaRotY = rotYFromTangent(yogyaSmp.dir.x, yogyaSmp.dir.z);
+    const yogyaMat4 = makeGroupMatrix(pt(-34, 38, 0), yogyaRotY);
+    staticLandmarkParts.push(
+      { geo: UNIT_BOX_GEO, sx: 44, sy: 0.14, sz: 28, y: 0.07, z: 4, color: 0x64748b, parentMatrix: yogyaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 38, sy: 10.2, sz: 22, y: 5.1, color: 0xf1f5f9, parentMatrix: yogyaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 36, sy: 0.95, sz: 3.4, y: 4.1, z: 12.6, color: 0x16a34a, parentMatrix: yogyaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 32, sy: 3.3, sz: 0.3, y: 2.0, z: 11.1, color: 0x0f172a, parentMatrix: yogyaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 1.6, sy: 6.8, sz: 0.6, x: -18.5, y: 3.4, z: 15.5, color: 0x16a34a, parentMatrix: yogyaMat4 }
+    );
+    const yogyaGrp = new THREE.Group();
     const yStripeBand = new THREE.Mesh(
       new THREE.BoxGeometry(38.4, 3.6, 0.35),
-      new THREE.MeshStandardMaterial({ map: makeYogyaStripedFacadeTexture(), roughness: 0.5 })
+      new THREE.MeshLambertMaterial({ map: makeYogyaStripedFacadeTexture() })
     );
     yStripeBand.position.set(0, 8.2, 11.15);
-    const yGreenCanopy = new THREE.Mesh(new THREE.BoxGeometry(36, 0.95, 3.4), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 }));
-    yGreenCanopy.position.set(0, 4.1, 12.6);
-    const yGlass = new THREE.Mesh(new THREE.BoxGeometry(32, 3.3, 0.3), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.22, metalness: 0.45 }));
-    yGlass.position.set(0, 2.0, 11.1);
     const ySign = new THREE.Mesh(
       new THREE.BoxGeometry(17.5, 2.4, 0.45),
       new THREE.MeshBasicMaterial({ map: makeSignTexture("#dc2626", "#ffffff", "YOGYA DEPOK", "MALL & SUPERMARKET") })
     );
     ySign.position.set(0, 10.6, 11.6);
-    // Yogya Totem front-west
-    const yTotem = new THREE.Mesh(new THREE.BoxGeometry(1.6, 6.8, 0.6), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 }));
-    yTotem.position.set(-18.5, 3.4, 15.5);
-    yogya.add(yApron, yBody, yStripeBand, yGreenCanopy, yGlass, ySign, yTotem);
-    yogya.position.copy(pt(-34, 38, 0));
-    yogya.rotation.y = rotYFromTangent(yogyaSmp.dir.x, yogyaSmp.dir.z);
-    scene.add(yogya);
+    yogyaGrp.add(yStripeBand, ySign);
+    yogyaGrp.position.copy(pt(-34, 38, 0));
+    yogyaGrp.rotation.y = yogyaRotY;
+    scene.add(yogyaGrp);
 
-    // 6B. Gerbang Jl. Gema Pesona Estate (South side opposite Yogya: black steel pergola + central landscaped median + maroon-domed gazebo!)
-    const gema = new THREE.Group();
-    const gPergolaMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
-    const gPillarL = new THREE.Mesh(new THREE.BoxGeometry(0.9, 5.2, 1.2), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 }));
-    gPillarL.position.set(-6.8, 2.6, 0);
-    const gPillarR = gPillarL.clone(); gPillarR.position.x = 6.8;
-    const gBeam = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.75, 1.4), gPergolaMat);
-    gBeam.position.set(0, 5.4, 0);
+    // 6B. Gerbang Jl. Gema Pesona Estate
+    const gemaMat4 = makeGroupMatrix(pt(-29, -4.5, 0), yogyaRotY);
+    const gGazDomeGeo = new THREE.SphereGeometry(1.75, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const gGazBaseGeo = new THREE.CylinderGeometry(1.4, 1.6, 2.6, 8);
+    staticLandmarkParts.push(
+      { geo: UNIT_BOX_GEO, sx: 0.9, sy: 5.2, sz: 1.2, x: -6.8, y: 2.6, color: 0xe2e8f0, parentMatrix: gemaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 0.9, sy: 5.2, sz: 1.2, x: 6.8, y: 2.6, color: 0xe2e8f0, parentMatrix: gemaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 14.8, sy: 0.75, sz: 1.4, y: 5.4, color: 0x1e293b, parentMatrix: gemaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 1.8, sy: 0.35, sz: 22, y: 0.18, z: 12, color: 0x15803d, parentMatrix: gemaMat4 },
+      { geo: gGazBaseGeo, y: 1.3, z: 18, color: 0xf1f5f9, parentMatrix: gemaMat4 },
+      { geo: gGazDomeGeo, y: 2.6, z: 18, color: 0x991b1b, parentMatrix: gemaMat4 }
+    );
     const gSign = new THREE.Mesh(
       new THREE.BoxGeometry(10.5, 1.15, 0.2),
       new THREE.MeshBasicMaterial({ map: makeSignTexture("#111827", "#f8fafc", "GEMA PESONA ESTATE", "") })
     );
-    gSign.position.set(0, 5.4, -0.78); gSign.rotation.y = Math.PI;
-    const gMed = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.35, 22), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 }));
-    gMed.position.set(0, 0.18, 12);
-    const gGazBase = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
-    gGazBase.position.set(0, 1.3, 18);
-    const gGazDome = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 }));
-    gGazDome.position.set(0, 2.6, 18);
-    gema.add(gPillarL, gPillarR, gBeam, gSign, gMed, gGazBase, gGazDome);
-    gema.position.copy(pt(-29, -4.5, 0));
-    gema.rotation.y = rotYFromTangent(yogyaSmp.dir.x, yogyaSmp.dir.z);
-    scene.add(gema);
+    const gemaSignGrp = new THREE.Group();
+    gSign.position.set(0, 5.4, -0.78);
+    gSign.rotation.y = Math.PI;
+    gemaSignGrp.add(gSign);
+    gemaSignGrp.position.copy(pt(-29, -4.5, 0));
+    gemaSignGrp.rotation.y = yogyaRotY;
+    scene.add(gemaSignGrp);
 
-    // 6C. Mosta Furniture & Electronics (North of T-junction Simpang Raden Saleh: 2-story light-grey/cream showroom + open concrete apron!)
+    // 6C. Mosta Furniture & Electronics
     const rsSmp = toleHelper.sampleAtS(sRsOnTole);
-    const mosta = new THREE.Group();
-    const moApron = new THREE.Mesh(new THREE.BoxGeometry(40, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 }));
-    moApron.position.set(0, 0.06, 13.5);
-    const moBody = new THREE.Mesh(new THREE.BoxGeometry(38, 8.8, 22), new THREE.MeshStandardMaterial({ color: 0xe6e4de, roughness: 0.62 }));
-    moBody.position.y = 4.4; moBody.castShadow = true;
-    const moRoof = new THREE.Mesh(new THREE.BoxGeometry(38.6, 1.0, 22.6), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
-    moRoof.position.y = 9.2;
+    const rsRotY = rotYFromTangent(rsSmp.dir.x, rsSmp.dir.z);
+    const mostaMat4 = makeGroupMatrix(pt(126.7, 22.0, 0), rsRotY);
+    staticLandmarkParts.push(
+      { geo: UNIT_BOX_GEO, sx: 40, sy: 0.12, sz: 10, y: 0.06, z: 13.5, color: 0x94a3b8, parentMatrix: mostaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 38, sy: 8.8, sz: 22, y: 4.4, color: 0xe6e4de, parentMatrix: mostaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 38.6, sy: 1.0, sz: 22.6, y: 9.2, color: 0x475569, parentMatrix: mostaMat4 }
+    );
     const moSign = new THREE.Mesh(
       new THREE.BoxGeometry(21, 2.5, 0.4),
       new THREE.MeshBasicMaterial({ map: makeSignTexture("#1e293b", "#f8fafc", "MOSTA FURNITURE", "HOME LIVING • ELECTRONICS") })
     );
     moSign.position.set(0, 7.2, 11.25);
-    mosta.add(moApron, moBody, moRoof, moSign);
-    mosta.position.copy(pt(126.7, 22.0, 0));
-    mosta.rotation.y = rotYFromTangent(rsSmp.dir.x, rsSmp.dir.z);
-    scene.add(mosta);
+    const mostaSignGrp = new THREE.Group();
+    mostaSignGrp.add(moSign);
+    mostaSignGrp.position.copy(pt(126.7, 22.0, 0));
+    mostaSignGrp.rotation.y = rsRotY;
+    scene.add(mostaSignGrp);
 
-    // 6D. Masjid Jami' Baiturrahman (~65 m East of RS, North side: TERRACOTTA-MAROON ONION DOME + GOLD BAND + 1 SQUARE WEST MINARET!)
-    const masjidB = new THREE.Group();
-    const mbBase = new THREE.Mesh(new THREE.BoxGeometry(19, 7.2, 18), new THREE.MeshStandardMaterial({ color: 0xf7f1e3, roughness: 0.58 }));
-    mbBase.position.y = 3.6; mbBase.castShadow = true;
-    const mbBand = new THREE.Mesh(new THREE.BoxGeometry(19.2, 0.9, 18.2), new THREE.MeshStandardMaterial({ color: 0x881337, roughness: 0.5 }));
-    mbBand.position.y = 6.9;
-    const mbDome = new THREE.Mesh(
-      new THREE.SphereGeometry(5.9, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      new THREE.MeshStandardMaterial({ color: 0x9a2b25, metalness: 0.22, roughness: 0.36 })
+    // 6D. Masjid Jami' Baiturrahman
+    const mbMat4 = makeGroupMatrix(pt(192.1, -3.9, 0), 0);
+    const mbDomeGeo = new THREE.SphereGeometry(5.9, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62);
+    const mbGoldGeo = new THREE.CylinderGeometry(5.65, 5.85, 0.65, 18);
+    const mbFinGeo = new THREE.CylinderGeometry(0.1, 0.2, 2.2, 8);
+    const tdGeo = new THREE.SphereGeometry(1.25, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    staticLandmarkParts.push(
+      { geo: UNIT_BOX_GEO, sx: 19, sy: 7.2, sz: 18, y: 3.6, color: 0xf7f1e3, parentMatrix: mbMat4 },
+      { geo: UNIT_BOX_GEO, sx: 19.2, sy: 0.9, sz: 18.2, y: 6.9, color: 0x881337, parentMatrix: mbMat4 },
+      { geo: mbDomeGeo, y: 7.1, color: 0x9a2b25, parentMatrix: mbMat4 },
+      { geo: mbGoldGeo, y: 7.45, color: 0xeab308, parentMatrix: mbMat4 },
+      { geo: mbFinGeo, y: 13.8, color: 0xfbbf24, parentMatrix: mbMat4 },
+      { geo: UNIT_BOX_GEO, sx: 2.6, sy: 12.0, sz: 2.6, x: -9.8, y: 6.0, z: 7.2, color: 0xf7f1e3, parentMatrix: mbMat4 },
+      { geo: UNIT_BOX_GEO, sx: 2.0, sy: 4.8, sz: 2.0, x: -9.8, y: 14.4, z: 7.2, color: 0xf1f5f9, parentMatrix: mbMat4 },
+      { geo: tdGeo, x: -9.8, y: 16.8, z: 7.2, color: 0x9a2b25, parentMatrix: mbMat4 }
     );
-    mbDome.position.y = 7.1;
-    const mbGoldBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(5.65, 5.85, 0.65, 22),
-      new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.55, roughness: 0.3 })
+
+    // 6E. Masjid Jami' Al-Huda
+    const maMat4 = makeGroupMatrix(pt(-278.6, 81.1, 0), 0);
+    const maRoof1Geo = new THREE.ConeGeometry(13.8, 4.0, 4);
+    const maRoof2Geo = new THREE.ConeGeometry(8.0, 3.0, 4);
+    const maMinGeo = new THREE.CylinderGeometry(0.75, 0.95, 16.5, 8);
+    const maMinDomeGeo = new THREE.SphereGeometry(0.9, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6);
+    staticLandmarkParts.push(
+      { geo: UNIT_BOX_GEO, sx: 19, sy: 6.0, sz: 19, y: 3.0, color: 0xf5f0e6, parentMatrix: maMat4 },
+      { geo: maRoof1Geo, y: 8.0, ry: Math.PI / 4, color: 0x4b3832, parentMatrix: maMat4 },
+      { geo: maRoof2Geo, y: 11.2, ry: Math.PI / 4, color: 0x3b2c27, parentMatrix: maMat4 },
+      { geo: maMinGeo, x: 9.2, y: 8.25, z: 7.8, color: 0xf8f5ec, parentMatrix: maMat4 },
+      { geo: maMinDomeGeo, x: 9.2, y: 16.5, z: 7.8, color: 0xe2e8f0, parentMatrix: maMat4 }
     );
-    mbGoldBand.position.y = 7.45;
-    const mbFin = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.72 }));
-    mbFin.position.y = 13.8;
-    // Iconic SINGLE tiered square minaret on WEST side (verified Street View!)
-    const tw1 = new THREE.Mesh(new THREE.BoxGeometry(2.6, 12.0, 2.6), new THREE.MeshStandardMaterial({ color: 0xf7f1e3 }));
-    tw1.position.set(-9.8, 6.0, 7.2);
-    const tw2 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 4.8, 2.0), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
-    tw2.position.set(-9.8, 14.4, 7.2);
-    const td = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshStandardMaterial({ color: 0x9a2b25 }));
-    td.position.set(-9.8, 16.8, 7.2);
-    masjidB.add(mbBase, mbBand, mbDome, mbGoldBand, mbFin, tw1, tw2, td);
-    masjidB.position.copy(pt(192.1, -3.9, 0));
-    scene.add(masjidB);
 
-    // 6E. Masjid Jami' Al-Huda (North-West of KSU near Jl. Griya Depok Asri: tiered dark roof + slender cream minaret with silver-white dome!)
-    const masjidA = new THREE.Group();
-    const maBase = new THREE.Mesh(new THREE.BoxGeometry(19, 6.0, 19), new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.65 }));
-    maBase.position.y = 3.0; maBase.castShadow = true;
-    const maRoof1 = new THREE.Mesh(new THREE.ConeGeometry(13.8, 4.0, 4), new THREE.MeshStandardMaterial({ color: 0x4b3832, roughness: 0.75 }));
-    maRoof1.position.y = 8.0; maRoof1.rotation.y = Math.PI / 4;
-    const maRoof2 = new THREE.Mesh(new THREE.ConeGeometry(8.0, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0x3b2c27, roughness: 0.75 }));
-    maRoof2.position.y = 11.2; maRoof2.rotation.y = Math.PI / 4;
-    // Slender cream-white minaret with silver-white small dome (verified Street View!)
-    const maMin = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 16.5, 10), new THREE.MeshStandardMaterial({ color: 0xf8f5ec }));
-    maMin.position.set(9.2, 8.25, 7.8);
-    const maMinDome = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.55, roughness: 0.25 }));
-    maMinDome.position.set(9.2, 16.5, 7.8);
-    masjidA.add(maBase, maRoof1, maRoof2, maMin, maMinDome);
-    masjidA.position.copy(pt(-278.6, 81.1, 0));
-    scene.add(masjidA);
-
-    // 6F. SPBU Pertamina 34-16416 (SOUTH side west of KSU: red-white canopy + totem PERTAMINA 34.16416 + ATM booth on east!)
+    // 6F. SPBU Pertamina 34-16416
     const sSpbu = toleHelper.closestS(-228.7, 30);
     const spbuSmp = toleHelper.sampleAtS(sSpbu);
-    const spbu = new THREE.Group();
-    const sPad = new THREE.Mesh(new THREE.BoxGeometry(26, 0.14, 18), new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 }));
-    sPad.position.y = 0.07;
-    const sCanopy = new THREE.Mesh(new THREE.BoxGeometry(19, 1.15, 12), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.36 }));
-    sCanopy.position.y = 5.4; sCanopy.castShadow = true;
-    const sCanopyWhite = new THREE.Mesh(new THREE.BoxGeometry(19.1, 0.32, 12.1), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
-    sCanopyWhite.position.y = 4.72;
+    const spbuRotY = rotYFromTangent(spbuSmp.dir.x, spbuSmp.dir.z);
+    const spbuMat4 = makeGroupMatrix(pt(-228.7, -2.6, 0), spbuRotY);
+    const pilGeo = new THREE.CylinderGeometry(0.36, 0.4, 5.1, 8);
+    staticLandmarkParts.push(
+      { geo: UNIT_BOX_GEO, sx: 26, sy: 0.14, sz: 18, y: 0.07, color: 0x475569, parentMatrix: spbuMat4 },
+      { geo: UNIT_BOX_GEO, sx: 19, sy: 1.15, sz: 12, y: 5.4, color: 0xdc2626, parentMatrix: spbuMat4 },
+      { geo: UNIT_BOX_GEO, sx: 19.1, sy: 0.32, sz: 12.1, y: 4.72, color: 0xf8fafc, parentMatrix: spbuMat4 },
+      { geo: UNIT_BOX_GEO, sx: 1.5, sy: 6.4, sz: 0.55, x: -10.8, y: 3.2, z: -7.2, color: 0xdc2626, parentMatrix: spbuMat4 },
+      { geo: UNIT_BOX_GEO, sx: 4.2, sy: 2.8, sz: 2.8, x: 10.5, y: 1.4, z: -4.5, color: 0x1e3a8a, parentMatrix: spbuMat4 }
+    );
+    for (const px of [-5.5, 0, 5.5]) {
+      staticLandmarkParts.push(
+        { geo: pilGeo, x: px, y: 2.55, color: 0xf8fafc, parentMatrix: spbuMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.95, sy: 1.5, sz: 0.7, x: px, y: 0.8, z: -1.6, color: 0xef4444, parentMatrix: spbuMat4 }
+      );
+    }
     const sSign = new THREE.Mesh(
       new THREE.BoxGeometry(13.5, 1.1, 0.25),
       new THREE.MeshBasicMaterial({ map: makeSignTexture("#dc2626", "#ffffff", "PERTAMINA", "SPBU 34-16416") })
     );
     sSign.position.set(0, 5.4, -6.12);
     sSign.rotation.y = Math.PI;
-    for (const px of [-5.5, 0, 5.5]) {
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 5.1, 8), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-      pil.position.set(px, 2.55, 0);
-      const disp = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.7), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-      disp.position.set(px, 0.8, -1.6);
-      spbu.add(pil, disp);
-    }
-    const sTotem = new THREE.Mesh(new THREE.BoxGeometry(1.5, 6.4, 0.55), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-    sTotem.position.set(-10.8, 3.2, -7.2);
-    const sAtm = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.8, 2.8), new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.55 }));
-    sAtm.position.set(10.5, 1.4, -4.5);
-    spbu.add(sPad, sCanopy, sCanopyWhite, sSign, sTotem, sAtm);
-    spbu.position.copy(pt(-228.7, -2.6, 0));
-    spbu.rotation.y = rotYFromTangent(spbuSmp.dir.x, spbuSmp.dir.z);
-    scene.add(spbu);
+    const spbuSignGrp = new THREE.Group();
+    spbuSignGrp.add(sSign);
+    spbuSignGrp.position.copy(pt(-228.7, -2.6, 0));
+    spbuSignGrp.rotation.y = spbuRotY;
+    scene.add(spbuSignGrp);
 
-    // 6G. Jembatan & Pagar Pipa Besi Putih-Abu Sungai Sugutamu (STRICTLY PARALLEL along outer edges of Tole Iskandar!)
+    // 6G. Jembatan & Pagar Pipa Sungai Sugutamu (Merged into staticLandmarkParts!)
     const sBridge = toleHelper.closestS(421, -168);
-    const railPipeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.45, roughness: 0.4 });
-    const bridgeKerbMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
     for (let s = Math.max(20, sBridge - 24); s <= Math.min(toleHelper.totalLen - 8, sBridge + 24); s += 4.0) {
       const smp = toleHelper.sampleAtS(s);
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
       const rot = rotYFromTangent(smp.dir.x, smp.dir.z);
       for (const side of [-1, 1]) {
         const p = smp.pos.clone().addScaledVector(leftV, side * 4.85);
-        const kerb = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.36, 0.42), bridgeKerbMat);
-        kerb.position.set(p.x, 0.18, p.z); kerb.rotation.y = rot;
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.05, 6), railPipeMat);
-        post.position.set(p.x, 0.65, p.z);
-        const barTop = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.08, 0.08), railPipeMat);
-        barTop.position.set(p.x, 1.12, p.z); barTop.rotation.y = rot;
-        const barMid = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.06, 0.06), railPipeMat);
-        barMid.position.set(p.x, 0.72, p.z); barMid.rotation.y = rot;
-        scene.add(kerb, post, barTop, barMid);
+        const brM = makeGroupMatrix(new THREE.Vector3(p.x, 0, p.z), rot);
+        staticLandmarkParts.push(
+          { geo: UNIT_BOX_GEO, sx: 4.1, sy: 0.36, sz: 0.42, y: 0.18, color: 0x94a3b8, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 0.12, sy: 1.05, sz: 0.12, y: 0.65, color: 0xe2e8f0, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 4.1, sy: 0.08, sz: 0.08, y: 1.12, color: 0xe2e8f0, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 4.1, sy: 0.06, sz: 0.06, y: 0.72, color: 0xe2e8f0, parentMatrix: brM }
+        );
       }
     }
 
-    // 7. Instanced Tropical Trees & LED PJU Streetlights along Real OSM Corridor
+    // 7. Instanced Tropical Trees & LED PJU Streetlights (Poles strictly off-asphalt + Night Glow!)
     const treePositions = [];
-    const pjuPositions = [];
+    const pjuSpecs = [];
     for (let s = 35; s < toleHelper.totalLen - 35; s += 38) {
       const smp = toleHelper.sampleAtS(s);
       const leftVec = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-      const nearKsu = Math.abs(s - sKsuOnTole) < 22;
-      const nearRs = Math.abs(s - sRsOnTole) < 20;
+      const nearKsu = Math.abs(s - sKsuOnTole) < 25;
+      const nearRs = Math.abs(s - sRsOnTole) < 23;
+      const nearYogya = Math.abs(s - sYogyaOnTole) < 10;
       const nearBridge = Math.abs(s - sBridge) < 28;
-      for (const side of [-1, 1]) {
-        const p = smp.pos.clone().addScaledVector(leftVec, side * 6.3);
-        pjuPositions.push({ pos: p, inward: leftVec.clone().multiplyScalar(-side) });
+      if (!nearKsu && !nearRs && !nearBridge) {
+        for (const side of [-1, 1]) {
+          if (nearYogya && side === 1) continue;
+          const outV = leftVec.clone().multiplyScalar(side);
+          const p = nudgeOffRoad(smp.pos.clone().addScaledVector(outV, 5.8), outV);
+          if (roadChecker.isClearWithMargin(p.x, -p.z, 0.3)) {
+            refs.poleAuditCoords.push({ kind: "pju", id: `pju_${Math.round(s)}_${side}`, x: p.x, y: -p.z });
+            const rotY = rotYFromTangent(smp.dir.x, smp.dir.z) + (side === 1 ? Math.PI : 0);
+            pjuSpecs.push({ pos: p, rotY, inward: outV.clone().negate() });
+          }
+        }
       }
       if (!nearKsu && !nearRs && !nearBridge && Math.abs(s - sYogyaOnTole) > 22) {
-        const tp = smp.pos.clone().addScaledVector(leftVec, -8.5);
-        treePositions.push({ pos: tp, scale: 0.85 + ((Math.round(s) * 7) & 5) * 0.06 });
+        const tp = smp.pos.clone().addScaledVector(leftVec, -8.8);
+        if (roadChecker.isClearWithMargin(tp.x, -tp.z, 0.8)) {
+          treePositions.push({ pos: tp, scale: 0.85 + ((Math.round(s) * 7) & 5) * 0.06 });
+        }
       }
     }
-    // Lush riverbank trees along Sungai Sugutamu
     for (const [tx, ty] of [[448, -140], [452, -162], [456, -185], [442, -120], [405, -172], [402, -192]]) {
       treePositions.push({ pos: pt(tx, ty, 0), scale: 1.25 });
     }
 
     const trunkGeo = new THREE.CylinderGeometry(0.2, 0.3, 2.8, 7);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4226, roughness: 0.9 });
+    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b4226 });
     const canopyGeo = new THREE.IcosahedronGeometry(2.1, 1);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: 0x227a3d, roughness: 0.85 });
+    const canopyMat = new THREE.MeshLambertMaterial({ color: 0x227a3d });
     const canopyTopGeo = new THREE.IcosahedronGeometry(1.5, 1);
-    const canopyTopMat = new THREE.MeshStandardMaterial({ color: 0x35964e, roughness: 0.82 });
+    const canopyTopMat = new THREE.MeshLambertMaterial({ color: 0x35964e });
 
     const instTrunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePositions.length);
     const instCanopy = new THREE.InstancedMesh(canopyGeo, canopyMat, treePositions.length);
@@ -990,23 +1711,129 @@
     });
     scene.add(instTrunks, instCanopy, instCanopyTop);
 
-    const pjuPoleGeo = new THREE.CylinderGeometry(0.1, 0.15, 6.4, 7);
-    const pjuPoleMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.55, roughness: 0.4 });
-    const pjuLampGeo = new THREE.BoxGeometry(0.7, 0.16, 0.34);
-    refs.pjuLampMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfacc15, emissiveIntensity: 0.12 });
+    refs.pjuPositions = pjuSpecs;
+    refs.pjuLampMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    if (pjuSpecs.length > 0) {
+      const pDummy = new THREE.Object3D();
+      const lampList = [];
+      pjuSpecs.forEach((sp) => {
+        pDummy.position.set(sp.pos.x, 3.4, sp.pos.z);
+        pDummy.rotation.set(0, sp.rotY, 0);
+        pDummy.scale.set(0.18, 6.8, 0.18);
+        pDummy.updateMatrix();
+        staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0x334155, parentMatrix: pDummy.matrix.clone() });
 
-    const instPjuPole = new THREE.InstancedMesh(pjuPoleGeo, pjuPoleMat, pjuPositions.length);
-    const instPjuLamp = new THREE.InstancedMesh(pjuLampGeo, refs.pjuLampMat, pjuPositions.length);
-    pjuPositions.forEach((pp, i) => {
-      dummy.position.set(pp.pos.x, 3.2, pp.pos.z); dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-      instPjuPole.setMatrixAt(i, dummy.matrix);
-      const lp = pp.pos.clone().addScaledVector(pp.inward, 1.0);
-      dummy.position.set(lp.x, 6.35, lp.z); dummy.updateMatrix();
-      instPjuLamp.setMatrixAt(i, dummy.matrix);
+        const ax = sp.pos.x + sp.inward.x * 0.85;
+        const az = sp.pos.z + sp.inward.z * 0.85;
+        pDummy.position.set(ax, 6.72, az);
+        pDummy.rotation.set(0, rotYFromTangent(sp.inward.x, sp.inward.z), 0);
+        pDummy.scale.set(1.85, 0.11, 0.11);
+        pDummy.updateMatrix();
+        staticLandmarkParts.push({ geo: UNIT_BOX_GEO, color: 0x334155, parentMatrix: pDummy.matrix.clone() });
+
+        const lx = sp.pos.x + sp.inward.x * 1.65;
+        const lz = sp.pos.z + sp.inward.z * 1.65;
+        lampList.push({ x: lx, y: 6.58, z: lz, groundY: 0.098, rotY: rotYFromTangent(sp.inward.x, sp.inward.z) });
+      });
+
+      const lampInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.78, 0.15, 0.34), refs.pjuLampMat, lampList.length);
+      refs.pjuPoolMat = new THREE.MeshBasicMaterial({
+        map: makePjuPoolTexture(),
+        color: 0xffe49a,
+        transparent: true,
+        opacity: 0.62,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      refs.pjuConeMat = new THREE.MeshBasicMaterial({
+        map: makePjuConeTexture(),
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      refs.pjuBulbGlowMat = new THREE.MeshBasicMaterial({
+        map: makePjuPoolTexture(),
+        color: 0xfffbeb,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+
+      const lmExtraPools = [
+        { p: pt(-34, 24, 0.11), s: 24.0 },
+        { p: pt(126.7, 8, 0.11), s: 22.0 },
+        { p: pt(-228.7, -2.6, 0.11), s: 24.0 },
+        { p: pt(192.1, -3.9, 0.11), s: 18.0 },
+      ];
+      const poolInst = new THREE.InstancedMesh(UNIT_PLANE_GEO, refs.pjuPoolMat, lampList.length + lmExtraPools.length);
+      const coneGeo = new THREE.CylinderGeometry(0.32, 5.2, 6.48, 12, 1, true);
+      const coneInst = new THREE.InstancedMesh(coneGeo, refs.pjuConeMat, lampList.length);
+      const bulbInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 6), refs.pjuBulbGlowMat, lampList.length);
+
+      lampList.forEach((lp, i) => {
+        pDummy.position.set(lp.x, lp.y, lp.z); pDummy.rotation.set(0, lp.rotY, 0); pDummy.scale.set(1, 1, 1); pDummy.updateMatrix();
+        lampInst.setMatrixAt(i, pDummy.matrix);
+        pDummy.position.set(lp.x, lp.groundY, lp.z); pDummy.rotation.set(0, 0, 0); pDummy.scale.set(21.0, 1, 21.0); pDummy.updateMatrix();
+        poolInst.setMatrixAt(i, pDummy.matrix);
+        pDummy.position.set(lp.x, lp.groundY + 3.24, lp.z); pDummy.scale.set(1, 1, 1); pDummy.updateMatrix();
+        coneInst.setMatrixAt(i, pDummy.matrix);
+        pDummy.position.set(lp.x, lp.y - 0.08, lp.z); pDummy.scale.set(1, 0.55, 1); pDummy.updateMatrix();
+        bulbInst.setMatrixAt(i, pDummy.matrix);
+      });
+      lmExtraPools.forEach((ep, k) => {
+        pDummy.position.copy(ep.p); pDummy.rotation.set(0, 0, 0); pDummy.scale.set(ep.s, 1, ep.s); pDummy.updateMatrix();
+        poolInst.setMatrixAt(lampList.length + k, pDummy.matrix);
+      });
+      lampInst.instanceMatrix.needsUpdate = true;
+      poolInst.instanceMatrix.needsUpdate = true;
+      coneInst.instanceMatrix.needsUpdate = true;
+      bulbInst.instanceMatrix.needsUpdate = true;
+      scene.add(lampInst);
+      refs.pjuGlowGroup.add(poolInst, coneInst, bulbInst);
+      refs.pjuGlowGroup.visible = false;
+      scene.add(refs.pjuGlowGroup);
+    }
+
+    // Flush ALL always-visible static structures into ONE Mesh draw call!
+    scene.add(mergeStaticPartsToMesh(staticLandmarkParts, 0.68, 0.10));
+
+    // Night Buildings & Illuminated Landmark Accents (2 Draw Calls total!)
+    refs.nightWinMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.94,
+      side: THREE.DoubleSide,
     });
-    scene.add(instPjuPole, instPjuLamp);
+    if (winPos.length > 0) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute("position", new THREE.Float32BufferAttribute(winPos, 3));
+      wg.setAttribute("color", new THREE.Float32BufferAttribute(winCol, 3));
+      refs.osmNightWindowsMesh = new THREE.Mesh(wg, refs.nightWinMat);
+      refs.nightBuildingsGroup.add(refs.osmNightWindowsMesh);
+    }
+    const lmGlowParts = [
+      { geo: UNIT_BOX_GEO, sx: 32.4, sy: 3.1, sz: 0.34, y: 2.0, z: 11.16, color: 0xfef3c7, parentMatrix: yogyaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 35.4, sy: 0.16, sz: 3.2, y: 3.6, z: 12.6, color: 0xfffbeb, parentMatrix: yogyaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 30.0, sy: 2.2, sz: 0.3, y: 2.4, z: 11.08, color: 0xfef3c7, parentMatrix: mostaMat4 },
+      { geo: UNIT_BOX_GEO, sx: 18.4, sy: 0.18, sz: 11.4, y: 4.54, color: 0xfffbeb, parentMatrix: spbuMat4 },
+      { geo: UNIT_BOX_GEO, sx: 16.0, sy: 1.8, sz: 18.2, y: 3.2, color: 0xfde68a, parentMatrix: mbMat4 },
+      { geo: UNIT_BOX_GEO, sx: 16.0, sy: 1.6, sz: 19.2, y: 2.8, color: 0xfde68a, parentMatrix: maMat4 },
+    ];
+    const lmGlowMesh = mergeStaticPartsToMesh(lmGlowParts, 1.0, 0.0);
+    lmGlowMesh.material = refs.nightWinMat;
+    lmGlowMesh.castShadow = false;
+    lmGlowMesh.receiveShadow = false;
+    refs.nightBuildingsGroup.add(lmGlowMesh);
+    refs.nightBuildingsGroup.visible = false;
+    scene.add(refs.nightBuildingsGroup);
 
-    // 8. Dynamic Scenario Groups (Alt 1 / Alt 2 / Alt 3)
+    // 8. Dynamic Scenario Groups
     scene.add(
       refs.laybyGroup,
       refs.islandsGroup,
@@ -1015,199 +1842,660 @@
       refs.pelicanGroup,
       refs.heatmapGroup,
       refs.vehicleGroup,
-      refs.pedestrianGroup
+      refs.pedestrianGroup,
+      refs.hazardLayerGroup,
+      refs.hazardFloodGroup,
+      refs.rainGroup
     );
+    refs.hazardLayerGroup.visible = false;
+    refs.hazardFloodGroup.visible = false;
+    refs.rainGroup.visible = false;
 
-    // 8A. 2 Bus Lay-by Shelters (Halte Raden Saleh II near -82 & Halte Raden Saleh I near +52)
-    const bayMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.78 });
-    const bayBorderMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    // 8A. 2 Bus Lay-by Shelters (Halte Raden Saleh II & Halte Raden Saleh I)
+    const laybyParts = [];
     [toleHelper.closestS(-82, 10), toleHelper.closestS(52, 4)].forEach((bs) => {
       const smp = toleHelper.sampleAtS(bs);
       const leftVec = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
       const rot = rotYFromTangent(smp.dir.x, smp.dir.z);
       const bayPos = smp.pos.clone().addScaledVector(leftVec, 5.8);
-      const g = new THREE.Group();
-      const bay = new THREE.Mesh(new THREE.BoxGeometry(16, 0.08, 2.8), bayMat); bay.position.y = 0.06;
-      const border = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.09, 0.18), bayBorderMat); border.position.set(0, 0.065, 1.4);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.28, 2.5), new THREE.MeshStandardMaterial({ color: 0x0284c7 })); roof.position.set(0, 2.95, -0.9);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.2, 2.54), new THREE.MeshStandardMaterial({ color: 0xf97316 })); stripe.position.set(0, 2.75, -0.9);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(8.4, 2.4, 0.14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })); back.position.set(0, 1.45, -1.9);
-      g.add(bay, border, roof, stripe, back);
-      g.position.set(bayPos.x, 0, bayPos.z);
-      g.rotation.y = rot;
-      refs.laybyGroup.add(g);
+      const lbMat4 = makeGroupMatrix(new THREE.Vector3(bayPos.x, 0, bayPos.z), rot);
+      laybyParts.push(
+        { geo: UNIT_BOX_GEO, sx: 16, sy: 0.08, sz: 2.8, y: 0.06, color: 0x0369a1, parentMatrix: lbMat4 },
+        { geo: UNIT_BOX_GEO, sx: 16.4, sy: 0.09, sz: 0.18, y: 0.065, z: 1.4, color: 0xfacc15, parentMatrix: lbMat4 },
+        { geo: UNIT_BOX_GEO, sx: 9.0, sy: 0.28, sz: 2.5, y: 2.95, z: -0.9, color: 0x0284c7, parentMatrix: lbMat4 },
+        { geo: UNIT_BOX_GEO, sx: 9.1, sy: 0.2, sz: 2.54, y: 2.75, z: -0.9, color: 0xf97316, parentMatrix: lbMat4 },
+        { geo: UNIT_BOX_GEO, sx: 8.4, sy: 2.4, sz: 0.14, y: 1.45, z: -1.9, color: 0x38bdf8, parentMatrix: lbMat4 }
+      );
     });
+    refs.laybyGroup.add(mergeStaticPartsToMesh(laybyParts, 0.7, 0.1));
 
-    // 8B. Slim Aligned Teardrop Channelization Islands (Alt 2 & Alt 3 — ZERO vehicle clipping!)
-    const islKerbMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
-    const islTurfMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.85 });
-    const islBolMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 });
+    // 8B. Slim Aligned Teardrop Channelization Islands (Alt 2 & Alt 3)
+    const islandParts = [];
     const islOuterGeo = createTeardropIsland(15.5, 0.82, 0.22);
     const islInnerGeo = createTeardropIsland(14.0, 0.46, 0.28);
+    const bolGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.72, 8);
     [sKsuOnTole - 28, sKsuOnTole + 28, sRsOnTole - 27, sRsOnTole + 27].forEach((is) => {
       const smp = toleHelper.sampleAtS(is);
-      const g = new THREE.Group();
-      g.add(new THREE.Mesh(islOuterGeo, islKerbMat), new THREE.Mesh(islInnerGeo, islTurfMat));
-      for (const bx of [-6.9, 6.9]) {
-        const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.72, 8), islBolMat);
-        bol.position.set(bx, 0.45, 0);
-        g.add(bol);
-      }
-      g.position.set(smp.pos.x, 0.055, smp.pos.z);
-      g.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
-      refs.islandsGroup.add(g);
+      const iM = makeGroupMatrix(new THREE.Vector3(smp.pos.x, 0.055, smp.pos.z), rotYFromTangent(smp.dir.x, smp.dir.z));
+      islandParts.push(
+        { geo: islOuterGeo, color: 0xe2e8f0, parentMatrix: iM },
+        { geo: islInnerGeo, color: 0x10b981, parentMatrix: iM },
+        { geo: bolGeo, x: -6.9, y: 0.45, color: 0xfacc15, parentMatrix: iM },
+        { geo: bolGeo, x: 6.9, y: 0.45, color: 0xfacc15, parentMatrix: iM }
+      );
     });
+    refs.islandsGroup.add(mergeStaticPartsToMesh(islandParts, 0.72, 0.06));
 
     // 8C. Alt 3 Widening Pockets at KSU & Raden Saleh
-    const wideMat = new THREE.MeshStandardMaterial({ color: 0x2b323d, roughness: 0.88 });
+    const wideMat = new THREE.MeshLambertMaterial({ color: 0x2b323d });
     [sKsuOnTole, sRsOnTole].forEach((ws) => {
       const smp = toleHelper.sampleAtS(ws);
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(58, 0.07, 13.5), wideMat);
-      apron.position.set(smp.pos.x, 0.044, smp.pos.z);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(58, 0.06, 13.5), wideMat);
+      apron.position.set(smp.pos.x, 0.052, smp.pos.z);
       apron.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      apron.renderOrder = 1;
       refs.wideningGroup.add(apron);
     });
 
-    // 8D. 6 DRIVER-FACING APILL GANTRIES + 2 PELICAN GANTRIES AT YOGYA DEPOK!
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.6, roughness: 0.35 });
-    const houseMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    // 8D. 6 DRIVER-FACING APILL GANTRIES + 2 PELICAN GANTRIES (All Poles Off-Asphalt, Structures Merged!)
+    const bulbSphGeo = new THREE.SphereGeometry(0.22, 9, 8);
+    const signalParts = [];
+    const pelicanParts = [];
 
-    function createDriverFacingGantry(stopPos, travelDir, roadHalfW, targetGroup) {
+    const apillBulbInst = new THREE.InstancedMesh(bulbSphGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 24);
+    apillBulbInst.count = 0;
+    apillBulbInst.frustumCulled = false;
+    refs.signalGroup.add(apillBulbInst);
+
+    const pelBulbInst = new THREE.InstancedMesh(bulbSphGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), 8);
+    pelBulbInst.count = 0;
+    pelBulbInst.frustumCulled = false;
+    refs.pelicanGroup.add(pelBulbInst);
+
+    const bulbDummy = new THREE.Object3D();
+    const bulbTmpPos = new THREE.Vector3();
+    const bulbInitCols = [new THREE.Color(0xef4444), new THREE.Color(0xf59e0b), new THREE.Color(0x22c55e)];
+
+    function createDriverFacingGantry(poleId, stopPos, travelDir, roadHalfW, targetGroup, partsBucket, isPelican = false) {
       const leftVec = new THREE.Vector3(travelDir.z, 0, -travelDir.x).normalize();
-      const gantryPos = stopPos.clone().addScaledVector(travelDir, 2.0).addScaledVector(leftVec, roadHalfW + 1.05);
+      const rawPos = stopPos.clone().addScaledVector(travelDir, 2.0).addScaledVector(leftVec, roadHalfW + 1.35);
+      const gantryPos = nudgeOffRoad(rawPos, leftVec);
+      refs.poleAuditCoords.push({ kind: isPelican ? "pelican_gantry" : "apill_gantry", id: poleId, x: gantryPos.x, y: -gantryPos.z });
 
-      const g = new THREE.Group();
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 5.8, 8), poleMat);
-      post.position.y = 2.9;
-      g.add(post);
+      const lookDir = gantryPos.clone().sub(travelDir);
+      const dummyLook = new THREE.Object3D();
+      dummyLook.position.set(gantryPos.x, 0, gantryPos.z);
+      dummyLook.lookAt(lookDir);
+      dummyLook.updateMatrix();
+      const gMat4 = dummyLook.matrix.clone();
 
-      const armLen = Math.min(4.0, roadHalfW + 0.85);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.2, 0.2), poleMat);
-      arm.position.set(armLen * 0.5, 5.55, 0);
-      g.add(arm);
+      const distToCenter = gantryPos.distanceTo(stopPos.clone().addScaledVector(travelDir, 2.0));
+      const armLen = Math.min(4.6, Math.max(3.2, distToCenter - 0.6));
+      partsBucket.push(
+        { geo: UNIT_BOX_GEO, sx: 0.34, sy: 5.8, sz: 0.34, y: 2.9, color: 0x94a3b8, parentMatrix: gMat4 },
+        { geo: UNIT_BOX_GEO, sx: armLen, sy: 0.2, sz: 0.2, x: armLen * 0.5, y: 5.55, color: 0x94a3b8, parentMatrix: gMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.65, sy: 1.9, sz: 0.52, x: armLen - 0.35, y: 4.85, color: 0x0f172a, parentMatrix: gMat4 }
+      );
 
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.9, 0.52), houseMat);
-      housing.position.set(armLen - 0.35, 4.85, 0);
-      g.add(housing);
-
-      const cols = [0xef4444, 0xf59e0b, 0x22c55e];
+      const inst = isPelican ? pelBulbInst : apillBulbInst;
       const bulbs = [];
       for (let i = 0; i < 3; i++) {
-        const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshBasicMaterial({ color: cols[i] }));
-        b.position.set(armLen - 0.35, 5.42 - i * 0.56, 0.28);
-        g.add(b);
-        bulbs.push(b);
+        const idx = inst.count++;
+        bulbTmpPos.set(armLen - 0.35, 5.42 - i * 0.56, 0.28).applyMatrix4(gMat4);
+        bulbDummy.position.copy(bulbTmpPos);
+        bulbDummy.rotation.set(0, 0, 0);
+        bulbDummy.updateMatrix();
+        inst.setMatrixAt(idx, bulbDummy.matrix);
+        inst.setColorAt(idx, bulbInitCols[i]);
+        bulbs.push({ inst, index: idx });
       }
-
-      g.position.set(gantryPos.x, 0, gantryPos.z);
-      g.lookAt(gantryPos.clone().sub(travelDir));
-      targetGroup.add(g);
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
       return bulbs;
     }
 
-    // Simpang KSU gantries
     const ksuEbSmp = toleHelper.sampleAtS(sKsuOnTole - 11.5);
     const ksuWbSmp = toleHelper.sampleAtS(sKsuOnTole + 11.5);
     const ksuMinSmp = ksuHelper.sampleAtS(ksuHelper.totalLen - 11.5);
     refs.signalBulbs.ksuMain.push(
-      createDriverFacingGantry(ksuEbSmp.pos, ksuEbSmp.dir, 4.5, refs.signalGroup),
-      createDriverFacingGantry(ksuWbSmp.pos, ksuWbSmp.dir.clone().negate(), 4.5, refs.signalGroup)
+      createDriverFacingGantry("apill_ksu_eb", ksuEbSmp.pos, ksuEbSmp.dir, 4.6, refs.signalGroup, signalParts),
+      createDriverFacingGantry("apill_ksu_wb", ksuWbSmp.pos, ksuWbSmp.dir.clone().negate(), 4.6, refs.signalGroup, signalParts)
     );
     refs.signalBulbs.ksuMinor.push(
-      createDriverFacingGantry(ksuMinSmp.pos, ksuMinSmp.dir, 3.6, refs.signalGroup)
+      createDriverFacingGantry("apill_ksu_s", ksuMinSmp.pos, ksuMinSmp.dir, 3.8, refs.signalGroup, signalParts)
     );
 
-    // Simpang Raden Saleh gantries
     const rsEbSmp = toleHelper.sampleAtS(sRsOnTole - 10.8);
     const rsWbSmp = toleHelper.sampleAtS(sRsOnTole + 10.8);
     const rsMinSmp = rsHelper.sampleAtS(rsHelper.totalLen - 10.5);
     refs.signalBulbs.rsMain.push(
-      createDriverFacingGantry(rsEbSmp.pos, rsEbSmp.dir, 4.5, refs.signalGroup),
-      createDriverFacingGantry(rsWbSmp.pos, rsWbSmp.dir.clone().negate(), 4.5, refs.signalGroup)
+      createDriverFacingGantry("apill_rs_eb", rsEbSmp.pos, rsEbSmp.dir, 4.6, refs.signalGroup, signalParts),
+      createDriverFacingGantry("apill_rs_wb", rsWbSmp.pos, rsWbSmp.dir.clone().negate(), 4.6, refs.signalGroup, signalParts)
     );
     refs.signalBulbs.rsMinor.push(
-      createDriverFacingGantry(rsMinSmp.pos, rsMinSmp.dir, 2.9, refs.signalGroup)
+      createDriverFacingGantry("apill_rs_s", rsMinSmp.pos, rsMinSmp.dir, 3.2, refs.signalGroup, signalParts)
     );
+    refs.signalGroup.add(mergeStaticPartsToMesh(signalParts, 0.55, 0.35));
 
-    // Pelican Crossing Gantries at Yogya Depok / Jl. Gema Pesona Estate (Alt 2 & Alt 3)
     const pelEbSmp = toleHelper.sampleAtS(sYogyaOnTole - 3.6);
     const pelWbSmp = toleHelper.sampleAtS(sYogyaOnTole + 3.6);
     refs.signalBulbs.pelican.push(
-      createDriverFacingGantry(pelEbSmp.pos, pelEbSmp.dir, 4.5, refs.pelicanGroup),
-      createDriverFacingGantry(pelWbSmp.pos, pelWbSmp.dir.clone().negate(), 4.5, refs.pelicanGroup)
+      createDriverFacingGantry("pelican_eb", pelEbSmp.pos, pelEbSmp.dir, 4.6, refs.pelicanGroup, pelicanParts, true),
+      createDriverFacingGantry("pelican_wb", pelWbSmp.pos, pelWbSmp.dir.clone().negate(), 4.6, refs.pelicanGroup, pelicanParts, true)
     );
+    refs.pelicanGroup.add(mergeStaticPartsToMesh(pelicanParts, 0.55, 0.35));
 
-    // 8E. Queue Heatmap Indicators
-    const hmGeo = new THREE.PlaneGeometry(76, 9.2);
-    const ksuHmSmp = toleHelper.sampleAtS(sKsuOnTole - 44);
-    const hmKsu = new THREE.Mesh(hmGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
-    hmKsu.rotation.x = -Math.PI / 2;
-    hmKsu.rotation.z = rotYFromTangent(ksuHmSmp.dir.x, ksuHmSmp.dir.z);
-    hmKsu.position.set(ksuHmSmp.pos.x, 0.11, ksuHmSmp.pos.z);
+    // 8E. 5 DYNAMIC QUEUE CORRIDOR RIBBONS + 2 SOFT CONFLICT HALOS (Default ON, renderOrder = 5!)
+    const queueTex = makeQueueCorridorTexture();
+    const heatHaloTex = makeSoftRadialHeatTexture();
 
-    const rsHmSmp = toleHelper.sampleAtS(sRsOnTole - 44);
-    const hmRs = new THREE.Mesh(hmGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
-    hmRs.rotation.x = -Math.PI / 2;
-    hmRs.rotation.z = rotYFromTangent(rsHmSmp.dir.x, rsHmSmp.dir.z);
-    hmRs.position.set(rsHmSmp.pos.x, 0.11, rsHmSmp.pos.z);
-    refs.heatmapGroup.add(hmKsu, hmRs);
-    refs.heatmapGroup.userData = { hmKsu, hmRs };
+    function sampleCorridorPts(helper, sHead, sTail, latLeft, reverseOrder = false) {
+      const pts = [];
+      const step = 4.5;
+      if (!reverseOrder) {
+        for (let s = sHead; s >= sTail; s -= step) {
+          const smp = helper.sampleAtS(Math.max(0, Math.min(helper.totalLen, s)));
+          const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+          pts.push(smp.pos.clone().addScaledVector(leftV, latLeft));
+        }
+      } else {
+        for (let s = sHead; s <= sTail; s += step) {
+          const smp = helper.sampleAtS(Math.max(0, Math.min(helper.totalLen, s)));
+          const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+          pts.push(smp.pos.clone().addScaledVector(leftV, latLeft));
+        }
+      }
+      return pts;
+    }
 
-    // 9. 2-Layer Real Google Maps Toponymy
+    const qKsuEb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sKsuOnTole - 18, Math.max(8, sKsuOnTole - 138), 2.1, false), 3.4, 0.096, queueTex);
+    const qKsuSouth = buildQueueCorridorMesh(sampleCorridorPts(ksuHelper, ksuHelper.totalLen - 17, Math.max(8, ksuHelper.totalLen - 112), 1.75, false), 2.9, 0.096, queueTex);
+    const qLinkEb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sRsOnTole - 17, Math.max(sKsuOnTole + 22, sRsOnTole - 212), 2.1, false), 3.4, 0.096, queueTex);
+    const qRsWb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sRsOnTole + 17, Math.min(toleHelper.totalLen - 8, sRsOnTole + 137), -2.1, true), 3.4, 0.096, queueTex);
+    const qRsSouth = buildQueueCorridorMesh(sampleCorridorPts(rsHelper, rsHelper.totalLen - 16, Math.max(8, rsHelper.totalLen - 111), 1.45, false), 2.5, 0.096, queueTex);
+
+    const makeHalo = (pos3) => {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(28, 28),
+        new THREE.MeshBasicMaterial({
+          map: heatHaloTex,
+          color: 0xf59e0b,
+          transparent: true,
+          opacity: 0.30,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2.5,
+          polygonOffsetUnits: -5,
+          side: THREE.DoubleSide,
+        })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.copy(pos3);
+      m.position.y = 0.098;
+      m.renderOrder = 5;
+      return m;
+    };
+    const hmKsu = makeHalo(pt(ksuXY[0], ksuXY[1], 0.098));
+    const hmRs = makeHalo(pt(rsXY[0], rsXY[1], 0.098));
+
+    [qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs].forEach((m) => { if (m) refs.heatmapGroup.add(m); });
+    refs.heatmapGroup.userData = { qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs };
+
+    // Build GPU-light Rain System (2 Draw Calls Total)
+    buildRainSystem(refs);
+
+    // 9. VERIFIED 2-LAYER TOPONYMY & CORRIDOR DIRECTION BADGES (ZERO KAJIAN_1 TERMS!)
     refs.labelAnchors = [
-      { text: "Simpang KSU (Titik 2)", pos: pt(ksuXY[0], ksuXY[1], 10.0), tier: "main", kind: "landmark" },
-      { text: "Simpang Raden Saleh (Titik 1)", pos: pt(rsXY[0], rsXY[1], 10.0), tier: "main", kind: "landmark" },
-      { text: "Yogya Depok", pos: pt(-34, 38, 15.5), tier: "main", kind: "landmark" },
-      { text: "Gerbang Gema Pesona Estate", pos: pt(-29, -8, 8.5), tier: "main", kind: "landmark" },
-      { text: "Mosta Furniture", pos: pt(126.7, 22.0, 13.5), tier: "main", kind: "landmark" },
-      { text: "Masjid Jami' Baiturrahman", pos: pt(192.1, -3.9, 17.5), tier: "main", kind: "landmark" },
-      { text: "Masjid Jami' Al-Huda", pos: pt(-278.6, 81.1, 15.5), tier: "main", kind: "landmark" },
-      { text: "SPBU Pertamina 34-16416", pos: pt(-228.7, -2.6, 9.5), tier: "main", kind: "landmark" },
-      { text: "Jembatan Sungai Sugutamu", pos: pt(422, -168, 7.0), tier: "main", kind: "landmark" },
-      { text: "Jl. Tole Iskandar (2/2-TT)", pos: pt(12, 6, 3.0), tier: "main", kind: "road" },
-      { text: "Jl. Raya Parung Serab (KSU)", pos: pt(-225, -85, 3.0), tier: "main", kind: "road" },
-      { text: "Jl. Raden Saleh", pos: pt(115, -135, 3.0), tier: "main", kind: "road" },
-      { text: "Jl. Griya Depok Asri", pos: pt(-208, 66, 3.0), tier: "main", kind: "road" },
+      { text: "Simpang KSU (Titik 2)", pos: pt(ksuXY[0], ksuXY[1], 6.4), tier: "main", kind: "landmark" },
+      { text: "Simpang Raden Saleh (Titik 1)", pos: pt(rsXY[0], rsXY[1], 6.4), tier: "main", kind: "landmark" },
+      { text: "Yogya Depok", pos: pt(-34, 38, 7.6), tier: "main", kind: "landmark" },
+      { text: "Gerbang Gema Pesona Estate", pos: pt(-29, -8, 6.2), tier: "main", kind: "landmark" },
+      { text: "Mosta Furniture", pos: pt(126.7, 22.0, 7.4), tier: "main", kind: "landmark" },
+      { text: "Masjid Jami' Baiturrahman", pos: pt(192.1, -3.9, 7.8), tier: "main", kind: "landmark" },
+      { text: "Masjid Jami' Al-Huda", pos: pt(-278.6, 81.1, 7.8), tier: "main", kind: "landmark" },
+      { text: "SPBU Pertamina 34-16416", pos: pt(-228.7, -2.6, 6.8), tier: "main", kind: "landmark" },
+      { text: "Jembatan Sungai Sugutamu", pos: pt(422, -168, 5.2), tier: "main", kind: "landmark" },
+      { text: "Jl. Tole Iskandar (2/2-TT)", pos: pt(12, 6, 2.2), tier: "main", kind: "road" },
+      { text: "Jl. Raya Parung Serab (KSU)", pos: pt(-225, -85, 2.2), tier: "main", kind: "road" },
+      { text: "Jl. Raden Saleh", pos: pt(115, -135, 2.2), tier: "main", kind: "road" },
+      { text: "Jl. Griya Depok Asri", pos: pt(-208, 66, 2.2), tier: "main", kind: "road" },
 
-      { text: "Halte Biskita Raden Saleh II", pos: pt(-82, 19, 5.0), tier: "detail", kind: "landmark" },
-      { text: "Halte Biskita Raden Saleh I", pos: pt(52, 13, 5.0), tier: "detail", kind: "landmark" },
-      { text: "RPPJ & Zona Larangan Parkir 25 m", pos: pt(-198, 22, 7.5), tier: "detail", kind: "road" },
-      { text: "Gg. Setia II", pos: pt(72, -45, 2.6), tier: "detail", kind: "road" },
-      { text: "Griya Asri Timur", pos: pt(89, 55, 2.6), tier: "detail", kind: "road" },
-      { text: "Jl. Haji Bontong", pos: pt(200, -68, 2.6), tier: "detail", kind: "road" },
-      { text: "Jl. Kp. Cikumpa", pos: pt(278, 52, 2.6), tier: "detail", kind: "road" },
-      { text: "Sungai Sugutamu", pos: pt(448, -155, 4.5), tier: "detail", kind: "landmark" },
+      { text: "Halte Biskita Raden Saleh II", pos: pt(-82, 19, 3.8), tier: "detail", kind: "landmark" },
+      { text: "Halte Biskita Raden Saleh I", pos: pt(52, 13, 3.8), tier: "detail", kind: "landmark" },
+      { text: "RPPJ & Zona Larangan Parkir 25 m", pos: pt(-198, 22, 5.4), tier: "detail", kind: "road" },
+      { text: "Gg. Setia II", pos: pt(72, -45, 2.2), tier: "detail", kind: "road" },
+      { text: "Griya Asri Timur", pos: pt(89, 55, 2.2), tier: "detail", kind: "road" },
+      { text: "Jl. Haji Bontong", pos: pt(200, -68, 2.2), tier: "detail", kind: "road" },
+      { text: "Jl. Kp. Cikumpa", pos: pt(278, 52, 2.2), tier: "detail", kind: "road" },
+      { text: "Sungai Sugutamu", pos: pt(448, -155, 3.6), tier: "detail", kind: "landmark" },
+    ];
+
+    const dirWSmp = toleHelper.sampleAtS(Math.max(45, sKsuOnTole - 210));
+    const dirKsuSmp = ksuHelper.sampleAtS(Math.max(55, ksuHelper.totalLen - 170));
+    const dirRsSmp = rsHelper.sampleAtS(Math.max(55, rsHelper.totalLen - 170));
+    const dirESmp = toleHelper.sampleAtS(Math.min(toleHelper.totalLen - 45, sRsOnTole + 210));
+
+    refs.directionAnchors = [
+      {
+        id: "dir_west",
+        arrow: "←",
+        title: "Ke Arah Jl. Tole Iskandar Barat",
+        sub: "Masjid Al-Huda · Jemb. Panus · GDC",
+        pos: new THREE.Vector3(dirWSmp.pos.x, 2.4, dirWSmp.pos.z),
+        dirVec: dirWSmp.dir.clone().negate().setY(0).normalize(),
+        camPos: [dirWSmp.pos.x + 85, 68, dirWSmp.pos.z + 65],
+        camTgt: [dirWSmp.pos.x - 25, 0, dirWSmp.pos.z],
+      },
+      {
+        id: "dir_ksu_south",
+        arrow: "↙",
+        title: "Ke Arah Jl. Raya Parung Serab (KSU)",
+        sub: "GDC · Jl. Raya Citayam · Kalimulya",
+        pos: new THREE.Vector3(dirKsuSmp.pos.x, 2.4, dirKsuSmp.pos.z),
+        dirVec: dirKsuSmp.dir.clone().negate().setY(0).normalize(),
+        camPos: [dirKsuSmp.pos.x - 55, 70, dirKsuSmp.pos.z - 65],
+        camTgt: [dirKsuSmp.pos.x, 0, dirKsuSmp.pos.z + 25],
+      },
+      {
+        id: "dir_rs_south",
+        arrow: "↓",
+        title: "Ke Arah Jl. Raden Saleh",
+        sub: "SMAN 3 Depok · RS Hasanah Graha Afiah",
+        pos: new THREE.Vector3(dirRsSmp.pos.x, 2.4, dirRsSmp.pos.z),
+        dirVec: dirRsSmp.dir.clone().negate().setY(0).normalize(),
+        camPos: [dirRsSmp.pos.x + 58, 70, dirRsSmp.pos.z - 65],
+        camTgt: [dirRsSmp.pos.x, 0, dirRsSmp.pos.z + 25],
+      },
+      {
+        id: "dir_east",
+        arrow: "→",
+        title: "Ke Arah Simpangan Depok",
+        sub: "Jemb. Sugutamu · Jl. Raya Bogor",
+        pos: new THREE.Vector3(dirESmp.pos.x, 2.4, dirESmp.pos.z),
+        dirVec: dirESmp.dir.clone().setY(0).normalize(),
+        camPos: [dirESmp.pos.x - 85, 68, dirESmp.pos.z + 65],
+        camTgt: [dirESmp.pos.x + 25, 0, dirESmp.pos.z],
+      },
     ];
 
     return refs;
   }
 
-  function applySceneLighting(mode, scene, lights, worldRefs) {
+  /* ------------------------------------------------------------------------
+     LAYER KEBENCANAAN 3D (GEN_01, GEN_02, GEN_03 Sugutamu + EVAC_MED RS HGA)
+     ------------------------------------------------------------------------ */
+  function buildHazardLayer(refs, hazardData) {
+    if (!refs || !hazardData || !Array.isArray(hazardData.zones)) return;
+    while (refs.hazardLayerGroup.children.length > 0) refs.hazardLayerGroup.remove(refs.hazardLayerGroup.children[0]);
+    while (refs.hazardFloodGroup.children.length > 0) refs.hazardFloodGroup.remove(refs.hazardFloodGroup.children[0]);
+    refs.hazardFloodMats = [];
+    refs.hazardAnchors = [];
+
+    if (!refs.hazardWaterTex) refs.hazardWaterTex = makeWaterRippleTexture();
+
+    function makeFlatPolyGeo(ring) {
+      if (!ring || ring.length < 3) return null;
+      const shape = new THREE.Shape();
+      shape.moveTo(ring[0][0], -ring[0][1]);
+      for (let i = 1; i < ring.length; i++) shape.lineTo(ring[i][0], -ring[i][1]);
+      shape.closePath();
+      const geo = new THREE.ShapeGeometry(shape);
+      geo.rotateX(Math.PI / 2);
+      const p = geo.attributes.position;
+      const uv = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) {
+        uv[i * 2] = p.getX(i) * 0.045;
+        uv[i * 2 + 1] = p.getZ(i) * 0.045;
+      }
+      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      return geo;
+    }
+
+    function mergeTriangleGeos(geos) {
+      let totalVerts = 0;
+      const expanded = [];
+      for (const g of geos) {
+        const p = g.attributes.position;
+        const u = g.attributes.uv;
+        const idx = g.index;
+        const cnt = idx ? idx.count : p.count;
+        totalVerts += cnt;
+        expanded.push({ p, u, idx, cnt });
+      }
+      if (totalVerts === 0) return null;
+      const posArr = new Float32Array(totalVerts * 3);
+      const uvArr = new Float32Array(totalVerts * 2);
+      let off = 0;
+      for (const item of expanded) {
+        for (let k = 0; k < item.cnt; k++) {
+          const vi = item.idx ? item.idx.getX(k) : k;
+          posArr[off * 3] = item.p.getX(vi);
+          posArr[off * 3 + 1] = item.p.getY(vi);
+          posArr[off * 3 + 2] = item.p.getZ(vi);
+          uvArr[off * 2] = item.u.getX(vi);
+          uvArr[off * 2 + 1] = item.u.getY(vi);
+          off++;
+        }
+      }
+      const merged = new THREE.BufferGeometry();
+      merged.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      merged.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      merged.computeVertexNormals();
+      return merged;
+    }
+
+    const floodDelGeos = [], floodEdgeSegs = [];
+    const riverDelGeos = [], riverEdgeSegs = [];
+
+    for (const z of hazardData.zones) {
+      const isFlood = z.id === "GEN_01" || z.id === "GEN_02";
+      const baseY = isFlood ? 0.110 : 0.056;
+      const zoneFloodGeos = [];
+
+      for (const ring of z.rings || []) {
+        const geo = makeFlatPolyGeo(ring);
+        if (!geo) continue;
+        if (isFlood) {
+          floodDelGeos.push(geo);
+          zoneFloodGeos.push(geo);
+          for (let i = 0; i < ring.length; i++) {
+            const a = ring[i];
+            const b = ring[(i + 1) % ring.length];
+            floodEdgeSegs.push(a[0], baseY + 0.014, -a[1], b[0], baseY + 0.014, -b[1]);
+          }
+        } else {
+          riverDelGeos.push(geo);
+          for (let i = 0; i < ring.length; i++) {
+            const a = ring[i];
+            const b = ring[(i + 1) % ring.length];
+            riverEdgeSegs.push(a[0], baseY + 0.014, -a[1], b[0], baseY + 0.014, -b[1]);
+          }
+        }
+      }
+
+      if (isFlood && zoneFloodGeos.length > 0) {
+        const mergedFlood = mergeTriangleGeos(zoneFloodGeos);
+        if (mergedFlood) {
+          const wMat = new THREE.MeshBasicMaterial({
+            map: refs.hazardWaterTex,
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.0,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -3.5,
+            polygonOffsetUnits: -7,
+            side: THREE.DoubleSide,
+          });
+          const wMesh = new THREE.Mesh(mergedFlood, wMat);
+          wMesh.position.y = 0.122;
+          wMesh.renderOrder = 7;
+          refs.hazardFloodGroup.add(wMesh);
+          refs.hazardFloodMats.push({ mat: wMat, mesh: wMesh, zoneId: z.id });
+        }
+      }
+
+      if (Array.isArray(z.anchor_xy) && z.anchor_xy.length >= 2) {
+        refs.hazardAnchors.push({
+          id: z.id,
+          nama: z.nama,
+          kategori: z.kategori,
+          kedalaman: z.kedalaman,
+          luas_m2: z.luas_m2,
+          solusi_alt: z.solusi_alt,
+          mitigasi_detail: z.mitigasi_detail,
+          deskripsi: z.deskripsi,
+          sumber_data: z.sumber_data || [],
+          tone: isFlood ? "flood" : "river",
+          pos: pt(z.anchor_xy[0], z.anchor_xy[1], 2.6),
+          camPos: [z.anchor_xy[0] + 62, 68, -z.anchor_xy[1] + 74],
+          camTgt: [z.anchor_xy[0], 0, -z.anchor_xy[1]],
+        });
+      }
+    }
+
+    const addMergedHazardBucket = (geos, segs, baseColor, edgeColor, baseY, opacity) => {
+      const mGeo = mergeTriangleGeos(geos);
+      if (mGeo) {
+        const delMat = new THREE.MeshBasicMaterial({
+          color: baseColor,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -3,
+          polygonOffsetUnits: -6,
+          side: THREE.DoubleSide,
+        });
+        const delMesh = new THREE.Mesh(mGeo, delMat);
+        delMesh.position.y = baseY;
+        delMesh.renderOrder = 6;
+        refs.hazardLayerGroup.add(delMesh);
+      }
+      if (segs.length >= 6) {
+        const lGeo = new THREE.BufferGeometry();
+        lGeo.setAttribute("position", new THREE.Float32BufferAttribute(segs, 3));
+        const lines = new THREE.LineSegments(
+          lGeo,
+          new THREE.LineBasicMaterial({ color: edgeColor, transparent: true, opacity: 0.92 })
+        );
+        lines.renderOrder = 6;
+        refs.hazardLayerGroup.add(lines);
+      }
+    };
+    addMergedHazardBucket(floodDelGeos, floodEdgeSegs, 0xf59e0b, 0xd97706, 0.110, 0.34);
+    addMergedHazardBucket(riverDelGeos, riverEdgeSegs, 0x38bdf8, 0x0284c7, 0.056, 0.24);
+
+    const ev = hazardData.evacuation_anchor;
+    if (ev && Array.isArray(ev.anchor_xy)) {
+      refs.hazardAnchors.push({
+        id: ev.id,
+        nama: ev.nama,
+        kategori: ev.kategori,
+        kedalaman: ev.kedalaman,
+        luas_m2: 0,
+        solusi_alt: "Jalur Evakuasi Medis Jl. Raden Saleh",
+        mitigasi_detail: "Prioritas kelancaran koridor Jl. Raden Saleh menuju RS Hasanah Graha Afiah (~460 m) & SMAN 3 Depok (~445 m).",
+        deskripsi: ev.deskripsi,
+        sumber_data: ev.sumber_data || [],
+        tone: "evac",
+        pos: pt(ev.anchor_xy[0], ev.anchor_xy[1], 2.6),
+        camPos: [ev.anchor_xy[0] + 65, 72, -ev.anchor_xy[1] + 80],
+        camTgt: [ev.anchor_xy[0], 0, -ev.anchor_xy[1]],
+      });
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     ANIMASI HUJAN REALISTIS 3D (2 DRAW CALLS: STREAKS + RIPPLE SPLASHES)
+     ------------------------------------------------------------------------ */
+  function buildRainSystem(refs) {
+    const MAX_DROPS = 2600;
+    const BOX_W = 190;
+    const BOX_H = 82;
+    const positions = new Float32Array(MAX_DROPS * 2 * 3);
+    const speeds = new Float32Array(MAX_DROPS);
+    const lengths = new Float32Array(MAX_DROPS);
+    const basePos = new Float32Array(MAX_DROPS * 3);
+
+    for (let i = 0; i < MAX_DROPS; i++) {
+      basePos[i * 3] = (Math.random() - 0.5) * BOX_W;
+      basePos[i * 3 + 1] = Math.random() * BOX_H;
+      basePos[i * 3 + 2] = (Math.random() - 0.5) * BOX_W;
+      speeds[i] = 0.82 + Math.random() * 0.36;
+      lengths[i] = 1.65 + Math.random() * 1.15;
+    }
+
+    const lineGeo = new THREE.BufferGeometry();
+    lineGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    const lineMat = new THREE.LineBasicMaterial({
+      color: 0xdbeafe,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const rainLines = new THREE.LineSegments(lineGeo, lineMat);
+    rainLines.frustumCulled = false;
+    refs.rainGroup.add(rainLines);
+
+    const MAX_SPLASH = 110;
+    const splashGeo = new THREE.RingGeometry(0.18, 0.30, 12);
+    splashGeo.rotateX(-Math.PI / 2);
+    const splashMat = new THREE.MeshBasicMaterial({
+      color: 0xe0f2fe,
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const splashInst = new THREE.InstancedMesh(splashGeo, splashMat, MAX_SPLASH);
+    splashInst.frustumCulled = false;
+    splashInst.count = 0;
+    refs.rainGroup.add(splashInst);
+
+    const splashes = [];
+    for (let i = 0; i < MAX_SPLASH; i++) {
+      splashes.push({
+        ox: (Math.random() - 0.5) * 140,
+        oz: (Math.random() - 0.5) * 140,
+        phase: Math.random(),
+        rate: 1.4 + Math.random() * 1.2,
+      });
+    }
+
+    refs.rainState = {
+      MAX_DROPS, BOX_W, BOX_H, positions, speeds, lengths, basePos,
+      lineGeo, lineMat, rainLines, splashInst, splashMat, splashes,
+      dummy: new THREE.Object3D(), rippleOffset: 0,
+    };
+  }
+
+  function updateWeatherVisuals(refs, dt, weatherMode, scenario, cameraTarget, lights, scene, lightMode) {
+    if (!refs || !refs.rainState) return;
+    const hw = window.SIM3D.HazardWeather;
+    const impact = hw ? hw.getRainTrafficImpact(weatherMode, scenario) : { mode: "clear", floodDepthRatio: 0 };
+    const effective = impact.mode;
+    const isRain = effective === "light" || effective === "heavy";
+    refs.rainGroup.visible = isRain;
+
+    const fRatio = impact.floodDepthRatio || 0;
+    refs.hazardFloodGroup.visible = fRatio > 0.02;
+    if (fRatio > 0.02 && refs.hazardWaterTex) {
+      refs.rainState.rippleOffset = (refs.rainState.rippleOffset + dt * (effective === "heavy" ? 0.42 : 0.22)) % 1.0;
+      refs.hazardWaterTex.offset.set(refs.rainState.rippleOffset, refs.rainState.rippleOffset * 0.65);
+      for (let i = 0; i < refs.hazardFloodMats.length; i++) {
+        const entry = refs.hazardFloodMats[i];
+        entry.mat.opacity = Math.min(0.72, 0.14 + fRatio * 0.56);
+        entry.mesh.position.y = 0.114 + fRatio * 0.022;
+      }
+    }
+
+    if (refs.asphaltMat) {
+      const wetHex = effective === "heavy" ? 0x9aa8b8 : effective === "light" ? 0xc2cdd8 : 0xffffff;
+      refs.asphaltMat.color.setHex(wetHex);
+    }
+
+    if (isRain) {
+      const rs = refs.rainState;
+      const dropCount = effective === "heavy" ? rs.MAX_DROPS : 1150;
+      const fallSpeed = effective === "heavy" ? 42.0 : 26.0;
+      const windX = effective === "heavy" ? 0.20 : 0.10;
+      const windZ = effective === "heavy" ? 0.08 : 0.04;
+      const cx = cameraTarget ? cameraTarget.x : 0;
+      const cz = cameraTarget ? cameraTarget.z : 0;
+
+      rs.lineMat.opacity = effective === "heavy" ? 0.66 : 0.42;
+      rs.lineMat.color.setHex(lightMode === "night" ? 0x93c5fd : 0xe2e8f0);
+      rs.lineGeo.setDrawRange(0, dropCount * 2);
+
+      const posArr = rs.positions;
+      const bp = rs.basePos;
+      for (let i = 0; i < dropCount; i++) {
+        let y = bp[i * 3 + 1] - fallSpeed * rs.speeds[i] * dt;
+        if (y < 0.1) y += rs.BOX_H;
+        bp[i * 3 + 1] = y;
+        const x = cx + bp[i * 3];
+        const z = cz + bp[i * 3 + 2];
+        const len = rs.lengths[i] * (effective === "heavy" ? 1.25 : 0.9);
+        const idx = i * 6;
+        posArr[idx] = x; posArr[idx + 1] = y; posArr[idx + 2] = z;
+        posArr[idx + 3] = x + windX * len; posArr[idx + 4] = y + len; posArr[idx + 5] = z + windZ * len;
+      }
+      rs.lineGeo.attributes.position.needsUpdate = true;
+
+      const spCount = effective === "heavy" ? rs.splashes.length : 48;
+      rs.splashInst.count = spCount;
+      rs.splashMat.opacity = effective === "heavy" ? 0.56 : 0.34;
+      for (let i = 0; i < spCount; i++) {
+        const sp = rs.splashes[i];
+        sp.phase += dt * sp.rate * (effective === "heavy" ? 1.35 : 0.9);
+        if (sp.phase >= 1.0) {
+          sp.phase -= 1.0;
+          sp.ox = (Math.random() - 0.5) * 145;
+          sp.oz = (Math.random() - 0.5) * 145;
+        }
+        const sScale = 0.45 + sp.phase * (effective === "heavy" ? 2.4 : 1.5);
+        rs.dummy.position.set(cx + sp.ox, 0.11, cz + sp.oz);
+        rs.dummy.scale.set(sScale, 1, sScale);
+        rs.dummy.rotation.set(0, 0, 0);
+        rs.dummy.updateMatrix();
+        rs.splashInst.setMatrixAt(i, rs.dummy.matrix);
+      }
+      rs.splashInst.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  function applySceneLighting(mode, scene, lights, worldRefs, weatherMode = "clear") {
     const { sunLight, hemiLight, ambientLight } = lights;
-    if (mode === "day") {
-      scene.background = new THREE.Color(0xcce2f5);
-      scene.fog = new THREE.FogExp2(0xcce2f5, 0.00034);
-      sunLight.color.setHex(0xfffaf0); sunLight.intensity = 0.92; sunLight.position.set(160, 240, 120);
-      hemiLight.color.setHex(0xf0f7ff); hemiLight.groundColor.setHex(0x6c806a); hemiLight.intensity = 0.62;
-      ambientLight.intensity = 0.30;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0xa2b69c);
-      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.emissiveIntensity = 0.1;
+    const hw = window.SIM3D.HazardWeather;
+    const effWeather = hw ? hw.getRainTrafficImpact(weatherMode, "alt2").mode : weatherMode;
+    const isHeavy = effWeather === "heavy";
+    const isLight = effWeather === "light";
+
+    if (mode === "night") {
+      scene.background = new THREE.Color(isHeavy ? 0x050914 : 0x070d1a);
+      scene.fog = new THREE.FogExp2(isHeavy ? 0x050914 : 0x070d1a, isHeavy ? 0.00095 : isLight ? 0.00072 : 0.00058);
+      sunLight.color.setHex(0x93c5fd); sunLight.intensity = isHeavy ? 0.16 : 0.24; sunLight.position.set(60, 180, 90);
+      hemiLight.color.setHex(0x1e293b); hemiLight.groundColor.setHex(0x090f1d); hemiLight.intensity = 0.32;
+      ambientLight.color.setHex(0x475569); ambientLight.intensity = isHeavy ? 0.24 : 0.30;
+      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0x131c2e);
+      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.color.setHex(0xfffbeb);
+      if (worldRefs.pjuGlowGroup) worldRefs.pjuGlowGroup.visible = true;
+      if (worldRefs.nightBuildingsGroup) worldRefs.nightBuildingsGroup.visible = true;
+      if (worldRefs.nightWinMat) worldRefs.nightWinMat.opacity = 0.94;
+      if (worldRefs.pjuPoolMat) worldRefs.pjuPoolMat.opacity = 0.64;
+      if (worldRefs.pjuConeMat) worldRefs.pjuConeMat.opacity = 0.22;
+      if (worldRefs.pjuBulbGlowMat) worldRefs.pjuBulbGlowMat.opacity = 0.94;
     } else if (mode === "sunset") {
-      scene.background = new THREE.Color(0xf1c29b);
-      scene.fog = new THREE.FogExp2(0xf1c29b, 0.00048);
-      sunLight.color.setHex(0xfb923c); sunLight.intensity = 0.95; sunLight.position.set(-220, 72, 130);
-      hemiLight.color.setHex(0xffd7a8); hemiLight.groundColor.setHex(0x4b5563); hemiLight.intensity = 0.56;
-      ambientLight.intensity = 0.34;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0x7c8f73);
-      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.emissiveIntensity = 0.95;
+      scene.background = new THREE.Color(isHeavy ? 0x6b7280 : isLight ? 0xb8a395 : 0xf1c29b);
+      scene.fog = new THREE.FogExp2(isHeavy ? 0x6b7280 : isLight ? 0xb8a395 : 0xf1c29b, isHeavy ? 0.00090 : isLight ? 0.00062 : 0.00045);
+      sunLight.color.setHex(isHeavy ? 0x94a3b8 : 0xfb923c); sunLight.intensity = isHeavy ? 0.42 : isLight ? 0.68 : 0.95; sunLight.position.set(-220, 72, 130);
+      hemiLight.color.setHex(isHeavy ? 0x94a3b8 : 0xffd7a8); hemiLight.groundColor.setHex(0x4b5563); hemiLight.intensity = isHeavy ? 0.45 : 0.58;
+      ambientLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xffe4c4); ambientLight.intensity = isHeavy ? 0.30 : 0.36;
+      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(isHeavy ? 0x5c6e60 : 0x8fa382);
+      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.color.setHex(0xfef08a);
+      if (worldRefs.pjuGlowGroup) worldRefs.pjuGlowGroup.visible = true;
+      if (worldRefs.nightBuildingsGroup) worldRefs.nightBuildingsGroup.visible = true;
+      if (worldRefs.nightWinMat) worldRefs.nightWinMat.opacity = isHeavy ? 0.62 : 0.42;
+      if (worldRefs.pjuPoolMat) worldRefs.pjuPoolMat.opacity = isHeavy ? 0.38 : 0.24;
+      if (worldRefs.pjuConeMat) worldRefs.pjuConeMat.opacity = isHeavy ? 0.14 : 0.09;
+      if (worldRefs.pjuBulbGlowMat) worldRefs.pjuBulbGlowMat.opacity = isHeavy ? 0.68 : 0.52;
     } else {
-      scene.background = new THREE.Color(0x0b1222);
-      scene.fog = new THREE.FogExp2(0x0b1222, 0.00058);
-      sunLight.color.setHex(0x93c5fd); sunLight.intensity = 0.38; sunLight.position.set(60, 180, 90);
-      hemiLight.color.setHex(0x1e293b); hemiLight.groundColor.setHex(0x0f172a); hemiLight.intensity = 0.44;
-      ambientLight.intensity = 0.38;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(0x1e293b);
-      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.emissiveIntensity = 1.9;
+      scene.background = new THREE.Color(isHeavy ? 0x64748b : isLight ? 0x94a3b8 : 0xcce2f5);
+      scene.fog = new THREE.FogExp2(isHeavy ? 0x64748b : isLight ? 0x94a3b8 : 0xcce2f5, isHeavy ? 0.00088 : isLight ? 0.00056 : 0.00032);
+      sunLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xfffaf0); sunLight.intensity = isHeavy ? 0.38 : isLight ? 0.64 : 0.92; sunLight.position.set(170, 250, 130);
+      hemiLight.color.setHex(isHeavy ? 0x94a3b8 : 0xf0f7ff); hemiLight.groundColor.setHex(0x526152); hemiLight.intensity = isHeavy ? 0.46 : 0.64;
+      ambientLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xffffff); ambientLight.intensity = isHeavy ? 0.30 : 0.32;
+      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(isHeavy ? 0x66786a : isLight ? 0x7c907c : 0x8ea38a);
+      if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.color.setHex(isHeavy ? 0xfef3c7 : 0xe2e8f0);
+      if (worldRefs.pjuGlowGroup) worldRefs.pjuGlowGroup.visible = isHeavy;
+      if (worldRefs.nightBuildingsGroup) worldRefs.nightBuildingsGroup.visible = isHeavy;
+      if (isHeavy) {
+        if (worldRefs.nightWinMat) worldRefs.nightWinMat.opacity = 0.36;
+        if (worldRefs.pjuPoolMat) worldRefs.pjuPoolMat.opacity = 0.26;
+        if (worldRefs.pjuConeMat) worldRefs.pjuConeMat.opacity = 0.11;
+        if (worldRefs.pjuBulbGlowMat) worldRefs.pjuBulbGlowMat.opacity = 0.54;
+      }
     }
   }
 
@@ -1234,6 +2522,8 @@
     pt,
     rotYFromTangent,
     buildWorld,
+    buildHazardLayer,
+    updateWeatherVisuals,
     applySceneLighting,
     updateRoadMarkingStyle,
     setSatelliteVisible,

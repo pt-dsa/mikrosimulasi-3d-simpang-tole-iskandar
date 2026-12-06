@@ -1,50 +1,95 @@
 /* ==========================================================================
-   js/app.js — KAJIAN_2 v4.1 (Simpang Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh)
-   Koordinator Utama WebApp Mikrosimulasi 3D:
-   - Citra Satelit 1:1 UTM EPSG:32748 + Geometri Real OSM 2/2-TT (Jarak 261,99 m)
-   - Horizon +20 Tahun (2026-2046) & Periode Pagi/Siang/Sore/Dinamis 24 Jam (PJU Auto)
-   - Auto-Zoom Skenario + Kartu Ringkasan Skenario + 5 Pin Hotspot 3D & Hovercard WCAG 1.4.13
-   - 6 APILL Terarah + Pelican Crossing Yogya Depok + RHK Motor + Pejalan Kaki 3D Off-Aspal
+   js/app.js - KAJIAN_2 v5.8 (Simpang Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh)
+   WebGL Orchestrator: Locked DPR 1.2, Near 2.5, Responsive Drawers, 5 Hotspot Pins,
+   4 Hazard Pins + Live Cuaca, 5 CCTV Pins + 7-Cam Modal, Queue Ribbons & Ringkasan
    ========================================================================== */
 (() => {
   "use strict";
 
+  window.SIM3D = window.SIM3D || {};
+  const THREE = window.THREE;
+  const THEME_STORAGE_KEY = "sim3d-k2-color-scheme";
+
   const CFG = {
     scenario: "alt2",
-    year: "2026",
-    period: "sore",
-    playing: true,
-    speedMul: 1.0,
-    cycleLen: 80,
-    greenMain: 42,
-    offsetSec: 22,
-    apillEnabled: true,
-    volScale: 1.0,
-    frictionPct: 20,
     lighting: "day",
     lightingManualOverride: false,
+    weatherMode: "clear",
+    year: "2026",
+    period: "sore",
+    speedMul: 1.0,
+    volScale: 1.0,
+    frictionPct: 25,
+    cycleLen: 80,
+    greenMain: 42,
+    pelicanSec: 5,
+    offsetSec: 22,
+    paused: false,
     showSatellite: true,
     autoZoomScenario: true,
     showScenarioHotspots: true,
+    showTcPins: false,
+    showCctvPins: true,
+    showDirectionSigns: true,
+    showDisasterLayer: false,
     showLabelsMain: true,
     showLabelsDetail: false,
     showBuildings: true,
-    showHeatmap: false,
-    camPreset: "iso",
-    navMode: "orbit",
+    showHeatmap: true,
     ssotMiniTab: "rs",
+    scenarioCardTab: "awam",
+    navMode: "orbit",
     freezeRender: false,
   };
 
   let renderer, scene, camera, controls, lights, worldRefs, engine;
-  let telemetryHistory = [];
-  let lastHudUpdate = 0;
-  let lastCycle24Hour = -1;
-  let toastTimer = null;
+  let cachedWrapW = 1024;
+  let cachedWrapH = 720;
   let activeCamAnim = null;
   let activeHotspots = [];
+  let activeDirectionBadges = [];
+  let activeHazardPins = [];
+  let activeTcPins = [];
+  let activeCctvPins = [];
+  let activeMobileDrawer = null;
+  let userToggledScenarioCard = false;
   let hovercardHideTimer = null;
+  let activeHoverTrigger = null;
+  let lastHudUpdate = -1;
+  let lastCycle24Hour = 17;
+  let telemetryHistory = [];
+  let cameraDirty = true;
+  let fpsFrames = 0;
+  let fpsLastCheck = performance.now();
+  let lastSimWallTime = performance.now();
+  let activeHlsInstance = null;
+  let hlsScriptPromise = null;
+  let activeCctvCamId = null;
 
+  const _projVec = new THREE.Vector3();
+  const _projVec2 = new THREE.Vector3();
+  const _occupiedRects = [];
+
+  /* ------------------------------------------------------------------------
+     Theme & Toast Helpers
+     ------------------------------------------------------------------------ */
+  function getActiveTheme() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  }
+
+  function applyTheme(theme, silent = false) {
+    const t = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+    const metaCs = document.querySelector('meta[name="color-scheme"]');
+    if (metaCs) metaCs.content = t;
+    try { localStorage.setItem(THEME_STORAGE_KEY, t); } catch (_e) {}
+    if (!silent) {
+      drawLiveChart();
+      window.SIM3D.Dashboard?.refresh?.();
+    }
+  }
+
+  let toastTimer = null;
   function showToast(msg, durationMs = 3600) {
     const el = document.getElementById("toastBanner");
     if (!el) return;
@@ -54,297 +99,254 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, durationMs);
   }
 
-  function getActiveTheme() {
-    return document.querySelector('meta[name="color-scheme"]')?.content === "dark" ? "dark" : "light";
-  }
-
-  function applyTheme(theme, syncSceneLighting = true) {
-    const normalized = theme === "dark" ? "dark" : "light";
-    const meta = document.querySelector('meta[name="color-scheme"]');
-    if (meta) meta.content = normalized;
-    try { localStorage.setItem("sim3d-k2-color-scheme", normalized); } catch (e) {}
-
-    if (syncSceneLighting && scene && lights && worldRefs) {
-      const targetLight = normalized === "dark" ? "night" : "day";
-      CFG.lighting = targetLight;
-      const sel = document.getElementById("lightSelect");
-      if (sel) sel.value = targetLight;
-      window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs);
-    }
-    drawLiveChart();
-    window.SIM3D.Dashboard.refresh();
-  }
-
   /* ------------------------------------------------------------------------
-     APILL Green Wave & Pelican Readout + 3D Gantry Bulb Synchronization
+     APILL Green Wave & Pelican Breakdown Bar + Reset Controls
      ------------------------------------------------------------------------ */
-  function updatePhaseBreakdown() {
-    const p = window.SIM3D.Engine.computePhaseDurations(CFG.cycleLen, CFG.greenMain);
-    const el = document.getElementById("phaseBreakdown");
-    if (el) {
-      el.textContent = CFG.apillEnabled
-        ? `Siklus ${p.cycleLen}d: Mayor ${p.gMain}d | Minor ${p.gMinor}d | Pejalan Kaki ${p.pedProtect}d`
-        : "Mode Tak Bersinyal (Priority / Gap Acceptance)";
-      window.SIM3D.Glossary?.decorate?.(el);
+  function syncApillControlBounds() {
+    const p = window.SIM3D.Engine.computePhaseDurations(CFG);
+    CFG.cycleLen = p.cycleLen;
+    CFG.greenMain = p.gMain;
+    CFG.pelicanSec = p.pedProtect;
+    CFG.offsetSec = p.offsetSec;
+
+    const rngCycle = document.getElementById("rngCycle");
+    const lblCycle = document.getElementById("lblCycle");
+    const rngGreenMain = document.getElementById("rngGreenMain");
+    const lblGreenMain = document.getElementById("lblGreenMain");
+    const rngPelican = document.getElementById("rngPelican");
+    const lblPelican = document.getElementById("lblPelican");
+
+    if (rngCycle) rngCycle.value = String(CFG.cycleLen);
+    if (lblCycle) lblCycle.textContent = `${CFG.cycleLen} det`;
+    if (rngGreenMain) {
+      rngGreenMain.min = String(p.minGreenMain || 24);
+      rngGreenMain.max = String(p.maxGreenMain || 60);
+      rngGreenMain.value = String(CFG.greenMain);
     }
+    if (lblGreenMain) lblGreenMain.textContent = `${CFG.greenMain} det`;
+    if (rngPelican) rngPelican.value = String(CFG.pelicanSec);
+    if (lblPelican) lblPelican.textContent = `${CFG.pelicanSec} det`;
+    return p;
+  }
+
+  function updatePhaseBreakdown() {
+    const p = syncApillControlBounds();
+    const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
+    const barEl = document.getElementById("phaseVisualBar");
+    if (barEl) {
+      if (!apillOn) {
+        barEl.innerHTML = `<span class="phase-seg seg-lost" style="width:100%" title="Simpang Tak Bersinyal (Prioritas Mayor Jl. Tole Iskandar)">Tak Bersinyal (Prioritas Tole Iskandar)</span>`;
+      } else {
+        const total = Math.max(1, p.cycleLen);
+        const segs = [
+          { cls: "seg-f1", lbl: `F1 ${p.gMain}d`, val: p.gMain, title: `Fase 1 Mayor Tole Iskandar (${p.gMain} detik)` },
+          { cls: "seg-f2", lbl: `F2 ${p.gMinor}d`, val: p.gMinor, title: `Fase 2 Minor KSU & R. Saleh (${p.gMinor} detik)` },
+          { cls: "seg-lost", lbl: `L ${p.lost}d`, val: p.lost, title: `Waktu Hilang Amber+All-Red (${p.lost} detik)` },
+        ];
+        if (p.pedProtect > 0) {
+          segs.push({ cls: "seg-pel", lbl: `P ${p.pedProtect}d`, val: p.pedProtect, title: `Proteksi Pelican (${p.pedProtect} detik)` });
+        }
+        barEl.innerHTML = segs
+          .map((s) => `<span class="phase-seg ${s.cls}" style="width:${((s.val / total) * 100).toFixed(2)}%" title="${s.title}">${s.val >= 9 ? s.lbl : ""}</span>`)
+          .join("");
+      }
+    }
+
+    const el = document.getElementById("phaseBreakdown");
+    if (!el) return;
+    if (!apillOn) {
+      el.innerHTML = `<div class="pb-head"><strong>Mode Tak Bersinyal (Alt ${CFG.scenario === "alt0" ? "0" : "1"})</strong></div><div class="pb-detail">Prioritas arus menerus Jl. Tole Iskandar; kaki KSU &amp; Raden Saleh menunggu celah aman.</div>`;
+    } else {
+      el.innerHTML = `<div class="pb-head"><strong>Siklus ${p.cycleLen}d (Green Wave)</strong> &middot; Offset ${p.offsetSec}d</div><div class="pb-detail">F1 Mayor ${p.gMain}d | F2 Minor ${p.gMinor}d | Lost ${p.lost}d | Pelican ${p.pedProtect}d</div>`;
+    }
+    window.SIM3D.Glossary?.decorate?.(el);
   }
 
   function updateSignalVisuals() {
-    const showSig = CFG.apillEnabled;
-    worldRefs.signalGroup.visible = showSig;
-    const pedBadge = document.getElementById("pedPhaseBadge");
+    if (!worldRefs || !engine) return;
+    const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
+    const onColObjs = [new THREE.Color(0xff2a2a), new THREE.Color(0xffb800), new THREE.Color(0x22ff66)];
+    const offColObjs = [new THREE.Color(0x3b0a0a), new THREE.Color(0x3b2a00), new THREE.Color(0x063b17)];
+    const onCols = [0xff2a2a, 0xffb800, 0x22ff66];
+    const offCols = [0x3b0a0a, 0x3b2a00, 0x063b17];
+    const applyGantry = (list, st) => {
+      if (!list || !list.length) return;
+      const idx = st === "OFF" ? -1 : { RED: 0, AMBER: 1, GREEN: 2 }[st];
+      list.forEach((bulbs) => bulbs.forEach((b, i) => {
+        const isLit = i === idx;
+        if (b && b.inst && typeof b.index === "number") {
+          b.inst.setColorAt(b.index, isLit ? onColObjs[i] : offColObjs[i]);
+          if (b.inst.instanceColor) b.inst.instanceColor.needsUpdate = true;
+        } else if (b && b.material) {
+          b.material.color.setHex(isLit ? onCols[i] : offCols[i]);
+        }
+      }));
+    };
+
+    const sKsuMain = engine.getSignalState(CFG, "ksu", "main");
+    const sKsuMin = engine.getSignalState(CFG, "ksu", "minor");
+    const sRsMain = engine.getSignalState(CFG, "rs", "main");
+    const sRsMin = engine.getSignalState(CFG, "rs", "minor");
     const sPel = engine.getSignalState(CFG, "pelican", "midblock");
 
-    const applyGantryList = (gantryList, st) => {
-      const idx = { RED: 0, AMBER: 1, GREEN: 2 }[st];
-      const onCols = [0xff2a2a, 0xffb800, 0x22ff66];
-      const offCols = [0x3b0a0a, 0x3b2a00, 0x063b17];
-      (gantryList || []).forEach((bulbs) => {
-        bulbs.forEach((b, i) => b.material.color.setHex(i === idx ? onCols[i] : offCols[i]));
-      });
-    };
+    applyGantry(worldRefs.signalBulbs.ksuMain, sKsuMain.state);
+    applyGantry(worldRefs.signalBulbs.ksuMinor, sKsuMin.state);
+    applyGantry(worldRefs.signalBulbs.rsMain, sRsMain.state);
+    applyGantry(worldRefs.signalBulbs.rsMinor, sRsMin.state);
+    applyGantry(worldRefs.signalBulbs.pelican, apillOn ? sPel.state : "OFF");
 
-    applyGantryList(worldRefs.signalBulbs.pelican, sPel.state);
-
-    if (!showSig) {
-      ["dotKsuMain", "dotKsuMinor", "dotRsMain", "dotRsMinor"].forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) el.style.background = "#f59e0b";
-      });
-      document.getElementById("lblSigKsuMain").textContent = "BEBAS";
-      document.getElementById("lblSigKsuMinor").textContent = "YIELD";
-      document.getElementById("lblSigRsMain").textContent = "BEBAS";
-      document.getElementById("lblSigRsMinor").textContent = "YIELD";
-      if (pedBadge) pedBadge.hidden = true;
-      return;
-    }
-
-    const kMain = engine.getSignalState(CFG, "ksu", "main");
-    const kMin = engine.getSignalState(CFG, "ksu", "minor");
-    const rMain = engine.getSignalState(CFG, "rs", "main");
-    const rMin = engine.getSignalState(CFG, "rs", "minor");
-
-    applyGantryList(worldRefs.signalBulbs.ksuMain, kMain.state);
-    applyGantryList(worldRefs.signalBulbs.ksuMinor, kMin.state);
-    applyGantryList(worldRefs.signalBulbs.rsMain, rMain.state);
-    applyGantryList(worldRefs.signalBulbs.rsMinor, rMin.state);
-
-    const anyInterPed = kMain.pedActive || rMain.pedActive;
-    const anyPelPed = Boolean(sPel.pedActive);
-    if (pedBadge) {
-      pedBadge.hidden = !(anyInterPed || anyPelPed);
-      const pedLbl = document.getElementById("lblPedPhase");
-      if (pedLbl) {
-        if (anyPelPed) pedLbl.textContent = `PELICAN YOGYA (${Math.ceil(sPel.pedRem)}d)`;
-        else if (anyInterPed) pedLbl.textContent = `PEJALAN KAKI SIMPANG (${Math.ceil(Math.max(kMain.pedRem, rMain.pedRem))}d)`;
-      }
-    }
-
-    const colCss = { GREEN: "#10b981", AMBER: "#f59e0b", RED: "#ef4444" };
-    const txtId = { GREEN: "HIJAU", AMBER: "KUNING", RED: "MERAH" };
-    const setHudSig = (dotId, lblId, sigObj) => {
+    const setDot = (dotId, lblId, obj) => {
       const dot = document.getElementById(dotId);
       const lbl = document.getElementById(lblId);
-      if (dot) dot.style.background = colCss[sigObj.state];
-      if (lbl) lbl.textContent = `${txtId[sigObj.state]} (${sigObj.rem}d)`;
+      if (dot) {
+        dot.className = "sig-dot";
+        if (obj.state === "GREEN") dot.classList.add("sig-green");
+        else if (obj.state === "AMBER") dot.classList.add("sig-amber");
+        else if (obj.state === "RED") dot.classList.add("sig-red");
+      }
+      if (lbl) lbl.textContent = obj.state === "OFF" ? "OFF" : `${obj.rem}d`;
     };
 
-    setHudSig("dotKsuMain", "lblSigKsuMain", kMain);
-    setHudSig("dotKsuMinor", "lblSigKsuMinor", kMin);
-    setHudSig("dotRsMain", "lblSigRsMain", rMain);
-    setHudSig("dotRsMinor", "lblSigRsMinor", rMin);
-  }
+    setDot("dotKsuMain", "lblKsuMain", sKsuMain);
+    setDot("dotKsuMinor", "lblKsuMinor", sKsuMin);
+    setDot("dotRsMain", "lblRsMain", sRsMain);
+    setDot("dotRsMinor", "lblRsMinor", sRsMin);
 
-  /* ------------------------------------------------------------------------
-     Map Navigation Helpers: North Compass + Pan/Orbit Mode + Zoom
-     ------------------------------------------------------------------------ */
-  function setNavMode(mode) {
-    CFG.navMode = mode === "pan" ? "pan" : "orbit";
-    const btn = document.getElementById("btnNavMode");
-    const iconEl = document.getElementById("navModeIcon");
-    const lblEl = document.getElementById("navModeLabel");
-    const canvas = document.getElementById("simCanvas");
-
-    if (CFG.navMode === "pan") {
-      controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-      if (btn) { btn.dataset.mode = "pan"; btn.classList.add("pan-active"); }
-      if (iconEl) iconEl.innerHTML = "&#10021;";
-      if (lblEl) lblEl.textContent = "Geser";
-      canvas?.classList.add("mode-pan");
-    } else {
-      controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-      if (btn) { btn.dataset.mode = "orbit"; btn.classList.remove("pan-active"); }
-      if (iconEl) iconEl.innerHTML = "&#8635;";
-      if (lblEl) lblEl.textContent = "Putar";
-      canvas?.classList.remove("mode-pan");
-    }
-  }
-
-  function resetNorthUp() {
-    cancelCamAnim();
-    const offset = camera.position.clone().sub(controls.target);
-    const horiz = Math.hypot(offset.x, offset.z);
-    camera.position.set(controls.target.x, controls.target.y + offset.y, controls.target.z + Math.max(1, horiz));
-    controls.update();
-    showToast("Orientasi kamera diatur ulang ke Arah Utara di Atas (North-Up).");
-  }
-
-  function zoomCamera(factor) {
-    cancelCamAnim();
-    const offset = camera.position.clone().sub(controls.target);
-    const nextDist = Math.max(controls.minDistance, Math.min(controls.maxDistance, offset.length() * factor));
-    offset.setLength(nextDist);
-    camera.position.copy(controls.target).add(offset);
-    controls.update();
-  }
-
-  function updateCompassNeedle() {
-    const needle = document.getElementById("compassNeedle");
-    if (!needle || !controls) return;
-    needle.style.transform = `rotate(${((controls.getAzimuthalAngle() * 180) / Math.PI).toFixed(1)}deg)`;
-  }
-
-  /* ------------------------------------------------------------------------
-     Time Context (Year 2026-2046 & Period Pagi/Siang/Sore/Dinamis 24 Jam)
-     ------------------------------------------------------------------------ */
-  function updateTimeContextBadges() {
-    const dynHr = engine?.state?.dynamicHour ?? 17;
-    const snap = window.SIM3D.SSOT.getPeriodSnapshot
-      ? window.SIM3D.SSOT.getPeriodSnapshot(CFG.year, CFG.period, CFG.volScale, dynHr)
-      : null;
-    if (!snap) return null;
-
-    const yrEl = document.getElementById("lblTimeYear");
-    const perEl = document.getElementById("lblTimePeriod");
-    const volEl = document.getElementById("lblTimeVolume");
-    if (yrEl) {
-      const gStr = snap.growthPct > 0.1 ? `+${snap.growthPct.toFixed(1).replace(".", ",")}%` : "Dasar";
-      yrEl.textContent = `${snap.year} (${gStr})`;
-    }
-    if (perEl) perEl.textContent = snap.periodLabel;
-    if (volEl) volEl.textContent = `${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.corridorSmpHr).toLocaleString("id-ID")} smp/j)`;
-    return snap;
-  }
-
-  function syncCycle24LightingIfAuto(forceApply = false) {
-    if (!scene || !lights || !worldRefs || CFG.lightingManualOverride) return;
-    let targetLight = getActiveTheme() === "dark" ? "night" : "day";
-    if (CFG.period === "cycle24") {
-      targetLight = window.SIM3D.SSOT.getLightingForHour(engine?.state?.dynamicHour ?? 17);
-    }
-    if (forceApply || CFG.lighting !== targetLight) {
-      CFG.lighting = targetLight;
-      const sel = document.getElementById("lightSelect");
-      if (sel) sel.value = targetLight;
-      window.SIM3D.World.applySceneLighting(targetLight, scene, lights, worldRefs);
-      renderer.shadowMap.needsUpdate = true;
-    }
-  }
-
-  function applyTimeContext(opts = {}) {
-    const targetHour = CFG.period === "pagi" ? 7.0 : CFG.period === "siang" ? 12.0 : CFG.period === "sore" ? 17.0 : 5.5;
-    if (engine) {
-      if (opts.reseed) {
-        telemetryHistory = [];
-        const stats = engine.reseedForContext(CFG, worldRefs, targetHour, 56);
-        lastCycle24Hour = Math.floor(engine.state.dynamicHour);
-        lastHudUpdate = -1;
-        updateSignalVisuals();
-        if (stats) updateTelemetryUI(stats);
-      } else if (CFG.period !== "cycle24") {
-        engine.state.dynamicHour = targetHour;
+    const pedBadge = document.getElementById("pedPhaseBadge");
+    if (pedBadge) {
+      const pelActive = apillOn && (sPel.pedActive || sKsuMain.pedActive || sRsMain.pedActive);
+      pedBadge.hidden = !pelActive;
+      const pedLbl = document.getElementById("lblPedPhase");
+      if (pedLbl && pelActive) {
+        pedLbl.textContent = sPel.pedActive
+          ? `PELICAN YOGYA (${Math.ceil(sPel.pedRem)}d)`
+          : `PELICAN SIMPANG (${Math.ceil(Math.max(sKsuMain.pedRem || 0, sRsMain.pedRem || 0))}d)`;
       }
     }
-    syncCycle24LightingIfAuto(true);
-    const snap = updateTimeContextBadges();
-    renderSSOTBox();
-    if (worldRefs) renderScenarioSpotlight(CFG.scenario);
-    window.SIM3D.Dashboard.refresh();
-
-    if (opts.announce && snap) {
-      const met = window.SIM3D.SSOT.getScenarioMetricsForYear(
-        CFG.scenario, CFG.year, CFG.period, engine?.state?.dynamicHour ?? targetHour, CFG.volScale
-      );
-      const gTag = snap.growthPct > 0.1 ? ` (+${snap.growthPct.toFixed(1).replace(".", ",")}%)` : " (Dasar)";
-      const autoNote = CFG.period === "cycle24"
-        ? (CFG.lightingManualOverride ? " · Pencahayaan dikunci manual" : " · Transisi PJU 24J otomatis")
-        : "";
-      showToast(
-        `Tahun ${snap.year}${gTag} · ${snap.periodLabel} — Beban ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j | DJ RS ${met.rs.djEff.toFixed(3).replace(".", ",")} (LOS ${met.rs.losEff})${autoNote}.`,
-        4200
-      );
-    }
   }
 
   /* ------------------------------------------------------------------------
-     Telemetry UI, Live Chart & Right-Panel SSOT Benchmark (2026-2046)
+     Time / Year / Period Context + Auto Lighting
      ------------------------------------------------------------------------ */
-  function updateTelemetryUI(stats) {
-    if (engine.state.simTime - lastHudUpdate < 0.32) return;
+  function applyTimeContext(opts = {}) {
+    const dynHr = engine?.state?.dynamicHour ?? window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 17);
+    const snap = window.SIM3D.SSOT.getPeriodSnapshot(CFG.year, CFG.period, CFG.volScale, dynHr);
+    const yrEl = document.getElementById("lblTimeYear");
+    const pdEl = document.getElementById("lblTimePeriod");
+    const volEl = document.getElementById("lblTimeVolume");
+    if (yrEl) yrEl.textContent = CFG.year === "2026" ? "2026 (Dasar)" : `${CFG.year} (+${Number(CFG.year) - 2026} Thn)`;
+    if (pdEl) pdEl.textContent = `${snap.periodLabel} (${String(snap.hour).padStart(2, "0")}:00)`;
+    if (volEl) volEl.textContent = `${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${snap.corridorSmpHr.toLocaleString("id-ID")} smp/j)`;
+
+    if (CFG.period === "cycle24" && !CFG.lightingManualOverride && worldRefs && scene && lights) {
+      const targetLight = window.SIM3D.SSOT.getLightingForHour(dynHr);
+      if (targetLight !== CFG.lighting) {
+        CFG.lighting = targetLight;
+        const lSel = document.getElementById("lightSelect");
+        if (lSel) lSel.value = CFG.lighting;
+        window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+      }
+    }
+
+    if (opts.reseed && engine && worldRefs) {
+      const hr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, dynHr);
+      const st = engine.reseedForContext(CFG, worldRefs, hr, 52);
+      lastHudUpdate = -1;
+      if (st) updateLiveHud(st);
+    }
+    renderSSOTBox();
+    renderScenarioSpotlight(CFG.scenario);
+    window.SIM3D.Dashboard?.refresh?.();
+  }
+
+  /* ------------------------------------------------------------------------
+     Live Telemetry HUD, Vehicle Legend, & Chart
+     ------------------------------------------------------------------------ */
+  function updateLiveHud(stats) {
+    if (!engine || !stats) return;
+    if (engine.state.simTime - lastHudUpdate < 0.30) return;
     lastHudUpdate = engine.state.simTime;
 
     const sec = Math.floor(engine.state.simTime);
-    const hh = String(Math.floor(sec / 3600)).padStart(2, "0");
-    const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
-    const ss = String(sec % 60).padStart(2, "0");
-    const dynHrInt = Math.floor(engine.state.dynamicHour);
-    const dynMinInt = Math.floor((engine.state.dynamicHour - dynHrInt) * 60);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     document.getElementById("lblSimTime").textContent =
-      CFG.period === "cycle24"
-        ? `Jam ${String(dynHrInt).padStart(2, "0")}:${String(dynMinInt).padStart(2, "0")} WIB`
-        : `${hh}:${mm}:${ss}`;
+      `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 
-    if (CFG.period === "cycle24" && dynHrInt !== lastCycle24Hour) {
-      lastCycle24Hour = dynHrInt;
-      syncCycle24LightingIfAuto(false);
-      updateTimeContextBadges();
-      renderSSOTBox();
-      if (worldRefs) renderScenarioSpotlight(CFG.scenario);
-      window.SIM3D.Dashboard.refresh();
-    } else {
-      updateTimeContextBadges();
+    if (CFG.period === "cycle24") {
+      const nextHr = Math.floor((17 + engine.state.simTime / 14) % 24);
+      if (nextHr !== lastCycle24Hour) {
+        lastCycle24Hour = nextHr;
+        engine.state.dynamicHour = nextHr;
+        applyTimeContext({ reseed: false });
+      }
     }
 
-    const demand = window.SIM3D.SSOT.getEffectiveDemandRate(CFG.year, CFG.period, CFG.volScale, engine.state.dynamicHour);
-    const thrHr =
-      engine.state.simTime > 8
-        ? Math.round((engine.state.throughputCount / engine.state.simTime) * 3600)
-        : Math.round(demand * 0.85);
+    const throughput = engine.state.simTime > 6
+      ? Math.round((engine.state.throughputCount / engine.state.simTime) * 3600)
+      : Math.round(window.SIM3D.SSOT.getEffectiveDemandRate(CFG.year, CFG.period, CFG.volScale, engine.state.dynamicHour));
 
-    document.getElementById("kpiActive").textContent = stats.active;
-    document.getElementById("kpiThroughput").textContent = thrHr.toLocaleString("id-ID");
+    document.getElementById("kpiActive").textContent = String(stats.activeVehicles);
+    document.getElementById("kpiThroughput").textContent = throughput.toLocaleString("id-ID");
     document.getElementById("kpiSpeed").textContent = `${stats.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`;
-    document.getElementById("kpiDelay").textContent = `${stats.avgDelayS.toFixed(1).replace(".", ",")} det`;
-    document.getElementById("kpiQueueKsu").textContent = `${Math.round(stats.ksuQueueM)} m`;
+    document.getElementById("kpiDelay").textContent = `${(stats.avgDelayS ?? 14.5).toFixed(1).replace(".", ",")} det`;
     document.getElementById("kpiQueueRs").textContent = `${Math.round(stats.rsQueueM)} m`;
+    document.getElementById("kpiQueueKsu").textContent = `${Math.round(stats.ksuQueueM)} m`;
 
-    const d = stats.avgDelayS;
+    const d = stats.avgDelayS ?? 14.5;
     const los = d <= 5 ? "A" : d <= 15 ? "B" : d <= 25 ? "C" : d <= 40 ? "D" : d <= 60 ? "E" : "F";
     const losEl = document.getElementById("losGrade");
-    const banEl = document.getElementById("losBanner");
-    losEl.textContent = los;
-    const okLos = los === "A" || los === "B" || los === "C" || los === "D";
-    banEl.style.borderColor = okLos ? "var(--accent-green)" : "var(--accent-red)";
-    losEl.style.color = okLos ? "var(--accent-green)" : "var(--accent-red)";
-
-    const spEl = document.getElementById("lblSpillback");
-    const combQ = stats.rsQueueM + stats.ksuQueueM;
-    if (combQ > 250 || stats.rsQueueM > 175 || stats.ksuQueueM > 175) {
-      spEl.textContent = "RISIKO TINGGI";
-      spEl.style.color = "var(--accent-red)";
-    } else if (combQ > 155 || stats.rsQueueM > 95 || stats.ksuQueueM > 95) {
-      spEl.textContent = "WASPADA";
-      spEl.style.color = "var(--accent-amber)";
-    } else {
-      spEl.textContent = "AMAN";
-      spEl.style.color = "var(--accent-green)";
+    const losBanner = document.getElementById("losBanner");
+    if (losEl) losEl.textContent = los;
+    if (losBanner) {
+      losBanner.className = "los-banner";
+      losBanner.classList.add(los === "A" || los === "B" || los === "C" ? "los-good" : los === "D" ? "los-warn" : "los-bad");
     }
 
+    const spBadge = document.getElementById("spillbackBadge");
+    const spLbl = document.getElementById("lblSpillbackStatus");
+    if (spLbl && spBadge) {
+      const qRs = Math.round(stats.rsQueueM);
+      spBadge.className = "hud-chip spillback-badge";
+      if (qRs >= 255) {
+        spLbl.textContent = "SPILLBACK KSU!";
+        spBadge.classList.add("is-danger");
+      } else if (qRs >= 175) {
+        spLbl.textContent = "PADAT (<262 m)";
+        spBadge.classList.add("is-warn");
+      } else {
+        spLbl.textContent = "TERKENDALI";
+      }
+    }
+
+    // Update Live Vehicle Legend Counters & Bars
+    const vc = engine.state.variantCounts || { SM: 0, MP: 0, AU: 0, BUS: 0, KB: 0 };
+    const totalLive = Math.max(1, (vc.SM || 0) + (vc.MP || 0) + (vc.AU || 0) + (vc.BUS || 0) + (vc.KB || 0));
+    const compSsot = window.SIM3D.SSOT.getComposition();
+    const rowDefs = [
+      ["legSm", "legBarSm", vc.SM || 0, compSsot.sm],
+      ["legMp", "legBarMp", vc.MP || 0, compSsot.mp],
+      ["legAu", "legBarAu", vc.AU || 0, compSsot.au],
+      ["legKb", "legBarKb", vc.KB || 0, compSsot.kb],
+      ["legBus", "legBarBus", vc.BUS || 0, compSsot.bus],
+    ];
+    rowDefs.forEach(([txtId, barId, cnt, ssotShare]) => {
+      const pct = ((cnt / totalLive) * 100).toFixed(1).replace(".", ",");
+      const ssotPct = ((ssotShare || 0) * 100).toFixed(1).replace(".", ",");
+      const txtEl = document.getElementById(txtId);
+      const barEl = document.getElementById(barId);
+      if (txtEl) txtEl.textContent = `${cnt} (${pct}% / ${ssotPct}%)`;
+      if (barEl) barEl.style.width = `${Math.max(2, (cnt / totalLive) * 100).toFixed(1)}%`;
+    });
+
     telemetryHistory.push({
-      t: sec, active: stats.active, throughput: thrHr,
-      speed: Number(stats.avgSpeedKmh.toFixed(2)),
-      delay: Number(stats.avgDelayS.toFixed(2)),
-      qKsu: Math.round(stats.ksuQueueM), qRs: Math.round(stats.rsQueueM), los,
+      waktu_simulasi: document.getElementById("lblSimTime").textContent,
+      kendaraan_aktif: stats.activeVehicles,
+      throughput_per_jam: throughput,
+      kecepatan_kmj: Number(stats.avgSpeedKmh.toFixed(2)),
+      tundaan_rs_det: Number((stats.avgDelayS ?? 14.5).toFixed(2)),
+      antrean_rs_m: Math.round(stats.rsQueueM),
+      antrean_ksu_m: Math.round(stats.ksuQueueM),
+      los,
     });
     if (telemetryHistory.length > 140) telemetryHistory.shift();
     drawLiveChart();
@@ -384,7 +386,7 @@
       ctx.beginPath();
       hist.forEach((p, idx) => {
         const x = (idx / (hist.length - 1)) * (W - 10) + 5;
-        const y = H - 8 - Math.min(1, Math.max(p.qKsu, p.qRs) / 260) * (H - 24);
+        const y = H - 8 - Math.min(1, Math.max(p.antrean_ksu_m, p.antrean_rs_m) / 260) * (H - 24);
         if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
@@ -410,14 +412,15 @@
     const activeScIdx = Math.max(0, scKeys.indexOf(CFG.scenario));
     const alt2Ek = ssot.ekonomi?.[1];
     const mcaAlt2 = ssot.mca_totals?.alt2;
-    const periodNote = `Beban ${snap.year} · ${snap.periodLabel}: ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.corridorSmpHr).toLocaleString("id-ID")} smp/j)`;
+    const periodNote = `Beban ${snap.year} &middot; ${snap.periodLabel}: ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.corridorSmpHr).toLocaleString("id-ID")} smp/j)`;
 
     if (CFG.ssotMiniTab === "ruas") {
       const ruasRows = (ssot.kinerja_ruas_2026 || [])
         .map((r) => {
-          const vcDyn = Number((r.vc_ratio * snap.totalFactor).toFixed(3));
+          const baseVc = Number(r.vc_ratio ?? r.vc ?? 0.802);
+          const vcDyn = Number((baseVc * snap.totalFactor).toFixed(3));
           const losDyn = vcDyn <= 0.45 ? "B" : vcDyn <= 0.7 ? "C" : vcDyn <= 0.85 ? "D" : vcDyn <= 1.0 ? "E" : "F";
-          return `<tr><td>${r.segmen.replace("Jl. ", "")}</td><td>${r.vc_ratio.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${vcDyn.toFixed(3).replace(".", ",")}</td><td><strong>${losDyn}</strong></td></tr>`;
+          return `<tr><td>${String(r.segmen || "").replace("Jl. ", "")}</td><td>${baseVc.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${vcDyn.toFixed(3).replace(".", ",")}</td><td><strong>${losDyn}</strong></td></tr>`;
         })
         .join("");
       box.innerHTML = `
@@ -426,7 +429,7 @@
           <tbody>${ruasRows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          ${periodNote}<br/>2/2-TT Real: Segmen Penghubung V/C 2026 = 0,802 (LOS D); Hambatan Samping 748 &rarr; 322 (-57%).
+          ${periodNote}<br/>2/2-TT Real: Segmen Penghubung V/C 2026 = 0,802 (LOS D); Jarak Simpang = 261,99 m.
         </div>`;
       window.SIM3D.Glossary?.decorate?.(box);
       return;
@@ -436,11 +439,11 @@
     const nodeProp = CFG.ssotMiniTab === "ksu" ? "ksu" : "rs";
     const rows = (srcArr || [])
       .map((p, idx) => {
-        const tag = ["Alt 0", "Alt 1", "Alt 2*", "Alt 3"][idx] || `Alt ${idx}`;
+        const tag = ["Alt 0", "Alt 1", "Alt 2", "Alt 3"][idx] || `Alt ${idx}`;
         const hl = idx === activeScIdx ? ' style="font-weight:800;color:var(--accent-green)"' : "";
         const met = window.SIM3D.SSOT.getScenarioMetricsForYear(scKeys[idx] || "alt2", yrKey, CFG.period, dynHr, CFG.volScale);
         const nm = met[nodeProp];
-        return `<tr${hl}><td>${tag}</td><td>${p.dj_2026.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${nm.djEff.toFixed(3).replace(".", ",")}</td><td>${nm.losEff}</td></tr>`;
+        return `<tr${hl}><td>${tag}</td><td>${Number(p.dj_2026 || 0).toFixed(3).replace(".", ",")}</td><td class="col-active-year">${nm.djEff.toFixed(3).replace(".", ",")}</td><td>${nm.losEff}</td></tr>`;
       })
       .join("");
 
@@ -449,13 +452,7 @@
         <thead><tr><th>Skenario</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `DJ ${yrShort}`}</th><th>LOS</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${
-        alt2Ek
-          ? `<div class="ssot-highlight-pill">
-              ${periodNote}<br/>Alt 2* (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "4,51"}
-            </div>`
-          : ""
-      }`;
+      ${alt2Ek ? `<div class="ssot-highlight-pill">${periodNote}<br/>Alt 2 (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "4,51"}</div>` : ""}`;
     window.SIM3D.Glossary?.decorate?.(box);
   }
 
@@ -465,21 +462,13 @@
     const meta = window.SIM3D.SSOT.meta || {};
     if (!ssot) return;
 
-    const comp = window.SIM3D.SSOT.getComposition();
-    const fmtPct = (v) => `${(v * 100).toFixed(1).replace(".", ",")}%`;
-    document.getElementById("legSm").textContent = fmtPct(comp.sm);
-    document.getElementById("legMp").textContent = fmtPct(comp.mp);
-    document.getElementById("legAu").textContent = fmtPct(comp.au);
-    document.getElementById("legKb").textContent = fmtPct(comp.kb);
-    document.getElementById("legBus").textContent = fmtPct(comp.bus);
-
     const badgeTxt = document.getElementById("dataStatusText");
     const syncDot = document.getElementById("headerSyncDot");
     const statusDot = document.getElementById("statusPillDot");
     if (badgeTxt) {
       const srcShort = store.isCustomOverride
         ? store.customLabel
-        : `SSOT ${meta.version_hash || ""} | Simpang Ganda OSM 2/2-TT`;
+        : `SSOT ${meta.version_hash || "c6fb83295125"} | Simpang Ganda OSM 2/2-TT`;
       badgeTxt.textContent = `${srcShort} | Puncak: ${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/j | Jarak: 261,99 m`;
     }
     syncDot?.classList.toggle("custom", store.isCustomOverride);
@@ -495,21 +484,69 @@
 
     renderSSOTBox();
     if (worldRefs) renderScenarioSpotlight(CFG.scenario);
-    window.SIM3D.Dashboard.refresh();
+    window.SIM3D.Dashboard?.refresh?.();
   }
 
   /* ------------------------------------------------------------------------
-     2-Layer Projected Toponymy Labels
+     Overlays Collision Packing + 4 Direction Badges + 4 Hazard Pins + 5 CCTV Pins
      ------------------------------------------------------------------------ */
-  function update2DLabels() {
-    const layer = document.getElementById("labelLayer");
-    if (!CFG.showLabelsMain && !CFG.showLabelsDetail) {
-      layer.style.display = "none";
+  function projectOverlayGroup(items, containerEl, visible, displayStyle, occupied, hideIfBusy, filterFn) {
+    if (!containerEl) return;
+    if (!visible || !items || !items.length) {
+      containerEl.style.display = "none";
       return;
     }
-    layer.style.display = "block";
-    const anchors = worldRefs.labelAnchors;
-    if (layer.childElementCount !== anchors.length) {
+    containerEl.style.display = "block";
+    const w = cachedWrapW;
+    const h = cachedWrapH;
+    const els = containerEl.children;
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const el = els[i];
+      if (!el) continue;
+      if (filterFn && !filterFn(it)) {
+        el.style.display = "none";
+        continue;
+      }
+      _projVec.copy(it.worldPos || it.pos).project(camera);
+      if (_projVec.z > 1 || _projVec.x < -0.97 || _projVec.x > 0.97 || _projVec.y < -0.95 || _projVec.y > 0.95) {
+        el.style.display = "none";
+        continue;
+      }
+      const px = (_projVec.x * 0.5 + 0.5) * w;
+      const py = (-_projVec.y * 0.5 + 0.5) * h;
+      const ew = it._ew || (it._ew = el.offsetWidth || 88);
+      const eh = it._eh || (it._eh = el.offsetHeight || 24);
+      const nx = Math.round(Math.max(ew * 0.5 + 6, Math.min(w - ew * 0.5 - 6, px)));
+      const ny = Math.round(Math.max(42, Math.min(h - 54, py)));
+      const rect = [nx - ew * 0.5 - 4, ny - eh * 0.5 - 3, nx + ew * 0.5 + 4, ny + eh * 0.5 + 3];
+
+      let overlaps = false;
+      if (hideIfBusy) {
+        for (let r = 0; r < occupied.length; r++) {
+          const o = occupied[r];
+          if (!(rect[2] < o[0] || rect[0] > o[2] || rect[3] < o[1] || rect[1] > o[3])) {
+            overlaps = true;
+            break;
+          }
+        }
+      }
+      if (overlaps) {
+        el.style.display = "none";
+        continue;
+      }
+      el.style.display = displayStyle;
+      el.style.left = `${nx}px`;
+      el.style.top = `${ny}px`;
+      occupied.push(rect);
+    }
+  }
+
+  function ensureLabelDomBuilt() {
+    const layer = document.getElementById("labelLayer");
+    const anchors = worldRefs?.labelAnchors || [];
+    if (layer && layer.childElementCount !== anchors.length) {
       layer.innerHTML = "";
       anchors.forEach((la) => {
         const div = document.createElement("div");
@@ -521,35 +558,427 @@
         layer.appendChild(div);
       });
     }
+    return layer;
+  }
 
-    const w = layer.clientWidth;
-    const h = layer.clientHeight;
-    anchors.forEach((la, idx) => {
-      const el = layer.children[idx];
-      const allowed = (la.tier === "main" && CFG.showLabelsMain) || (la.tier === "detail" && CFG.showLabelsDetail);
-      if (!allowed) { if (el.style.display !== "none") el.style.display = "none"; return; }
-      const p = la.pos.clone().project(camera);
-      if (p.z > 1 || p.x < -0.96 || p.x > 0.96 || p.y < -0.94 || p.y > 0.94) {
-        if (el.style.display !== "none") el.style.display = "none";
-      } else {
-        if (el.style.display !== "block") el.style.display = "block";
-        const px = (p.x * 0.5 + 0.5) * w;
-        const py = (-p.y * 0.5 + 0.5) * h;
-        const halfW = la._halfW || (la._halfW = (el.offsetWidth || 80) * 0.5 + 8);
-        const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
-        const ny = Math.round(Math.max(46, Math.min(h - 56, py)));
-        if (la._lx !== nx) { el.style.left = `${nx}px`; la._lx = nx; }
-        if (la._ly !== ny) { el.style.top = `${ny}px`; la._ly = ny; }
-      }
+  function buildDirectionBadges() {
+    const layer = document.getElementById("directionLayer");
+    const anchors = worldRefs?.directionAnchors || [];
+    activeDirectionBadges = anchors.map((d) => ({ ...d, worldPos: d.pos }));
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeDirectionBadges.forEach((d) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dir-sign-badge";
+      btn.dataset.dirId = d.id;
+      btn.dataset.arrowDeg = "0";
+      btn.setAttribute("aria-label", `${d.title} (${d.sub})`);
+      btn.innerHTML = `<span class="dir-arrow"><svg class="dir-arrow-svg" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 12h14m0 0-5.5-5.5M18 12l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="dir-txt"><strong>${d.title}</strong><span>${d.sub}</span></span>`;
+      btn.addEventListener("click", () => {
+        flyCameraTo(d.camPos, d.camTgt, 760);
+        showToast(`${d.title} (${d.sub})`, 3600);
+      });
+      layer.appendChild(btn);
     });
   }
 
-  /* ------------------------------------------------------------------------
-     Smooth Camera Fly-To, Scenario Spotlight Card & 5 Interactive 3D Hotspots
-     ------------------------------------------------------------------------ */
-  function cancelCamAnim() {
-    activeCamAnim = null;
+  function updateDirectionArrows() {
+    const layer = document.getElementById("directionLayer");
+    if (!layer || !CFG.showDirectionSigns || !camera) return;
+    const w = cachedWrapW, h = cachedWrapH;
+    const els = layer.children;
+    for (let i = 0; i < activeDirectionBadges.length; i++) {
+      const d = activeDirectionBadges[i];
+      const el = els[i];
+      if (!el || !d.dirVec || el.style.display === "none") continue;
+      _projVec.copy(d.worldPos).project(camera);
+      const distCam = camera.position.distanceTo(d.worldPos);
+      const step = Math.max(3.5, Math.min(22.0, distCam * 0.14));
+      _projVec2.copy(d.worldPos).addScaledVector(d.dirVec, step).project(camera);
+      if (_projVec2.z > 1.0) _projVec2.copy(d.worldPos).addScaledVector(d.dirVec, 2.5).project(camera);
+      const dxPx = (_projVec2.x - _projVec.x) * 0.5 * w;
+      const dyPx = -(_projVec2.y - _projVec.y) * 0.5 * h;
+      if (Math.hypot(dxPx, dyPx) < 0.4) continue;
+      const degStr = ((Math.atan2(dyPx, dxPx) * 180) / Math.PI).toFixed(1);
+      if (el.dataset.arrowDeg !== degStr) {
+        el.dataset.arrowDeg = degStr;
+        const svg = el.querySelector(".dir-arrow-svg");
+        if (svg) svg.style.rotate = `${degStr}deg`;
+      }
+    }
   }
+
+  function buildHazardPins() {
+    const layer = document.getElementById("hazardPinLayer");
+    const anchors = worldRefs?.hazardAnchors || [];
+    activeHazardPins = anchors.map((hz) => ({
+      ...hz,
+      worldPos: hz.pos ? hz.pos.clone().setY(5.6) : window.SIM3D.World.pt(hz.anchor_xy?.[0] || 0, hz.anchor_xy?.[1] || 0, 5.6),
+    }));
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeHazardPins.forEach((hz) => {
+      const tone = hz.id === "EVAC_MED" ? "tone-evac" : hz.id === "GEN_03" ? "tone-river" : "tone-flood";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `hazard-pin ${tone}`;
+      btn.dataset.hzId = hz.id;
+      btn.innerHTML = `<span class="hazard-pin-tag">${hz.id}</span><span>${hz.kategori}</span>`;
+      btn.addEventListener("pointerenter", () => showHazardHovercard(hz, btn));
+      btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("focus", () => showHazardHovercard(hz, btn));
+      btn.addEventListener("blur", () => hideHotspotHovercard(false));
+      btn.addEventListener("click", () => {
+        hideHotspotHovercard(true);
+        if (hz.camPos && hz.camTgt) flyCameraTo(hz.camPos, hz.camTgt, 780);
+        else flyCameraTo([hz.worldPos.x + 24, 66, hz.worldPos.z + 92], [hz.worldPos.x, 0, hz.worldPos.z], 780);
+        showToast(`${hz.nama} (${hz.kedalaman})`, 3800);
+      });
+      layer.appendChild(btn);
+    });
+  }
+
+  function showHazardHovercard(hz, anchorEl) {
+    const hc = document.getElementById("hotspotHovercard");
+    if (!hc || !hz || !anchorEl) return;
+    clearTimeout(hovercardHideTimer);
+    activeHoverTrigger = anchorEl;
+    const hw = window.SIM3D.HazardWeather;
+    const rt = hw?.realtime;
+    const imp = hw ? hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario) : null;
+    const luasTxt = hz.luas_m2 > 0 ? ` · Luas ${Number(hz.luas_m2).toLocaleString("id-ID")} m2` : "";
+    const rtLine = rt?.openMeteo?.ok
+      ? `Cuaca Live: ${rt.openMeteo.desc} (${rt.openMeteo.tempC.toFixed(1).replace(".", ",")}°C, hujan ${rt.openMeteo.rainMm.toFixed(1).replace(".", ",")} mm/j)`
+      : (rt?.bmkg?.ok ? `BMKG Live: ${rt.bmkg.desc}` : "Terhubung portal resmi BMKG/BPBD/InaRISK");
+
+    document.getElementById("hcTag").textContent = `KEBENCANAAN · ${hz.id}`;
+    document.getElementById("hcLoc").textContent = `${hz.kedalaman}${luasTxt}`;
+    document.getElementById("hcTitle").textContent = hz.nama;
+    document.getElementById("hcDesc").textContent = `${hz.deskripsi} ${hz.mitigasi_detail || ""}. ${rtLine}.`;
+    document.getElementById("hcImpact").textContent = `Dampak Skenario: ${imp?.depthText || "Kondisi Normal"}`;
+
+    const refMap = {
+      GEN_01: ["bpbd_depok", "inarisk_bnpb", "pupr28_2015"],
+      GEN_02: ["bpbd_depok", "inarisk_bnpb", "petabencana"],
+      GEN_03: ["pupr28_2015", "glofas", "bpbd_depok"],
+      EVAC_MED: ["bpbd_depok", "inarisk_bnpb", "bmkg_depok"],
+    };
+    const hcRefsWrap = document.getElementById("hcRefsWrap");
+    const hcRefsEl = document.getElementById("hcRefs");
+    if (hcRefsWrap && hcRefsEl && window.SIM3D.Glossary?.renderRefLinksHtml) {
+      const refHtml = window.SIM3D.Glossary.renderRefLinksHtml(refMap[hz.id] || ["bpbd_depok"]);
+      hcRefsEl.innerHTML = refHtml;
+      hcRefsWrap.hidden = !refHtml;
+    }
+    const hcFoot = document.getElementById("hcFoot");
+    if (hcFoot) hcFoot.textContent = "Klik pin untuk terbang (zoom) ke zona kebencanaan";
+
+    showHotspotPopoverAt(hc, anchorEl);
+  }
+
+  function renderHazardPanel() {
+    const hw = window.SIM3D.HazardWeather;
+    if (!hw) return;
+    const rt = hw.realtime;
+    const imp = hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario);
+
+    const badge = document.getElementById("hazardWeatherBadge");
+    if (badge) {
+      badge.textContent = imp.levelLabel;
+      badge.className = "hazard-status-pill";
+      if (imp.mode === "heavy") badge.classList.add("is-heavy");
+      else if (imp.mode === "light") badge.classList.add("is-rain");
+    }
+
+    const wEl = document.getElementById("hzWeatherVal");
+    if (wEl) wEl.textContent = rt.openMeteo?.ok ? `${rt.openMeteo.desc} (${rt.openMeteo.tempC.toFixed(1).replace(".", ",")}°C)` : "Siang/Berawan Depok";
+    const rEl = document.getElementById("hzRiverVal");
+    if (rEl) rEl.textContent = rt.glofas?.ok ? `${rt.glofas.dischargeM3s.toFixed(1).replace(".", ",")} m3/dtk` : "Normal (Sugutamu)";
+    const fEl = document.getElementById("hzFloodRepVal");
+    if (fEl) fEl.textContent = `${rt.petaBencana?.count || 0} laporan (7 hari)`;
+    const bEl = document.getElementById("hzBmkgVal");
+    if (bEl) bEl.textContent = rt.bmkg?.ok ? `${rt.bmkg.desc}` : "Kel. Sukmajaya (32.76.05.1001)";
+    const iEl = document.getElementById("hzTrafficImpactVal");
+    if (iEl) iEl.textContent = `${Math.round(imp.speedFactor * 100)}% arus (${imp.hasDrainUpgrade ? "Drainase Alt 2-3" : "Eksisting"})`;
+
+    const listEl = document.getElementById("hazardZonesList");
+    const hd = hw.hazardData;
+    if (listEl && hd) {
+      const items = [...(hd.zones || []), ...(hd.evacuation_anchor ? [hd.evacuation_anchor] : [])];
+      listEl.innerHTML = items.map((z) => `
+        <button type="button" class="hazard-zone-btn" data-hz-focus="${z.id}">
+          <strong>${z.id}: ${z.nama}</strong>
+          <small>${hw.describeFloodImpact(z.id, CFG.weatherMode, CFG.scenario)}</small>
+        </button>`).join("");
+      listEl.querySelectorAll(".hazard-zone-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const z = items.find((x) => x.id === btn.dataset.hzFocus);
+          if (!z) return;
+          setDisasterLayerVisible(true);
+          const [x, y] = z.anchor_xy;
+          flyCameraTo([x + 24, 66, -y + 92], [x, 0, -y], 760);
+        });
+      });
+    }
+  }
+
+  function setDisasterLayerVisible(on) {
+    CFG.showDisasterLayer = Boolean(on);
+    const chk = document.getElementById("chkDisasterLayer");
+    if (chk) chk.checked = CFG.showDisasterLayer;
+    if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = CFG.showDisasterLayer;
+    updateAllOverlays();
+    renderHazardPanel();
+  }
+
+  function setWeatherMode(mode, announce = true) {
+    CFG.weatherMode = mode || "clear";
+    const sel = document.getElementById("weatherSelect");
+    if (sel && sel.value !== CFG.weatherMode) sel.value = CFG.weatherMode;
+    const hw = window.SIM3D.HazardWeather;
+    const imp = hw ? hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario) : { mode: "clear", levelLabel: "Cerah" };
+
+    if (imp.mode !== "clear" && !CFG.showDisasterLayer) {
+      CFG.showDisasterLayer = true;
+      const chk = document.getElementById("chkDisasterLayer");
+      if (chk) chk.checked = true;
+      if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = true;
+    } else if (imp.mode === "clear" && CFG.showDisasterLayer) {
+      CFG.showDisasterLayer = false;
+      const chk = document.getElementById("chkDisasterLayer");
+      if (chk) chk.checked = false;
+      if (worldRefs?.hazardLayerGroup) worldRefs.hazardLayerGroup.visible = false;
+    }
+
+    window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+    window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls?.target, lights, scene, CFG.lighting);
+    if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
+    updateAllOverlays();
+    renderHazardPanel();
+    if (announce) showToast(`Cuaca 3D: ${imp.levelLabel}`, 3400);
+  }
+
+  /* ------------------------------------------------------------------------
+     5 CCTV 3D Map Pins + 7-Camera Dual-Tab Modal (HLS + Portal Dishub)
+     ------------------------------------------------------------------------ */
+  function buildCctvPins() {
+    const layer = document.getElementById("cctvPinLayer");
+    const cams = (window.SIM3D.SSOT?.getCctvCameras?.() || []).filter((c) => c.showPin !== false);
+    activeCctvPins = cams.map((c) => ({
+      ...c,
+      worldPos: window.SIM3D.World.pt(c.pinDx, c.pinDy, 5.2),
+      camPos: [c.pinDx + 38, 52, -c.pinDy + 64],
+      camTgt: [c.pinDx, 0, -c.pinDy],
+    }));
+    if (!layer) return;
+    layer.innerHTML = "";
+    activeCctvPins.forEach((cam) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `cctv-pin ${cam.portalStatus}`;
+      btn.dataset.cctvId = cam.id;
+      btn.setAttribute("aria-label", `CCTV ${cam.name}`);
+      btn.innerHTML = `<span class="cctv-pin-dot"></span><span>&#128249; ${cam.name}</span>`;
+      const hsCompat = {
+        tag: `CCTV DISHUB DEPOK (${cam.portalStatus === "online" ? "PORTAL ONLINE" : "PORTAL OFFLINE"})`,
+        area: `Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`,
+        title: cam.name,
+        desc: `Lokasi: ${cam.area}. ${cam.corridorRole}.`,
+        impact: "Klik pin kamera untuk membuka popup pemantauan siaran HLS & portal resmi Dishub Kota Depok.",
+        refs: ["dishub_depok"],
+        foot: "Klik pin kamera untuk membuka popup CCTV Dishub Depok",
+      };
+      btn.addEventListener("pointerenter", () => showHotspotHovercard(hsCompat, btn));
+      btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("focus", () => showHotspotHovercard(hsCompat, btn));
+      btn.addEventListener("blur", () => hideHotspotHovercard(false));
+      btn.addEventListener("click", () => {
+        hideHotspotHovercard(true);
+        openCctvModal(cam.id);
+      });
+      layer.appendChild(btn);
+    });
+    updateAllOverlays();
+  }
+
+  function ensureHlsLib() {
+    if (window.Hls) return Promise.resolve(window.Hls);
+    if (hlsScriptPromise) return hlsScriptPromise;
+    hlsScriptPromise = new Promise((resolve) => {
+      const sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js";
+      sc.async = true;
+      sc.onload = () => resolve(window.Hls || null);
+      sc.onerror = () => resolve(null);
+      document.head.appendChild(sc);
+    });
+    return hlsScriptPromise;
+  }
+
+  function stopCctvStream() {
+    if (activeHlsInstance) {
+      try { activeHlsInstance.destroy(); } catch (_e) {}
+      activeHlsInstance = null;
+    }
+    const vid = document.getElementById("cctvVideo");
+    if (vid) {
+      vid.pause();
+      vid.removeAttribute("src");
+      vid.load();
+    }
+  }
+
+  function setCctvTab(tab) {
+    const isHls = tab !== "portal";
+    const pH = document.getElementById("cctvPaneHls");
+    const pP = document.getElementById("cctvPanePortal");
+    const bH = document.getElementById("btnCctvTabHls");
+    const bP = document.getElementById("btnCctvTabPortal");
+    if (pH) pH.hidden = !isHls;
+    if (pP) pP.hidden = isHls;
+    bH?.classList.toggle("active", isHls);
+    bH?.setAttribute("aria-selected", isHls ? "true" : "false");
+    bP?.classList.toggle("active", !isHls);
+    bP?.setAttribute("aria-selected", !isHls ? "true" : "false");
+    if (!isHls) {
+      const frame = document.getElementById("cctvPortalFrame");
+      if (frame && !frame.src) frame.src = "https://dishub.depok.go.id/cctv";
+    }
+  }
+
+  async function selectCctvCamera(camId) {
+    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    const cam = cams.find((c) => c.id === camId) || cams[0];
+    if (!cam) return;
+    activeCctvCamId = cam.id;
+
+    document.querySelectorAll("#cctvCamList .cctv-cam-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.camId === cam.id);
+    });
+
+    const nameEl = document.getElementById("cctvActiveName");
+    const metaEl = document.getElementById("cctvActiveMeta");
+    const hintEl = document.getElementById("cctvPortalHint");
+    const noteEl = document.getElementById("cctvStreamNote");
+    const ov = document.getElementById("cctvStreamOverlay");
+    const ovTitle = document.getElementById("cctvOverlayTitle");
+    const ovDesc = document.getElementById("cctvOverlayDesc");
+
+    if (nameEl) nameEl.textContent = cam.name;
+    if (metaEl) metaEl.textContent = `${cam.area} · Jarak ${cam.distKm.toFixed(2).replace(".", ",")} km · WGS84: ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}`;
+    if (hintEl) hintEl.textContent = cam.name;
+    if (noteEl) {
+      noteEl.innerHTML = `<strong>Sumber Stream Resmi:</strong> <code>${cam.streamUrl}</code> &middot; Status Portal Dishub: <strong>${cam.portalStatus === "online" ? "Online" : "Offline"}</strong>.`;
+    }
+
+    stopCctvStream();
+    if (ov) ov.hidden = false;
+
+    if (cam.portalStatus === "offline") {
+      if (ovTitle) ovTitle.textContent = `Kamera "${cam.name}" Berstatus Offline di Portal Dishub Depok`;
+      if (ovDesc) ovDesc.textContent = "Tercatat offline pada audit lapangan 1 Des 2026 (menunggu otorisasi RTSP/NVR untuk survei pencacahan). Periksa status terbaru melalui Tab Portal Resmi Dishub Depok.";
+      return;
+    }
+
+    const hasProxy = Boolean(window.SIM3D.SSOT?.state?.hasFastApiBackend);
+    const streamSrc = hasProxy ? `/api/cctv-proxy/${cam.streamFile}` : cam.streamUrl;
+
+    if (!hasProxy) {
+      if (ovTitle) ovTitle.textContent = "Pemutaran Langsung HLS Dibatasi Kebijakan CORS Server Dishub";
+      if (ovDesc) ovDesc.textContent = "Mode statis/GitHub Pages tidak dapat mem-proxy .m3u8 langsung karena kebijakan CORS dishub.depok.go.id. Gunakan Tab Portal Resmi Dishub Depok atau jalankan server FastAPI lokal.";
+      return;
+    }
+
+    if (ovTitle) ovTitle.textContent = `Menghubungkan stream "${cam.name}" via proxy FastAPI...`;
+    if (ovDesc) ovDesc.textContent = `Memeriksa segmen video dari ${cam.streamUrl}`;
+
+    try {
+      const probe = await fetch(streamSrc, { cache: "no-store" });
+      const probeCT = (probe.headers.get("content-type") || "").toLowerCase();
+      if (!probe.ok || probeCT.includes("application/json")) {
+        if (ovTitle) ovTitle.textContent = `Aliran Video "${cam.name}" Tidak Aktif di Server Dishub`;
+        if (ovDesc) ovDesc.textContent = "Server CCTV Dishub tidak mengirimkan segmen video aktif saat ini. Gunakan Tab Portal Resmi Dishub.";
+        return;
+      }
+      const HlsCtor = await ensureHlsLib();
+      const vid = document.getElementById("cctvVideo");
+      if (HlsCtor && HlsCtor.isSupported() && vid) {
+        const hls = new HlsCtor({ lowLatencyMode: true, maxBufferLength: 10 });
+        activeHlsInstance = hls;
+        hls.loadSource(streamSrc);
+        hls.attachMedia(vid);
+        hls.on(HlsCtor.Events.MANIFEST_PARSED, () => {
+          if (ov) ov.hidden = true;
+          vid.play().catch(() => {});
+        });
+        hls.on(HlsCtor.Events.ERROR, (_ev, data) => {
+          if (data?.fatal && ov) {
+            ov.hidden = false;
+            if (ovTitle) ovTitle.textContent = `Gagal Memutar Stream "${cam.name}"`;
+            if (ovDesc) ovDesc.textContent = "Stream HLS tidak dapat didekode saat ini. Buka Tab Portal Resmi Dishub.";
+          }
+        });
+      }
+    } catch (_e) {
+      if (ovTitle) ovTitle.textContent = `Tidak Dapat Terhubung ke Stream "${cam.name}"`;
+      if (ovDesc) ovDesc.textContent = "Gunakan Tab Portal Resmi Dishub Depok untuk melihat daftar siaran resmi.";
+    }
+  }
+
+  function openCctvModal(camId = null) {
+    const dlg = document.getElementById("cctvDialog");
+    const listEl = document.getElementById("cctvCamList");
+    const cams = window.SIM3D.SSOT?.getCctvCameras?.() || [];
+    if (!dlg || !listEl) return;
+    if (!listEl.childElementCount) {
+      listEl.innerHTML = cams.map((c) => `
+        <button type="button" class="cctv-cam-btn" data-cam-id="${c.id}">
+          <div class="cctv-cam-top">
+            <strong>${c.name}</strong>
+            <span class="cctv-pill ${c.portalStatus}">${c.portalStatus === "online" ? "Online" : "Offline"}</span>
+          </div>
+          <div class="cctv-cam-sub">${c.showPin === false ? "Koridor (Luar 500 m)" : "Pin 3D (500 m)"} &middot; ${c.distKm.toFixed(2).replace(".", ",")} km &middot; ${c.ip}</div>
+        </button>`).join("");
+      listEl.querySelectorAll(".cctv-cam-btn").forEach((b) => {
+        b.addEventListener("click", () => selectCctvCamera(b.dataset.camId));
+      });
+    }
+    setCctvTab("hls");
+    if (typeof dlg.showModal === "function") dlg.showModal();
+    else dlg.setAttribute("open", "");
+    selectCctvCamera(camId || cams[0]?.id);
+  }
+
+  function updateAllOverlays() {
+    if (!camera || !controls || !worldRefs) return;
+    const camDist = camera.position.distanceTo(controls.target);
+    _occupiedRects.length = 0;
+
+    projectOverlayGroup(activeDirectionBadges, document.getElementById("directionLayer"), CFG.showDirectionSigns, "inline-flex", _occupiedRects, false);
+    updateDirectionArrows();
+    projectOverlayGroup(activeHazardPins, document.getElementById("hazardPinLayer"), CFG.showDisasterLayer, "inline-flex", _occupiedRects, false);
+    projectOverlayGroup(activeHotspots, document.getElementById("hotspotLayer"), CFG.showScenarioHotspots, "inline-flex", _occupiedRects, false);
+    projectOverlayGroup(activeCctvPins, document.getElementById("cctvPinLayer"), CFG.showCctvPins, "inline-flex", _occupiedRects, false);
+    projectOverlayGroup(activeTcPins, document.getElementById("tcPinLayer"), CFG.showTcPins, "inline-flex", _occupiedRects, camDist > 340);
+
+    const lblLayer = ensureLabelDomBuilt();
+    const anchors = worldRefs.labelAnchors || [];
+    projectOverlayGroup(
+      anchors,
+      lblLayer,
+      CFG.showLabelsMain || CFG.showLabelsDetail,
+      "block",
+      _occupiedRects,
+      true,
+      (la) => (la.tier === "main" && CFG.showLabelsMain) || (la.tier === "detail" && CFG.showLabelsDetail)
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     Smooth Camera Fly-To, Hotspot Hovercard, & Ringkasan Dinamis
+     ------------------------------------------------------------------------ */
+  function cancelCamAnim() { activeCamAnim = null; }
 
   function flyCameraTo(posArr, tgtArr, durationMs = 820) {
     if (!camera || !controls) return;
@@ -558,6 +987,8 @@
       camera.position.set(posArr[0], posArr[1], posArr[2]);
       controls.target.set(tgtArr[0], tgtArr[1], tgtArr[2]);
       controls.update();
+      camera.updateMatrixWorld(true);
+      cameraDirty = true;
       return;
     }
     activeCamAnim = {
@@ -577,6 +1008,75 @@
     camera.position.lerpVectors(activeCamAnim.fromPos, activeCamAnim.toPos, ease);
     controls.target.lerpVectors(activeCamAnim.fromTgt, activeCamAnim.toTgt, ease);
     if (t >= 1) activeCamAnim = null;
+  }
+
+  function showHotspotPopoverAt(hc, anchorEl) {
+    if (typeof hc.showPopover === "function") {
+      try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (_e) { hc.style.display = "block"; }
+    } else {
+      hc.classList.add(":popover-open");
+      hc.style.display = "block";
+    }
+    const r = anchorEl.getBoundingClientRect();
+    const hw = hc.offsetWidth || 318;
+    const hh = hc.offsetHeight || 176;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    let left = Math.max(12, Math.min(vw - hw - 12, r.left + r.width * 0.5 - hw * 0.5));
+    let top = r.bottom + 10;
+    if (top + hh > vh - 12) top = Math.max(12, r.top - hh - 10);
+    hc.style.left = `${Math.round(left)}px`;
+    hc.style.top = `${Math.round(top)}px`;
+  }
+
+  function hideHotspotHovercard(immediate = false) {
+    const hc = document.getElementById("hotspotHovercard");
+    if (!hc) return;
+    clearTimeout(hovercardHideTimer);
+    const doHide = () => {
+      activeHoverTrigger = null;
+      if (typeof hc.hidePopover === "function") {
+        try { if (hc.matches(":popover-open")) hc.hidePopover(); } catch (_e) { hc.style.display = "none"; }
+      } else {
+        hc.classList.remove(":popover-open");
+        hc.style.display = "none";
+      }
+    };
+    if (immediate) doHide();
+    else hovercardHideTimer = setTimeout(doHide, 180);
+  }
+
+  function showHotspotHovercard(hotspot, anchorEl) {
+    const hc = document.getElementById("hotspotHovercard");
+    if (!hc || !hotspot || !anchorEl) return;
+    clearTimeout(hovercardHideTimer);
+    activeHoverTrigger = anchorEl;
+    document.getElementById("hcTag").textContent =
+      hotspot.tag || (hotspot.num != null ? `TITIK #${hotspot.num}` : "TITIK INTERVENSI");
+    document.getElementById("hcLoc").textContent = hotspot.area || "";
+    document.getElementById("hcTitle").textContent = hotspot.title || hotspot.label || "";
+    document.getElementById("hcDesc").textContent = hotspot.desc || "";
+    document.getElementById("hcImpact").textContent = hotspot.impact || "";
+    const hcFoot = document.getElementById("hcFoot");
+    if (hcFoot) hcFoot.textContent = hotspot.foot || "Klik pin / tombol untuk terbang (zoom) ke lokasi ini";
+
+    const hcRefsWrap = document.getElementById("hcRefsWrap");
+    const hcRefsEl = document.getElementById("hcRefs");
+    if (hcRefsWrap && hcRefsEl && window.SIM3D.Glossary?.renderRefLinksHtml) {
+      const refIds = Array.isArray(hotspot.refs) ? hotspot.refs : [];
+      const refHtml = refIds.length ? window.SIM3D.Glossary.renderRefLinksHtml(refIds) : "";
+      hcRefsEl.innerHTML = refHtml;
+      hcRefsWrap.hidden = !refHtml;
+    }
+    window.SIM3D.Glossary?.decorate?.(hc);
+    showHotspotPopoverAt(hc, anchorEl);
+  }
+
+  function focusHotspot(hotspotId) {
+    const hs = activeHotspots.find((h) => h.id === hotspotId);
+    if (!hs) return;
+    hideHotspotHovercard(true);
+    flyCameraTo(hs.camPos, hs.camTgt, 820);
+    showToast(`Fokus #${hs.num}: ${hs.label} (${hs.area}).`, 3600);
   }
 
   function buildScenarioGuide(sc) {
@@ -603,56 +1103,60 @@
     const commonKpis = [
       { lbl: `DJ RS ${yrLbl}`, val: `${fmt(met.rs.djEff, 3)} (${met.rs.losEff})` },
       { lbl: `DJ KSU ${yrLbl}`, val: `${fmt(met.ksu.djEff, 3)} (${met.ksu.losEff})` },
-      { lbl: `Antrean RS`, val: `${fmt(met.rs.qEff, 1)} m` },
+      { lbl: "Antrean RS", val: `${fmt(met.rs.qEff, 1)} m` },
       { lbl: "BCR / MCA", val: bcrTxt },
     ];
     const ctxLine = `Tahun ${snap.year}${snap.growthPct > 0.1 ? ` (+${fmt(snap.growthPct, 1)}%)` : " (Dasar)"} · ${snap.periodLabel} · ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j | Investasi ${invTxt}`;
 
-    // 5 Verified Corridor Hotspots (User-Approved Q3!)
     const baseHotspots = [
       {
-        id: `${sc}_ksu`, num: 1, label: "Simpang KSU", area: "Titik 2 · Preservasi Hotmix 2026",
+        id: `${sc}_ksu`, num: 1, label: "Simpang KSU", area: "Titik 2 · Jl. Tole Iskandar - KSU",
         worldPos: pt(kx, ky, 8.2), camPos: [kx - 42, 50, -ky + 76], camTgt: [kx, 0, -ky],
         desc: sc === "alt0"
-          ? "Simpang-T 3 lengan tak bersinyal di atas aspal hotmix 2/2-TT (preservasi AC-BC/AC-WC Nov–Des 2026); belum ada APILL, zebra cross, maupun rambu larangan parkir—hanya rambu peringatan persimpangan."
+          ? "Simpang tak bersinyal di atas aspal hotmix 2/2-TT (preservasi AC-BC/AC-WC Nov-Des 2026); belum ada APILL maupun rambu larangan parkir 25 m."
           : sc === "alt1"
-            ? "Pemasangan rambu Larangan Parkir 25 m (PM 13/2014) & papan RPPJ hijau tanpa APILL di Simpang KSU menurunkan hambatan samping, namun konflik prioritas masih terjadi."
-            : `Master APILL ATCS (offset 0d, siklus ${CFG.cycleLen}d) + YBJ + RHK Motor + zebra cross/trotoar tactile + RPPJ & pulau kanalisasi menjaga kelancaran hulu koridor.`,
+            ? "Pemasangan rambu Larangan Parkir 25 m & papan RPPJ hijau tanpa APILL menurunkan hambatan samping di kaki KSU."
+            : `Master APILL ATCS Green Wave (offset 0d, siklus ${CFG.cycleLen}d) + YBJ + RHK Motor + zebra cross/tactile + kanalisasi.`,
         impact: `SSOT ${yrLbl}: DJ KSU = ${fmt(met.ksu.djEff, 3)} (LOS ${met.ksu.losEff}) | Tundaan ${fmt(met.ksu.tEff, 2)} det | Antrean ${fmt(met.ksu.qEff, 1)} m.`,
+        refs: sc === "alt0" || sc === "alt1" ? ["pm13", "pm96", "pkji2023"] : ["pm49", "pkji2023", "pm34"],
       },
       {
         id: `${sc}_yogya`, num: 2, label: "Yogya & Pelican", area: "Segmen Penghubung 261,99 m",
         worldPos: pt(yx, yy, 7.6), camPos: [yx, 44, -yy + 68], camTgt: [yx, 0, -yy - 8],
         desc: sc === "alt0"
-          ? "Depan gerbang bermedian Gema Pesona Estate & Yogya Depok: kondisi eksisting hanya dilengkapi tiang warning light kuning 2-aspek berkedip tanpa sinyal Pelican, sementara angkot ngetem di tepi jalan."
+          ? "Depan gerbang Gema Pesona Estate & Yogya Depok hanya dilengkapi warning light kuning 2-aspek serta rentan ngetem angkot di lajur 2/2-TT."
           : sc === "alt1"
-            ? "Penambahan 2 teluk halte Biskita (Raden Saleh I & II) & rambu larangan berhenti 25 m menurunkan skor hambatan samping 57% (748 -> 322)."
-            : "Pembaruan Pelican Crossing midblock penuh (sinyal + rambu biru penyeberangan) + pad trotoar beton terangkat & tactile paving kuning + 2 teluk halte Biskita melindungi pejalan kaki.",
-        impact: "Hambatan Samping Eksisting 748 (Tinggi) -> Terkelola 322 (Sedang, -57%) | 0 tabrakan pejalan kaki.",
+            ? "Penambahan 2 teluk halte Biskita & larangan berhenti 25 m menurunkan hambatan samping koridor secara terukur."
+            : "Pelican Crossing midblock 46d + pad trotoar beton tactile kuning + 2 Teluk Halte Biskita memisahkan pejalan kaki dan angkutan umum.",
+        impact: "Segmen 2/2-TT bebas gangguan berhenti di badan jalan | 0 konflik pejalan kaki.",
+        refs: ["pdgj2021", "pm34", "pkji2023"],
       },
       {
         id: `${sc}_rs`, num: 3, label: "Raden Saleh / Mosta", area: "Titik 1 · Simpang Kritis",
         worldPos: pt(rx, ry, 8.2), camPos: [rx + 28, 48, -ry + 74], camTgt: [rx, 0, -ry],
         desc: sc === "alt0"
-          ? "T-junction tak bersinyal di depan Mosta Furniture (tanpa APILL & tanpa zebra cross/lampu pejalan kaki) dengan kaki selatan Jl. Raden Saleh sempit (~5,5 m), memicu antrean balik."
+          ? "T-junction tak bersinyal depan Mosta Furniture dengan kaki Jl. Raden Saleh sempit (~5,5 m), memicu ekor antrean melampaui 261,99 m pada 2046."
           : sc === "alt1"
-            ? "Pemasangan rambu Larangan Parkir 25 m, RPPJ hijau, & marka bantu di mulut Jl. Raden Saleh meringankan gesekan namun belum memisahkan fase konflik belok kanan."
-            : `Slave APILL ATCS Green Wave (offset ${CFG.offsetSec}d) + RHK Motor + YBJ + zebra cross/trotoar tactile + pulau kanalisasi mengurai simpul paling kritis koridor.`,
-        impact: `SSOT ${yrLbl}: DJ RS = ${fmt(met.rs.djEff, 3)} (LOS ${met.rs.losEff}) | Tundaan ${fmt(met.rs.tEff, 2)} det | Antrean ${fmt(met.rs.qEff, 1)} m (<261,99 m).`,
+            ? "Penertiban parkir 25 m dan rambu RPPJ belum memisahkan konflik belok kanan keluar Jl. Raden Saleh."
+            : `Slave APILL ATCS Green Wave (offset ${CFG.offsetSec}d) + RHK Motor + YBJ + kanalisasi mengurai simpul paling kritis.`,
+        impact: `SSOT ${yrLbl}: DJ RS = ${fmt(met.rs.djEff, 3)} (LOS ${met.rs.losEff}) | Antrean ${fmt(met.rs.qEff, 1)} m (< 261,99 m bebas spillback).`,
+        refs: ["pkji2023", "pm49", "nurhakim2023"],
       },
       {
         id: `${sc}_baitur`, num: 4, label: "Baiturrahman 25 m", area: "Masjid Jami' Baiturrahman (+65 m E)",
         worldPos: pt(192.1, -18, 7.2), camPos: [195, 58, 92], camTgt: [188, 0, 12],
-        desc: "Zona peralihan menuju tikungan S Jl. Tole Iskandar di depan Masjid Jami' Baiturrahman; marka kuning ganda & larangan parkir 25 m mencegah penyempitan lajur 2/2-TT.",
-        impact: `Segmen 2/2-TT terjaga bebas menyalip berbahaya | ${ek ? `NPV ${npvTxt} | BCR ${fmt(ek.bcr, 2)} | IRR ${irrTxt}` : "Baseline tanpa mitigasi"}.`,
+        desc: "Zona transisi menuju tikungan S timur depan Masjid Jami' Baiturrahman; larangan parkir 25 m & marka kuning ganda menjaga lajur 2/2-TT.",
+        impact: ek ? `Ekonomi 20 Thn (SDR 10%): NPV ${npvTxt} | BCR ${fmt(ek.bcr, 2)} | IRR ${irrTxt}` : "Baseline tanpa intervensi konstruksi.",
+        refs: ["pm13", "pm96", "pdt19"],
       },
       {
         id: `${sc}_sugutamu`, num: 5, label: "Jemb. Sugutamu", area: "Sisi Timur Koridor (~350 m SE RS)",
         worldPos: pt(421, -168, 7.2), camPos: [365, 62, 235], camTgt: [422, 0, 168],
-        desc: "Tikungan melintasi lembah Sungai Sugutamu dengan pagar pipa besi putih-abu; normalisasi inlet drainase & gorong-gorong mencegah genangan banjir pemicu kecelakaan.",
+        desc: "Jembatan Sungai Sugutamu dengan guard pipe putih-abu; normalisasi inlet tangkapan air menuju outfall timur mencegah genangan GEN_02.",
         impact: sc === "alt3"
           ? `Alt 3 butuh pembebasan lahan 1.450 m2 (Rp15,23 M) -> Total ${invTxt}, BCR ${fmt(ek?.bcr, 2)} (Tidak Layak Ekonomi).`
-          : `Komponen mitigasi kebencanaan & drainase 0 m2 pembebasan lahan | Skor MCA Alt 2 = 4,51 (#1).`,
+          : "Mitigasi drainase U-Ditch 30x40 HD & outfall Sungai Sugutamu (0 m2 lahan) | Skor MCA Alt 2 = 4,51 (#1).",
+        refs: ["pupr28_2015", "bpbd_depok", "inarisk_bnpb"],
       },
     ];
 
@@ -660,514 +1164,541 @@
       return {
         badge: "BASELINE KRITIS", tone: "tone-red",
         title: "Alt 0: Eksisting 2/2-TT (Without Project)",
-        desc: `${ctxLine} — Kedua simpang tak bersinyal di atas jalan 2/2-TT (jarak 261,99 m) dengan hambatan samping tinggi (skor 748), risiko kunci antrean pada 2046.`,
-        kpis: commonKpis,
-        defaultCam: { pos: [10, 175, 290], tgt: [10, 0, 10] },
-        hotspots: baseHotspots,
+        desc: `${ctxLine}. Kedua simpang tak bersinyal pada tipe jalan 2/2-TT (jarak 261,99 m) memicu risiko spillback pada proyeksi 2046.`,
+        kpis: commonKpis, defaultCam: { pos: [10, 175, 290], tgt: [10, 0, 10] }, hotspots: baseHotspots,
       };
     }
     if (sc === "alt1") {
       return {
         badge: "ALTERNATIF MRLL", tone: "tone-amber",
         title: "Alt 1: MRLL + Larangan Parkir 25 m + Teluk Halte",
-        desc: `${ctxLine} — Penertiban parkir 25 m, 2 teluk halte Biskita, & rambu MRLL tanpa APILL; efisien (BCR ${fmt(ek?.bcr, 2)}) namun belum tuntas mengurai konflik simpang.`,
-        kpis: commonKpis,
-        defaultCam: { pos: [-18, 86, 132], tgt: [-18, 0, -4] },
-        hotspots: baseHotspots,
+        desc: `${ctxLine}. Penertiban parkir 25 m, 2 teluk halte Biskita, & rambu MRLL tanpa APILL; BCR ${fmt(ek?.bcr, 2)} namun konflik belok masih tersisa.`,
+        kpis: commonKpis, defaultCam: { pos: [-18, 86, 132], tgt: [-18, 0, -4] }, hotspots: baseHotspots,
       };
     }
     if (sc === "alt3") {
       return {
         badge: "TIDAK LAYAK EKONOMI", tone: "tone-blue",
         title: "Alt 3: Pelebaran Mayor + Pembebasan Lahan (1.450 m2)",
-        desc: `${ctxLine} — Pelebaran kantong belok di kedua simpang membutuhkan pembebasan lahan 1.450 m2 (Rp15,23 M) sehingga BCR ${fmt(ek?.bcr, 2)} (< 1,00) & NPV ${npvTxt}.`,
-        kpis: commonKpis,
-        defaultCam: { pos: [132, 62, 108], tgt: [122, 0, 14] },
-        hotspots: baseHotspots,
+        desc: `${ctxLine}. Pelebaran kantong belok di kedua simpang memerlukan pembebasan lahan 1.450 m2 (Rp15,23 M) sehingga BCR ${fmt(ek?.bcr, 2)} (< 1,00).`,
+        kpis: commonKpis, defaultCam: { pos: [132, 62, 108], tgt: [122, 0, 14] }, hotspots: baseHotspots,
       };
     }
     return {
-      badge: "REKOMENDASI 2026–2046", tone: "tone-teal",
+      badge: "REKOMENDASI 2026-2046", tone: "tone-teal",
       title: "Alt 2: Kanalisasi Rumija + APILL Green Wave (80d / 22d)",
-      desc: `${ctxLine} — Rekomendasi optimal tanpa pembebasan lahan (0 m2): APILL ATCS terkoordinasi 80d offset 22d, RHK Motor, YBJ, pulau kanalisasi, 2 teluk halte, & Pelican Yogya Depok.`,
-      kpis: commonKpis,
-      defaultCam: { pos: [10, 168, 275], tgt: [10, 0, 8] },
-      hotspots: baseHotspots,
+      desc: `${ctxLine}. Rekomendasi optimal tanpa pembebasan lahan (0 m2): APILL ATCS Green Wave S=80d offset 22d, RHK, YBJ, 2 teluk halte, & Pelican Yogya Depok.`,
+      kpis: commonKpis, defaultCam: { pos: [10, 168, 275], tgt: [10, 0, 8] }, hotspots: baseHotspots,
     };
   }
 
-  function hideHotspotHovercard(immediate = false) {
-    const hc = document.getElementById("hotspotHovercard");
-    if (!hc) return;
-    clearTimeout(hovercardHideTimer);
-    const doHide = () => {
-      if (typeof hc.hidePopover === "function") {
-        try { if (hc.matches(":popover-open")) hc.hidePopover(); } catch (e) { hc.style.display = "none"; }
-      } else {
-        hc.classList.remove(":popover-open");
-        hc.style.display = "none";
-      }
+  function renderPublicNarrative(sc) {
+    const box = document.getElementById("scNarrativeBox");
+    if (!box || !window.SIM3D.SSOT?.getComparisonVsAlt0) return;
+    const dynHr = engine?.state?.dynamicHour ?? 17;
+    const cmp = window.SIM3D.SSOT.getComparisonVsAlt0(sc, CFG.year, CFG.period, dynHr, CFG.volScale);
+    const snap = cmp.snapshot;
+    const cur = cmp.cur;
+    const fmt = (v, d = 1) => Number(v || 0).toFixed(d).replace(".", ",");
+    const mTip = (key, txt, ctx = "") => {
+      const safeCtx = String(ctx || "").replace(/"/g, "&quot;");
+      return `<span class="metric-tip" tabindex="0" data-metric-key="${key}"${safeCtx ? ` data-metric-ctx="${safeCtx}"` : ""}>${txt}</span>`;
     };
-    if (immediate) doHide();
-    else hovercardHideTimer = setTimeout(doHide, 170);
-  }
+    const locBtn = (locId, label) =>
+      `<span role="button" tabindex="0" class="nar-loc-link" data-loc-focus="${locId}" title="Klik untuk mengarahkan peta 3D ke ${label}">${label}</span>`;
 
-  function showHotspotHovercard(hotspot, anchorEl) {
-    const hc = document.getElementById("hotspotHovercard");
-    if (!hc || !hotspot || !anchorEl) return;
-    clearTimeout(hovercardHideTimer);
-    document.getElementById("hcTag").textContent = `TITIK #${hotspot.num}`;
-    document.getElementById("hcLoc").textContent = hotspot.area || "";
-    document.getElementById("hcTitle").textContent = hotspot.label || "";
-    document.getElementById("hcDesc").textContent = hotspot.desc || "";
-    document.getElementById("hcImpact").textContent = hotspot.impact || "";
-    window.SIM3D.Glossary?.decorate?.(hc);
+    const flowState = (dj, los) => {
+      if (los === "A" || los === "B" || dj <= 0.6) return "lancar dengan antrean pendek";
+      if (los === "C" || dj <= 0.78) return "mengalir stabil dan terkendali";
+      if (los === "D" || dj <= 0.85) return "ramai namun masih terkendali pada jam sibuk";
+      if (los === "E" || dj <= 1.0) return "mendekati titik jenuh dengan antrean memanjang";
+      return "melampaui daya tampung jalan dan memicu luapan antrean antar-simpang";
+    };
 
-    if (typeof hc.showPopover === "function") {
-      try { if (!hc.matches(":popover-open")) hc.showPopover(); } catch (e) { hc.style.display = "block"; }
-    } else {
-      hc.classList.add(":popover-open");
-      hc.style.display = "block";
-    }
+    const kondisiTxt =
+      `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel}</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi koridor 2/2-TT antara ${locBtn("ksu", "Simpang KSU")} dan ${locBtn("rs", "Simpang Raden Saleh")} yang berjarak <strong>261,99&nbsp;m</strong>. Arus di Simpang Raden Saleh terpantau <strong>${flowState(cur.rs.djEff, cur.rs.losEff)}</strong>, melewati segmen komersial ${locBtn("link", "Yogya Depok")} hingga ${locBtn("sugutamu", "Jembatan Sugutamu")}.`;
 
-    const r = anchorEl.getBoundingClientRect();
-    const hw = hc.offsetWidth || 312;
-    const hh = hc.offsetHeight || 168;
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    let left = Math.max(12, Math.min(vw - hw - 12, r.left + r.width * 0.5 - hw * 0.5));
-    let top = r.bottom + 10;
-    if (top + hh > vh - 12) top = r.top - hh - 10;
-    if (top < 12) top = 12;
-    hc.style.left = `${Math.round(left)}px`;
-    hc.style.top = `${Math.round(top)}px`;
-  }
+    const solusiMap = {
+      alt0: "Skenario <strong>Tanpa Penanganan</strong> membiarkan Simpang KSU dan Raden Saleh beroperasi tak bersinyal dengan hambatan samping tinggi di tepi jalan 2/2-TT.",
+      alt1: "Skenario <strong>MRLL</strong> menertibkan parkir liar 25&nbsp;m, membangun 2 Teluk Halte Biskita, serta menambah rambu RPPJ tanpa pemasangan lampu lalu lintas APILL.",
+      alt2: "Skenario <strong>Rekomendasi (0&nbsp;m&sup2; Lahan)</strong> memasang APILL ATCS Green Wave (siklus 80&nbsp;det, offset 22&nbsp;det), RHK, YBJ, 2 Teluk Halte, Pelican Yogya Depok, serta drainase U-Ditch 30x40 HD.",
+      alt3: "Skenario <strong>Pelebaran Mayor</strong> melebarkan kantong belok di kedua simpang disertai pembebasan lahan komersial seluas 1.450&nbsp;m&sup2; (Rp15,23&nbsp;M) dan pemasangan APILL Green Wave.",
+    };
 
-  function focusHotspot(hotspotId) {
-    const hs = activeHotspots.find((h) => h.id === hotspotId);
-    if (!hs) return;
-    hideHotspotHovercard(true);
-    flyCameraTo(hs.camPos, hs.camTgt, 820);
-    showToast(`Fokus #${hs.num}: ${hs.label} (${hs.area}).`, 3600);
+    const dampakHtml = cmp.isBaseline
+      ? `<div class="nar-cmp-grid">
+          <div class="nar-cmp-card is-warn"><span class="nar-cmp-lbl">Antrean R. Saleh</span><strong class="nar-cmp-val">${mTip("antrean", `${fmt(cur.rs.qEff, 1)}&nbsp;m`)}</strong><span class="nar-cmp-sub">Batas spillback 261,99&nbsp;m</span></div>
+          <div class="nar-cmp-card is-bad"><span class="nar-cmp-lbl">Tundaan &amp; LOS</span><strong class="nar-cmp-val">${mTip("tundaan", `${fmt(cur.rs.tEff, 1)}&nbsp;det (${cur.rs.losEff})`)}</strong><span class="nar-cmp-sub">DJ RS ${mTip("dj", fmt(cur.rs.djEff, 3))}</span></div>
+        </div>`
+      : `<div class="nar-cmp-grid">
+          <div class="nar-cmp-card ${cmp.delayDropPct > 10 ? "is-good" : "is-warn"}">
+            <span class="nar-cmp-lbl">Tundaan R. Saleh</span>
+            <strong class="nar-cmp-val">${mTip("tundaan", `${fmt(cur.rs.tEff, 1)}&nbsp;det`)} (LOS ${cmp.losFrom} &rarr; ${cmp.losTo})</strong>
+            <span class="nar-cmp-sub">${cmp.delayDeltaS >= 0 ? `Hemat ${fmt(cmp.delayDeltaS, 1)}&nbsp;det (-${fmt(cmp.delayDropPct, 1)}%)` : `Tambah ${fmt(Math.abs(cmp.delayDeltaS), 1)}&nbsp;det`}</span>
+          </div>
+          <div class="nar-cmp-card ${cmp.queueDropPct > 10 ? "is-good" : "is-warn"}">
+            <span class="nar-cmp-lbl">Panjang Antrean RS</span>
+            <strong class="nar-cmp-val">${mTip("antrean", `${fmt(cur.rs.qEff, 1)}&nbsp;m`)}</strong>
+            <span class="nar-cmp-sub">${cmp.queueDeltaM >= 0 ? `Lebih pendek ${fmt(cmp.queueDeltaM, 1)}&nbsp;m (-${fmt(cmp.queueDropPct, 1)}%)` : `Naik ${fmt(Math.abs(cmp.queueDeltaM), 1)}&nbsp;m`}</span>
+          </div>
+          <div class="nar-cmp-card ${cur.ksu.djEff <= 0.85 ? "is-good" : "is-warn"}">
+            <span class="nar-cmp-lbl">Kinerja Simpang KSU</span>
+            <strong class="nar-cmp-val">${mTip("dj", `DJ ${fmt(cur.ksu.djEff, 3)}`)} (LOS ${cur.ksu.losEff})</strong>
+            <span class="nar-cmp-sub">DJ RS ${mTip("dj", fmt(cur.rs.djEff, 3))}</span>
+          </div>
+          <div class="nar-cmp-card ${sc === "alt3" ? "is-bad" : "is-good"}">
+            <span class="nar-cmp-lbl">Kelayakan 20 Tahun</span>
+            <strong class="nar-cmp-val">${sc === "alt1" ? mTip("ekonomi_bcr", "BCR 4,05") : sc === "alt2" ? mTip("ekonomi_bcr", "BCR 3,41 | MCA #1") : mTip("ekonomi_bcr", "BCR 0,81 (Tidak Layak)")}</strong>
+            <span class="nar-cmp-sub">${sc === "alt1" ? "NPV Rp4,53 M (0 m2)" : sc === "alt2" ? "NPV Rp9,70 M (0 m2)" : "NPV -Rp4,09 M (1.450 m2)"}</span>
+          </div>
+        </div>`;
+
+    box.innerHTML = `
+      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel}</span><span class="nar-pill">${sc.toUpperCase()}</span></div>
+      <div class="nar-block"><span class="nar-lbl">Kondisi Lalu Lintas Koridor</span><p class="nar-txt">${kondisiTxt}</p></div>
+      <div class="nar-block"><span class="nar-lbl">Penanganan Pada Skenario Ini</span><p class="nar-txt">${solusiMap[sc] || solusiMap.alt2}</p></div>
+      <div class="nar-block"><span class="nar-lbl">Dampak Dibandingkan Kondisi Eksisting (Alt 0)</span>${dampakHtml}<div class="nar-hover-hint">Arahkan kursor pada angka bergaris bawah untuk melihat rumus &amp; rujukan resminya.</div></div>`;
+
+    box.querySelectorAll(".nar-loc-link").forEach((btn) => {
+      const go = () => setCameraPreset(btn.dataset.locFocus || "iso");
+      btn.addEventListener("click", go);
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); }
+      });
+    });
+    window.SIM3D.Glossary?.decorate?.(box);
   }
 
   function renderScenarioSpotlight(sc) {
     const guide = buildScenarioGuide(sc);
-    activeHotspots = guide.hotspots || [];
+    const card = document.getElementById("scenarioSpotlightCard");
+    if (!card) return;
+    card.className = `scenario-spotlight-card ${guide.tone}${card.classList.contains("collapsed") ? " collapsed" : ""}`;
+    document.getElementById("scCardBadge").textContent = guide.badge;
+    document.getElementById("scCardTitle").textContent = guide.title;
+    document.getElementById("scCardDesc").textContent = guide.desc;
 
-    const badge = document.getElementById("scCardBadge");
-    const title = document.getElementById("scCardTitle");
-    const desc = document.getElementById("scCardDesc");
-    const kpis = document.getElementById("scCardKpis");
-    const chips = document.getElementById("scCardChips");
-    if (badge) { badge.textContent = guide.badge; badge.className = `sc-badge ${guide.tone}`; }
-    if (title) title.textContent = guide.title;
-    if (desc) desc.textContent = guide.desc;
-    if (kpis) {
-      kpis.innerHTML = guide.kpis.map((k) => `<div class="sc-kpi-pill"><span>${k.lbl}</span><strong>${k.val}</strong></div>`).join("");
-    }
-    if (chips) {
-      chips.innerHTML = "";
-      activeHotspots.forEach((hs) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "sc-hotspot-chip";
-        btn.dataset.hotspotId = hs.id;
-        btn.innerHTML = `<span class="sc-chip-num">${hs.num}</span><span>${hs.label}</span>`;
-        btn.addEventListener("pointerenter", () => showHotspotHovercard(hs, btn));
-        btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
-        btn.addEventListener("focus", () => showHotspotHovercard(hs, btn));
-        btn.addEventListener("blur", () => hideHotspotHovercard(false));
-        btn.addEventListener("click", () => focusHotspot(hs.id));
-        chips.appendChild(btn);
-      });
-    }
+    document.getElementById("scCardKpis").innerHTML = guide.kpis
+      .map((k) => `<div class="sc-kpi"><span>${k.lbl}</span><strong>${k.val}</strong></div>`)
+      .join("");
 
-    const layer = document.getElementById("hotspotLayer");
-    if (layer) {
-      layer.innerHTML = "";
-      activeHotspots.forEach((hs) => {
+    const chipsEl = document.getElementById("scCardChips");
+    chipsEl.innerHTML = guide.hotspots
+      .map((h) => `<button type="button" class="sc-chip" data-hs-id="${h.id}"><span class="sc-chip-num">${h.num}</span>${h.label}</button>`)
+      .join("");
+    chipsEl.querySelectorAll(".sc-chip").forEach((btn) => {
+      const hs = guide.hotspots.find((h) => h.id === btn.dataset.hsId);
+      btn.addEventListener("pointerenter", () => showHotspotHovercard(hs, btn));
+      btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
+      btn.addEventListener("focus", () => showHotspotHovercard(hs, btn));
+      btn.addEventListener("blur", () => hideHotspotHovercard(false));
+      btn.addEventListener("click", () => focusHotspot(hs.id));
+    });
+
+    activeHotspots = guide.hotspots;
+    const hsLayer = document.getElementById("hotspotLayer");
+    if (hsLayer) {
+      hsLayer.innerHTML = "";
+      activeHotspots.forEach((h) => {
         const pin = document.createElement("button");
         pin.type = "button";
         pin.className = `hotspot-pin ${guide.tone}`;
-        pin.dataset.hotspotId = hs.id;
-        pin.setAttribute("aria-label", `Titik ${hs.num}: ${hs.label}`);
-        pin.innerHTML = `<span class="hotspot-num">${hs.num}</span><span>${hs.label}</span>`;
-        pin.addEventListener("pointerenter", () => showHotspotHovercard(hs, pin));
+        pin.dataset.hsId = h.id;
+        pin.innerHTML = `<span class="hotspot-num">${h.num}</span><span>${h.label}</span>`;
+        pin.addEventListener("pointerenter", () => showHotspotHovercard(h, pin));
         pin.addEventListener("pointerleave", () => hideHotspotHovercard(false));
-        pin.addEventListener("focus", () => showHotspotHovercard(hs, pin));
+        pin.addEventListener("focus", () => showHotspotHovercard(h, pin));
         pin.addEventListener("blur", () => hideHotspotHovercard(false));
-        pin.addEventListener("click", () => focusHotspot(hs.id));
-        layer.appendChild(pin);
+        pin.addEventListener("click", () => focusHotspot(h.id));
+        hsLayer.appendChild(pin);
       });
     }
-    window.SIM3D.Glossary?.decorate?.(document.getElementById("scenarioSpotlightCard"));
-    return guide;
+
+    renderPublicNarrative(sc);
+    window.SIM3D.Glossary?.decorate?.(card);
+    updateAllOverlays();
   }
 
-  function updateHotspotPins() {
-    const layer = document.getElementById("hotspotLayer");
-    if (!layer) return;
-    if (!CFG.showScenarioHotspots || activeHotspots.length === 0) {
-      if (layer.style.display !== "none") layer.style.display = "none";
-      return;
-    }
-    if (layer.style.display !== "block") layer.style.display = "block";
-    const w = layer.clientWidth;
-    const h = layer.clientHeight;
-    activeHotspots.forEach((hs, idx) => {
-      const el = layer.children[idx];
-      if (!el || !hs.worldPos) return;
-      const p = hs.worldPos.clone().project(camera);
-      if (p.z > 1 || p.x < -0.96 || p.x > 0.96 || p.y < -0.94 || p.y > 0.94) {
-        if (el.style.display !== "none") el.style.display = "none";
-      } else {
-        if (el.style.display !== "inline-flex") el.style.display = "inline-flex";
-        const px = (p.x * 0.5 + 0.5) * w;
-        const py = (-p.y * 0.5 + 0.5) * h;
-        const halfW = hs._halfW || (hs._halfW = (el.offsetWidth || 90) * 0.5 + 8);
-        const nx = Math.round(Math.max(halfW, Math.min(w - halfW, px)));
-        const ny = Math.round(Math.max(54, Math.min(h - 62, py)));
-        if (hs._lx !== nx) { el.style.left = `${nx}px`; hs._lx = nx; }
-        if (hs._ly !== ny) { el.style.top = `${ny}px`; hs._ly = ny; }
-      }
-    });
+  function setScenarioCardTab(tabName) {
+    CFG.scenarioCardTab = tabName === "teknis" ? "teknis" : "awam";
+    const isAwam = CFG.scenarioCardTab === "awam";
+    const btnA = document.getElementById("btnScTabAwam");
+    const btnT = document.getElementById("btnScTabTeknis");
+    const paneA = document.getElementById("scTabAwam");
+    const paneT = document.getElementById("scTabTeknis");
+    btnA?.classList.toggle("active", isAwam);
+    btnA?.setAttribute("aria-selected", isAwam ? "true" : "false");
+    btnT?.classList.toggle("active", !isAwam);
+    btnT?.setAttribute("aria-selected", !isAwam ? "true" : "false");
+    if (paneA) paneA.hidden = !isAwam;
+    if (paneT) paneT.hidden = isAwam;
   }
 
-  function hideScenarioOverlays(hidden) {
+  function setScenarioCardCollapsed(collapsed) {
     const card = document.getElementById("scenarioSpotlightCard");
-    if (card) card.hidden = Boolean(hidden);
-    CFG.showScenarioHotspots = !hidden;
-    updateHotspotPins();
-    if (hidden) hideHotspotHovercard(true);
+    const body = document.getElementById("scCardBody");
+    const btn = document.getElementById("btnScToggleCollapse");
+    if (!card || !body) return;
+    card.classList.toggle("collapsed", collapsed);
+    body.hidden = collapsed;
+    if (btn) {
+      btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      btn.innerHTML = collapsed ? "+" : "&minus;";
+    }
   }
 
   /* ------------------------------------------------------------------------
-     Scenario & Camera Presets (4 Scenarios + 6 Unobstructed Camera Presets)
+     Camera Presets, Navigation Widget & Scenario Switching
      ------------------------------------------------------------------------ */
+  const CAM_PRESETS = {
+    iso: { pos: [10, 170, 285], tgt: [10, 0, 8] },
+    top: { pos: [0, 390, 6], tgt: [0, 0, 0] },
+    rs: { pos: [152, 52, 92], tgt: [126.7, 0, 13.0] },
+    ksu: { pos: [-168, 54, 72], tgt: [-130.1, 0, -12.6] },
+    link: { pos: [-32, 50, 74], tgt: [-32.0, 0, -7.8] },
+    sugutamu: { pos: [355, 68, 240], tgt: [418, 0, 165] },
+  };
+
+  function setCameraPreset(camKey) {
+    const p = CAM_PRESETS[camKey] || CAM_PRESETS.iso;
+    document.querySelectorAll(".btn-cam").forEach((b) => b.classList.toggle("active", b.dataset.cam === camKey));
+    flyCameraTo(p.pos, p.tgt, 780);
+  }
+
+  function setNavMode(mode) {
+    CFG.navMode = mode === "pan" ? "pan" : "orbit";
+    const isPan = CFG.navMode === "pan";
+    if (controls && THREE?.MOUSE) {
+      controls.mouseButtons.LEFT = isPan ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      controls.mouseButtons.RIGHT = isPan ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+    }
+    const btn = document.getElementById("btnNavMode");
+    const ic = document.getElementById("navModeIcon");
+    const lbl = document.getElementById("navModeLabel");
+    if (btn) {
+      btn.dataset.mode = CFG.navMode;
+      btn.classList.toggle("is-pan", isPan);
+    }
+    if (ic) ic.innerHTML = isPan ? "&#10021;" : "&#8635;";
+    if (lbl) lbl.textContent = isPan ? "Geser" : "Putar";
+  }
+
   function applyScenarioSettings(sc, opts = {}) {
-    CFG.scenario = sc;
-    const alt2Sig = window.SIM3D.SSOT.getAlt2SignalDesign();
+    CFG.scenario = sc || "alt2";
+    const sel = document.getElementById("scenarioSelect");
+    if (sel && sel.value !== CFG.scenario) sel.value = CFG.scenario;
 
-    if (sc === "alt0") {
-      CFG.apillEnabled = false;
-      CFG.frictionPct = 75;
-      worldRefs.laybyGroup.visible = false;
-      worldRefs.islandsGroup.visible = false;
-      worldRefs.wideningGroup.visible = false;
-    } else if (sc === "alt1") {
-      CFG.apillEnabled = false;
-      CFG.frictionPct = 25;
-      worldRefs.laybyGroup.visible = true;
-      worldRefs.islandsGroup.visible = false;
-      worldRefs.wideningGroup.visible = false;
-    } else if (sc === "alt2") {
-      CFG.apillEnabled = true;
-      CFG.frictionPct = 20;
-      CFG.cycleLen = alt2Sig.cycle_s || 80;
-      CFG.greenMain = alt2Sig.major_green_s || 42;
-      CFG.offsetSec = alt2Sig.offset_ksu_to_rs_s || 22;
-      worldRefs.laybyGroup.visible = true;
-      worldRefs.islandsGroup.visible = true;
-      worldRefs.wideningGroup.visible = false;
-    } else {
-      CFG.apillEnabled = true;
-      CFG.frictionPct = 15;
-      worldRefs.laybyGroup.visible = true;
-      worldRefs.islandsGroup.visible = true;
-      worldRefs.wideningGroup.visible = true;
+    const sig = window.SIM3D.SSOT.getScenarioSignalDesign(CFG.scenario);
+    CFG.cycleLen = sig.cycle_s;
+    CFG.greenMain = sig.major_green_s;
+    CFG.pelicanSec = sig.pedestrian_protect_s;
+    CFG.offsetSec = sig.offset_ksu_to_rs_s;
+
+    const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
+    if (worldRefs) {
+      worldRefs.noParkingGroup.visible = CFG.scenario !== "alt0";
+      worldRefs.existingSignsGroup.visible = CFG.scenario === "alt0";
+      worldRefs.mrllSignsGroup.visible = CFG.scenario === "alt1";
+      worldRefs.alt2CrossingInfraGroup.visible = apillOn;
+      worldRefs.laybyGroup.visible = CFG.scenario !== "alt0";
+      worldRefs.islandsGroup.visible = apillOn;
+      worldRefs.wideningGroup.visible = CFG.scenario === "alt3";
+      worldRefs.signalGroup.visible = apillOn;
+      worldRefs.pelicanGroup.visible = true;
+      window.SIM3D.World.updateRoadMarkingStyle(worldRefs, CFG.scenario);
+      window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls?.target, lights, scene, CFG.lighting);
     }
 
-    window.SIM3D.World.updateRoadMarkingStyle(worldRefs, sc);
-    if (engine) engine.syncPedestrians(CFG, worldRefs);
-    if (engine) updateSignalVisuals();
-    renderer.shadowMap.needsUpdate = true;
-
-    document.getElementById("chkApill").checked = CFG.apillEnabled;
-    document.getElementById("rngCycle").value = CFG.cycleLen;
-    document.getElementById("lblCycle").textContent = `${CFG.cycleLen} det`;
-    document.getElementById("rngGreenMain").value = CFG.greenMain;
-    document.getElementById("lblGreenMain").textContent = `${CFG.greenMain} det`;
-    document.getElementById("rngOffset").value = CFG.offsetSec;
-    document.getElementById("lblOffset").textContent = `${CFG.offsetSec} det`;
-    document.getElementById("rngFriction").value = CFG.frictionPct;
-    document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`;
+    syncApillControlBounds();
     updatePhaseBreakdown();
+    renderScenarioSpotlight(CFG.scenario);
     renderSSOTBox();
+    renderHazardPanel();
 
-    const guide = renderScenarioSpotlight(sc);
-    if (opts.autoFly && CFG.autoZoomScenario && guide?.defaultCam) {
-      flyCameraTo(guide.defaultCam.pos, guide.defaultCam.tgt, 840);
-      showToast(`Skenario aktif: ${guide.title} — arahkan kursor pada pin angka untuk detail perubahan.`, 4200);
-    }
-  }
-
-  function setCameraPreset(preset, animate = false) {
-    CFG.camPreset = preset;
-    document.querySelectorAll(".btn-cam").forEach((b) => b.classList.toggle("active", b.dataset.cam === preset));
-
-    const [kx, ky] = worldRefs.ksuXY;
-    const [rx, ry] = worldRefs.rsXY;
-    const [yx, yy] = worldRefs.yogyaPelicanXY;
-    let pos, tgt;
-
-    if (preset === "iso") {
-      pos = [10, 172, 285]; tgt = [10, 0, 10];
-    } else if (preset === "top") {
-      pos = [15, 430, 12]; tgt = [15, 0, 10];
-    } else if (preset === "ksu") {
-      pos = [kx - 44, 52, -ky + 78]; tgt = [kx, 0, -ky];
-    } else if (preset === "yogya") {
-      pos = [yx, 44, -yy + 66]; tgt = [yx, 0, -yy - 8];
-    } else if (preset === "rs") {
-      pos = [rx + 28, 48, -ry + 76]; tgt = [rx, 0, -ry];
-    } else if (preset === "sugutamu") {
-      pos = [360, 66, 240]; tgt = [422, 0, 168];
-    } else {
-      return;
+    if (engine) {
+      engine.syncPedestrians(CFG, worldRefs);
+      if (opts.reseed) {
+        const dynHr = engine.state.dynamicHour ?? window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 17);
+        const st = engine.reseedForContext(CFG, worldRefs, dynHr, 52);
+        lastHudUpdate = -1;
+        if (st) updateLiveHud(st);
+      }
+      updateSignalVisuals();
     }
 
-    if (animate) flyCameraTo(pos, tgt, 680);
-    else {
-      cancelCamAnim();
-      camera.position.set(pos[0], pos[1], pos[2]);
-      controls.target.set(tgt[0], tgt[1], tgt[2]);
-      controls.update();
+    if (opts.autoFly && CFG.autoZoomScenario) {
+      const g = buildScenarioGuide(CFG.scenario);
+      if (g?.defaultCam) flyCameraTo(g.defaultCam.pos, g.defaultCam.tgt, 780);
     }
+    window.SIM3D.Dashboard?.refresh?.();
   }
 
   /* ------------------------------------------------------------------------
-     Event Wiring
+     DOM Events Setup
      ------------------------------------------------------------------------ */
-  function setupDialogClosedByFallback() {
-    if ("closedBy" in HTMLDialogElement.prototype) return;
-    const outside = (e, dlg) => {
-      const r = dlg.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    document.querySelectorAll('dialog[closedby="any"]').forEach((dlg) => {
-      let downOut = false;
-      dlg.addEventListener("pointerdown", (e) => (downOut = outside(e, dlg)));
-      dlg.addEventListener("pointerup", (e) => { if (downOut && outside(e, dlg)) dlg.close(); });
-    });
-  }
-
-  function handleUploadedFile(file) {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const res = window.SIM3D.SSOT.importTrafficDataFile(file.name, String(reader.result || ""));
-        const out = document.getElementById("tcImportResult");
-        out.hidden = false;
-        out.innerHTML = `
-          <strong>Berhasil mengimpor ${res.fileName}</strong> (${res.mode})<br/>
-          Arus Harian Terhitung: <strong>${res.totalKend.toLocaleString("id-ID")} kend/hari</strong> |
-          Jam Puncak: <strong>${res.peakKend.toLocaleString("id-ID")} kend/jam</strong>
-          ${res.peakRatioPct ? `(Rasio ${res.peakRatioPct}% terhadap baseline)` : ""}
-          ${res.expanded3SessionEst ? `<br/>Estimasi Ekspansi 3 Sesi (&times;2,033): <strong>${res.expanded3SessionEst.toLocaleString("id-ID")} kend/hari</strong>` : ""}
-        `;
-        showToast(`Data Traffic Counting "${file.name}" diterapkan ke simulasi 3D & Mini Dashboard.`);
-      } catch (err) {
-        const out = document.getElementById("tcImportResult");
-        out.hidden = false;
-        out.innerHTML = `<strong style="color:var(--accent-red)">Gagal mengimpor berkas:</strong> ${err.message}`;
-      }
-    };
-    reader.readAsText(file);
-  }
-
   function setupEvents(wrap) {
-    setupDialogClosedByFallback();
-
-    document.getElementById("btnCompassNorth").addEventListener("click", resetNorthUp);
-    document.getElementById("btnNavMode").addEventListener("click", () => {
-      const next = CFG.navMode === "orbit" ? "pan" : "orbit";
-      setNavMode(next);
-      showToast(next === "pan" ? "Mode Geser Layar (Pan) aktif." : "Mode Putar 3D (Orbit) aktif.");
-    });
-    document.getElementById("btnZoomIn").addEventListener("click", () => zoomCamera(0.78));
-    document.getElementById("btnZoomOut").addEventListener("click", () => zoomCamera(1.28));
-
-    document.getElementById("btnThemeToggle").addEventListener("click", () => {
-      const next = getActiveTheme() === "dark" ? "light" : "dark";
-      CFG.lightingManualOverride = true;
-      applyTheme(next, true);
-      showToast(next === "dark" ? "Mode Gelap (Dark Neumorphism + PJU Malam) aktif." : "Mode Terang (Light Neumorphism + Siang Cerah) aktif.");
-    });
-
     const ws = document.getElementById("mainWorkspace");
     const btnL = document.getElementById("btnToggleLeft");
     const btnR = document.getElementById("btnToggleRight");
+    const btnMobL = document.getElementById("btnMobileLeft");
+    const btnMobR = document.getElementById("btnMobileRight");
+    const backdrop = document.getElementById("drawerBackdrop");
+
+    const setMobileDrawer = (side) => {
+      const next = side === activeMobileDrawer ? null : side;
+      activeMobileDrawer = next;
+      ws?.classList.toggle("mobile-left-open", next === "left");
+      ws?.classList.toggle("mobile-right-open", next === "right");
+      if (backdrop) backdrop.hidden = !next;
+      btnMobL?.setAttribute("aria-expanded", next === "left" ? "true" : "false");
+      btnMobR?.setAttribute("aria-expanded", next === "right" ? "true" : "false");
+    };
+
+    const applyResponsiveLayout = () => {
+      const vw = window.innerWidth;
+      if (vw > 1024 && activeMobileDrawer) setMobileDrawer(null);
+      if (!userToggledScenarioCard) setScenarioCardCollapsed(vw <= 1480);
+    };
+
     const triggerResize = () => {
       setTimeout(() => {
         const w = wrap.clientWidth, h = wrap.clientHeight;
-        if (w > 10 && h > 10) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+        if (w > 10 && h > 10) {
+          cachedWrapW = w;
+          cachedWrapH = h;
+          cameraDirty = true;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+          camera.updateMatrixWorld(true);
+          updateAllOverlays();
+          renderer.render(scene, camera);
+        }
       }, 280);
     };
+
     btnL?.addEventListener("click", () => { const col = ws.classList.toggle("left-collapsed"); btnL.innerHTML = col ? "&#9654;" : "&#9664;"; triggerResize(); });
     btnR?.addEventListener("click", () => { const col = ws.classList.toggle("right-collapsed"); btnR.innerHTML = col ? "&#9664;" : "&#9654;"; triggerResize(); });
+    btnMobL?.addEventListener("click", () => setMobileDrawer("left"));
+    btnMobR?.addEventListener("click", () => setMobileDrawer("right"));
+    backdrop?.addEventListener("click", () => setMobileDrawer(null));
+    document.querySelectorAll(".mobile-drawer-close").forEach((b) => b.addEventListener("click", () => setMobileDrawer(null)));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (activeMobileDrawer) setMobileDrawer(null);
+        hideHotspotHovercard(true);
+      }
+    });
 
-    document.getElementById("scenarioSelect").addEventListener("change", (e) => applyScenarioSettings(e.target.value, { autoFly: true }));
+    applyResponsiveLayout();
+    window._simApplyResponsive = applyResponsiveLayout;
+    window.addEventListener("resize", () => { applyResponsiveLayout(); triggerResize(); });
+
+    document.getElementById("scenarioSelect")?.addEventListener("change", (e) => applyScenarioSettings(e.target.value, { autoFly: true, reseed: true }));
+    document.getElementById("btnScTabAwam")?.addEventListener("click", () => setScenarioCardTab("awam"));
+    document.getElementById("btnScTabTeknis")?.addEventListener("click", () => setScenarioCardTab("teknis"));
     document.getElementById("btnScZoomMain")?.addEventListener("click", () => {
       const g = buildScenarioGuide(CFG.scenario);
       if (g?.defaultCam) flyCameraTo(g.defaultCam.pos, g.defaultCam.tgt, 760);
     });
-    document.getElementById("btnScToggleCollapse")?.addEventListener("click", (e) => {
+    document.getElementById("btnScToggleCollapse")?.addEventListener("click", () => {
+      userToggledScenarioCard = true;
       const card = document.getElementById("scenarioSpotlightCard");
-      const collapsed = card.classList.toggle("collapsed");
-      e.target.innerHTML = collapsed ? "+" : "&minus;";
-      e.target.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      setScenarioCardCollapsed(!card.classList.contains("collapsed"));
     });
 
     const hcEl = document.getElementById("hotspotHovercard");
     hcEl?.addEventListener("pointerenter", () => clearTimeout(hovercardHideTimer));
     hcEl?.addEventListener("pointerleave", () => hideHotspotHovercard(false));
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideHotspotHovercard(true); });
     renderer.domElement.addEventListener("pointerdown", cancelCamAnim);
     renderer.domElement.addEventListener("wheel", cancelCamAnim, { passive: true });
 
-    document.getElementById("lightSelect").addEventListener("change", (e) => {
+    document.getElementById("lightSelect")?.addEventListener("change", (e) => {
       CFG.lighting = e.target.value;
       CFG.lightingManualOverride = true;
-      window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs);
+      window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+      if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
-      showToast(`Pencahayaan 3D dikunci manual: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
+      showToast(`Pencahayaan 3D: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
     });
-    document.getElementById("yearSelect").addEventListener("change", (e) => {
+    document.getElementById("weatherSelect")?.addEventListener("change", (e) => setWeatherMode(e.target.value, true));
+    document.getElementById("btnRefreshHazard")?.addEventListener("click", async () => {
+      showToast("Memperbarui data cuaca & banjir realtime...");
+      await window.SIM3D.HazardWeather?.fetchAllLiveFeeds?.();
+      renderHazardPanel();
+      if (CFG.weatherMode === "live") setWeatherMode("live", false);
+    });
+    document.getElementById("yearSelect")?.addEventListener("change", (e) => {
       CFG.year = e.target.value;
-      applyTimeContext({ reseed: true, announce: true });
+      applyTimeContext({ reseed: true });
     });
-    document.getElementById("periodSelect").addEventListener("change", (e) => {
+    document.getElementById("periodSelect")?.addEventListener("change", (e) => {
       CFG.period = e.target.value;
-      if (CFG.period === "cycle24") CFG.lightingManualOverride = false;
-      applyTimeContext({ reseed: true, announce: true });
-    });
-    document.getElementById("speedSelect").addEventListener("change", (e) => (CFG.speedMul = parseFloat(e.target.value)));
-
-    document.getElementById("btnPlayPause").addEventListener("click", (e) => {
-      CFG.playing = !CFG.playing;
-      e.target.textContent = CFG.playing ? "Jeda" : "Mulai";
-    });
-    document.getElementById("btnReset").addEventListener("click", () => {
-      applyTimeContext({ reseed: true, announce: false });
-      showToast(`Simulasi diatur ulang untuk Tahun ${CFG.year} (${document.getElementById("periodSelect")?.selectedOptions?.[0]?.text || CFG.period}).`);
+      CFG.lightingManualOverride = false;
+      applyTimeContext({ reseed: true });
     });
 
-    document.querySelectorAll(".btn-cam").forEach((btn) => btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam, true)));
+    const btnPlayPause = document.getElementById("btnPlayPause");
+    btnPlayPause?.addEventListener("click", () => {
+      CFG.paused = !CFG.paused;
+      btnPlayPause.textContent = CFG.paused ? "Lanjut" : "Jeda";
+    });
+    document.getElementById("btnReset")?.addEventListener("click", () => {
+      telemetryHistory = [];
+      applyTimeContext({ reseed: true });
+      showToast("Simulasi diatur ulang ke kondisi tunak (steady-state).");
+    });
+    document.getElementById("speedSelect")?.addEventListener("change", (e) => {
+      CFG.speedMul = Number(e.target.value) || 1.0;
+    });
+    document.getElementById("btnThemeToggle")?.addEventListener("click", () => {
+      applyTheme(getActiveTheme() === "dark" ? "light" : "dark");
+    });
 
-    document.getElementById("chkApill").addEventListener("change", (e) => { CFG.apillEnabled = e.target.checked; updatePhaseBreakdown(); });
-    document.getElementById("rngCycle").addEventListener("input", (e) => { CFG.cycleLen = parseInt(e.target.value, 10); document.getElementById("lblCycle").textContent = `${CFG.cycleLen} det`; updatePhaseBreakdown(); });
-    document.getElementById("rngGreenMain").addEventListener("input", (e) => { CFG.greenMain = parseInt(e.target.value, 10); document.getElementById("lblGreenMain").textContent = `${CFG.greenMain} det`; updatePhaseBreakdown(); });
-    document.getElementById("rngOffset").addEventListener("input", (e) => { CFG.offsetSec = parseInt(e.target.value, 10); document.getElementById("lblOffset").textContent = `${CFG.offsetSec} det`; });
-    document.getElementById("rngVolScale").addEventListener("input", (e) => {
-      CFG.volScale = parseFloat(e.target.value);
+    document.querySelectorAll(".btn-cam").forEach((btn) => {
+      btn.addEventListener("click", () => setCameraPreset(btn.dataset.cam));
+    });
+
+    document.getElementById("btnCompassNorth")?.addEventListener("click", () => {
+      const dist = camera.position.distanceTo(controls.target);
+      const t = controls.target;
+      flyCameraTo([t.x, Math.max(45, camera.position.y), t.z + Math.max(55, dist * 0.72)], [t.x, t.y, t.z], 680);
+    });
+    document.getElementById("btnNavMode")?.addEventListener("click", () => setNavMode(CFG.navMode === "orbit" ? "pan" : "orbit"));
+    document.getElementById("btnZoomIn")?.addEventListener("click", () => {
+      const v = camera.position.clone().sub(controls.target).multiplyScalar(0.78).add(controls.target);
+      flyCameraTo([v.x, v.y, v.z], [controls.target.x, controls.target.y, controls.target.z], 340);
+    });
+    document.getElementById("btnZoomOut")?.addEventListener("click", () => {
+      const v = camera.position.clone().sub(controls.target).multiplyScalar(1.26).add(controls.target);
+      flyCameraTo([v.x, v.y, v.z], [controls.target.x, controls.target.y, controls.target.z], 340);
+    });
+
+    // Left Sliders & Checkboxes
+    document.getElementById("rngVolScale")?.addEventListener("input", (e) => {
+      CFG.volScale = Number(e.target.value) || 1.0;
       document.getElementById("lblVolScale").textContent = `${CFG.volScale.toFixed(2).replace(".", ",")}x`;
-      applyTimeContext({ reseed: false, announce: false });
+      applyTimeContext({ reseed: false });
     });
-    document.getElementById("rngFriction").addEventListener("input", (e) => { CFG.frictionPct = parseInt(e.target.value, 10); document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`; });
+    document.getElementById("rngFriction")?.addEventListener("input", (e) => {
+      CFG.frictionPct = Number(e.target.value) || 0;
+      document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`;
+    });
 
-    document.getElementById("chkSatellite").addEventListener("change", (e) => {
+    document.getElementById("chkSatellite")?.addEventListener("change", (e) => {
       CFG.showSatellite = e.target.checked;
       window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
     });
-    document.getElementById("chkAutoZoomScenario")?.addEventListener("change", (e) => (CFG.autoZoomScenario = e.target.checked));
-    document.getElementById("chkScenarioHotspots")?.addEventListener("change", (e) => {
-      CFG.showScenarioHotspots = e.target.checked;
-      updateHotspotPins();
-    });
-    document.getElementById("chkLabelsMain").addEventListener("change", (e) => (CFG.showLabelsMain = e.target.checked));
-    document.getElementById("chkLabelsDetail").addEventListener("change", (e) => (CFG.showLabelsDetail = e.target.checked));
-    document.getElementById("chkBuildings").addEventListener("change", (e) => {
+    document.getElementById("chkAutoZoomScenario")?.addEventListener("change", (e) => { CFG.autoZoomScenario = e.target.checked; });
+    document.getElementById("chkScenarioHotspots")?.addEventListener("change", (e) => { CFG.showScenarioHotspots = e.target.checked; updateAllOverlays(); });
+    document.getElementById("chkCctvPins")?.addEventListener("change", (e) => { CFG.showCctvPins = e.target.checked; updateAllOverlays(); });
+    document.getElementById("chkDirectionSigns")?.addEventListener("change", (e) => { CFG.showDirectionSigns = e.target.checked; updateAllOverlays(); });
+    document.getElementById("chkDisasterLayer")?.addEventListener("change", (e) => setDisasterLayerVisible(e.target.checked));
+    document.getElementById("chkLabelsMain")?.addEventListener("change", (e) => { CFG.showLabelsMain = e.target.checked; updateAllOverlays(); });
+    document.getElementById("chkLabelsDetail")?.addEventListener("change", (e) => { CFG.showLabelsDetail = e.target.checked; updateAllOverlays(); });
+    document.getElementById("chkBuildings")?.addEventListener("change", (e) => {
       CFG.showBuildings = e.target.checked;
-      if (worldRefs.osmBuildingsMesh) worldRefs.osmBuildingsMesh.visible = CFG.showBuildings;
-      renderer.shadowMap.needsUpdate = true;
+      if (worldRefs?.osmBuildingsMesh) worldRefs.osmBuildingsMesh.visible = CFG.showBuildings;
+      if (worldRefs?.landmarksGroup) worldRefs.landmarksGroup.visible = CFG.showBuildings;
     });
-    document.getElementById("chkHeatmap").addEventListener("change", (e) => {
+    document.getElementById("chkHeatmap")?.addEventListener("change", (e) => {
       CFG.showHeatmap = e.target.checked;
-      worldRefs.heatmapGroup.visible = CFG.showHeatmap;
+      if (worldRefs?.heatmapGroup) worldRefs.heatmapGroup.visible = CFG.showHeatmap;
     });
 
-    document.querySelectorAll(".mini-tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
-        CFG.ssotMiniTab = tab.dataset.ssotNode;
-        document.querySelectorAll(".mini-tab").forEach((t) => {
-          const on = t === tab;
-          t.classList.toggle("active", on);
-          t.setAttribute("aria-selected", on ? "true" : "false");
+    // APILL & Pelican Sliders + Reset Button
+    document.getElementById("rngCycle")?.addEventListener("input", (e) => {
+      CFG.cycleLen = Number(e.target.value) || 80;
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("rngGreenMain")?.addEventListener("input", (e) => {
+      CFG.greenMain = Number(e.target.value) || 42;
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("rngPelican")?.addEventListener("input", (e) => {
+      CFG.pelicanSec = Number(e.target.value) || 0;
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+    });
+    document.getElementById("btnResetApill")?.addEventListener("click", () => {
+      const sig = window.SIM3D.SSOT.getScenarioSignalDesign(CFG.scenario);
+      CFG.cycleLen = sig.cycle_s;
+      CFG.greenMain = sig.major_green_s;
+      CFG.pelicanSec = sig.pedestrian_protect_s;
+      CFG.offsetSec = sig.offset_ksu_to_rs_s;
+      updatePhaseBreakdown();
+      updateSignalVisuals();
+      showToast(`Pengaturan APILL dikembalikan ke desain SSOT ${CFG.scenario.toUpperCase()}.`);
+    });
+
+    // SSOT Benchmark Mini Tabs
+    document.querySelectorAll(".mini-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        CFG.ssotMiniTab = btn.dataset.ssotNode || "rs";
+        document.querySelectorAll(".mini-tab").forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", on ? "true" : "false");
         });
         renderSSOTBox();
       });
     });
 
-    document.getElementById("btnExportCsv").addEventListener("click", () => {
-      const cols = ["t", "active", "throughput", "speed", "delay", "qKsu", "qRs", "los"];
-      const lines = [cols.join(","), ...telemetryHistory.map((r) => cols.map((c) => r[c]).join(","))];
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" }));
-      a.download = `telemetri_tole_iskandar_${CFG.scenario}_${CFG.year}.csv`;
-      a.click();
-    });
-
-    document.getElementById("btnSnapshot").addEventListener("click", () => {
+    // Snapshot & Download Center
+    document.getElementById("btnSnapshot")?.addEventListener("click", () => {
       renderer.render(scene, camera);
+      const url = renderer.domElement.toDataURL("image/png");
       const a = document.createElement("a");
-      a.href = renderer.domElement.toDataURL("image/png");
-      a.download = `sim3d_tole_iskandar_${CFG.scenario}_${CFG.year}.png`;
+      a.href = url;
+      a.download = `Simulasi3D_ToleIskandar_${CFG.scenario}_${CFG.year}.png`;
       a.click();
+      showToast("Tangkapan visual 3D (PNG) berhasil diunduh.");
     });
 
-    const dataDlg = document.getElementById("dataSyncDialog");
-    document.getElementById("btnDataSync").addEventListener("click", () => {
-      refreshDataStatusUI();
-      window.SIM3D.Glossary?.decorate?.(dataDlg);
-      dataDlg.showModal();
+    document.getElementById("btnVissimExport")?.addEventListener("click", () => {
+      window.SIM3D.VissimExporter.openDialog(CFG, telemetryHistory);
     });
-    document.getElementById("chkAutoPoll").addEventListener("change", (e) => window.SIM3D.SSOT.setAutoPoll(e.target.checked));
-    document.getElementById("btnReloadSsot").addEventListener("click", async () => {
-      const res = await window.SIM3D.SSOT.checkAndReload(true);
-      showToast(res.error ? `Gagal memuat ulang SSOT: ${res.error}` : `Data SSOT dimuat ulang (hash ${res.hash || "terbaru"}).`);
+    document.getElementById("btnDownloadVissimZip")?.addEventListener("click", () => {
+      const res = window.SIM3D.VissimExporter.exportSelectedFormat(CFG, telemetryHistory);
+      showToast(`Paket diunduh: ${res.zipName} (${res.fileCount} berkas)`);
     });
-    document.getElementById("btnResetBaseline").addEventListener("click", () => {
-      window.SIM3D.SSOT.resetToBaseline();
-      document.getElementById("tcImportResult").hidden = true;
-      showToast("Data dikembalikan ke Baseline SSOT 2026-2046.");
+    document.getElementById("btnDownloadCsvOnly")?.addEventListener("click", () => {
+      const res = window.SIM3D.VissimExporter.exportCsvTelemetryOnly(CFG, telemetryHistory);
+      showToast(`CSV diunduh: ${res.fileName}`);
     });
-
-    const dz = document.getElementById("tcDropzone");
-    const fileInput = document.getElementById("tcFileInput");
-    dz.addEventListener("click", () => fileInput.click());
-    dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
-    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("dragover"); });
-    dz.addEventListener("dragleave", () => dz.classList.remove("dragover"));
-    dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("dragover"); if (e.dataTransfer?.files?.[0]) handleUploadedFile(e.dataTransfer.files[0]); });
-    fileInput.addEventListener("change", () => { if (fileInput.files?.[0]) handleUploadedFile(fileInput.files[0]); fileInput.value = ""; });
-
-    document.getElementById("btnDownloadSampleTc").addEventListener("click", () => {
-      const csv = window.SIM3D.SSOT.generateSampleTrafficCountingCsv();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-      a.download = "template_counts_15min_tole_iskandar.csv";
-      a.click();
-    });
-
-    document.getElementById("btnVissimExport").addEventListener("click", () => window.SIM3D.VissimExporter.openDialog(CFG));
-    document.getElementById("btnDownloadVissimZip").addEventListener("click", () => {
-      const res = window.SIM3D.VissimExporter.exportZipPackage(CFG);
-      showToast(`Paket PTV VISSIM (${res.fileCount} berkas) berhasil diunduh: ${res.zipName}`);
-    });
-    document.getElementById("btnDownloadInpxOnly").addEventListener("click", () => {
+    document.getElementById("btnDownloadInpxOnly")?.addEventListener("click", () => {
       const fn = window.SIM3D.VissimExporter.exportInpxOnly(CFG);
-      showToast(`Berkas jaringan XML PTV VISSIM diunduh: ${fn}`);
+      showToast(`Berkas PTV VISSIM diunduh: ${fn}`);
     });
+
+    // CCTV Dialog Events
+    document.getElementById("btnCctvTabHls")?.addEventListener("click", () => setCctvTab("hls"));
+    document.getElementById("btnCctvTabPortal")?.addEventListener("click", () => setCctvTab("portal"));
+    document.getElementById("btnCctvRetryHls")?.addEventListener("click", () => selectCctvCamera(activeCctvCamId));
+    document.getElementById("btnCctvSwitchPortal")?.addEventListener("click", () => setCctvTab("portal"));
+    document.getElementById("btnCctvFocus3d")?.addEventListener("click", () => {
+      const pin = activeCctvPins.find((p) => p.id === activeCctvCamId);
+      if (pin) {
+        document.getElementById("cctvDialog")?.close?.();
+        flyCameraTo(pin.camPos, pin.camTgt, 780);
+      } else {
+        showToast("Kamera referensi luar radius 500 m (tampil di daftar sidebar).");
+      }
+    });
+    document.getElementById("cctvDialog")?.addEventListener("close", stopCctvStream);
   }
 
   /* ------------------------------------------------------------------------
-     Bootstrap WebGL + Simulation Loop
+     Bootstrap WebGL & Animation Loop
      ------------------------------------------------------------------------ */
   async function init() {
     try {
-      await window.SIM3D.SSOT.loadInitial();
+      await Promise.all([
+        window.SIM3D.SSOT.loadInitial(),
+        window.SIM3D.HazardWeather ? window.SIM3D.HazardWeather.init() : Promise.resolve(null),
+      ]);
     } catch (err) {
       console.error("SSOT initial load error:", err);
       showToast("Peringatan: Gagal memuat ssot_sim_data.json.");
@@ -1175,15 +1706,19 @@
 
     const canvas = document.getElementById("simCanvas");
     const wrap = canvas.parentElement;
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    cachedWrapW = wrap.clientWidth || 1024;
+    cachedWrapH = wrap.clientHeight || 720;
+
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+    // Locked DPR <= 1.2 once at init prevents WebGL backbuffer blitz/jitter
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
+    renderer.setSize(cachedWrapW, cachedWrapH);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(44, wrap.clientWidth / wrap.clientHeight, 1, 2000);
+    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 2.5, 1850);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -1192,6 +1727,7 @@
     controls.minDistance = 24;
     controls.maxDistance = 680;
     controls.screenSpacePanning = false;
+    controls.addEventListener("change", () => { cameraDirty = true; });
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.28);
     const hemiLight = new THREE.HemisphereLight(0xe8f4fd, 0x5b7060, 0.6);
@@ -1199,6 +1735,8 @@
     sunLight.position.set(170, 250, 130);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
     sunLight.shadow.camera.left = -460;
     sunLight.shadow.camera.right = 460;
     sunLight.shadow.camera.top = 460;
@@ -1209,10 +1747,16 @@
     lights = { ambientLight, hemiLight, sunLight };
 
     worldRefs = window.SIM3D.World.buildWorld(scene, window.SIM3D.SSOT.geometry);
+    if (window.SIM3D.HazardWeather?.hazardData) {
+      window.SIM3D.World.buildHazardLayer(worldRefs, window.SIM3D.HazardWeather.hazardData);
+    }
     engine = window.SIM3D.Engine.createEngine(worldRefs.vehicleGroup, worldRefs);
 
     worldRefs.heatmapGroup.visible = CFG.showHeatmap;
+    worldRefs.hazardLayerGroup.visible = CFG.showDisasterLayer;
     window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
+    window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+
     applyScenarioSettings(CFG.scenario);
     applyTheme(getActiveTheme(), true);
     setNavMode("orbit");
@@ -1223,89 +1767,138 @@
     window.SIM3D.TooltipsTour.init();
     setupEvents(wrap);
 
+    buildDirectionBadges();
+    buildHazardPins();
+    buildCctvPins();
+    renderHazardPanel();
+
+    window.SIM3D.HazardWeather?.subscribe?.(() => {
+      renderHazardPanel();
+      if (CFG.weatherMode === "live") setWeatherMode("live", false);
+    });
     window.SIM3D.SSOT.subscribe((_bundle, reason) => {
       refreshDataStatusUI();
-      if (reason === "auto-update") showToast("Pembaruan otomatis Excel SSOT terdeteksi dan diterapkan!");
-    });
-    refreshDataStatusUI();
-
-    window.addEventListener("resize", () => {
-      const w = wrap.clientWidth, h = wrap.clientHeight;
-      if (w > 10 && h > 10) { camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); }
+      if (reason === "import-tc" || reason === "manual-tc" || reason === "import-json" || reason === "reset" || reason === "reload") {
+        applyTimeContext({ reseed: true });
+      }
     });
 
-    window.SIM3D.App = {
-      getConfig: () => CFG,
-      getEngine: () => engine,
-      getWorldRefs: () => worldRefs,
-      setCameraPreset,
-      flyCameraTo,
-      focusHotspot,
-      hideScenarioOverlays,
-      getActiveHotspots: () => activeHotspots,
-      setCustomCamera: (pos, tgt) => {
-        cancelCamAnim();
-        camera.position.set(pos[0], pos[1], pos[2]);
-        controls.target.set(tgt[0], tgt[1], tgt[2]);
-        controls.update();
-      },
-      applyScenarioSettings,
-      applyTimeContext,
-      renderOnce: (stats) => {
-        updateSignalVisuals();
-        if (stats) { lastHudUpdate = -1; updateTelemetryUI(stats); }
-        controls.update();
-        updateCompassNeedle();
-        renderer.render(scene, camera);
-        update2DLabels();
-        updateHotspotPins();
-      },
-    };
-
-    const initStats = engine.reseedForContext(CFG, worldRefs, 17.0, 56);
-    updateTimeContextBadges();
+    const initStats = engine.reseedForContext(CFG, worldRefs, 17.0, 52);
+    updateLiveHud(initStats);
     updateSignalVisuals();
-    if (initStats) { lastHudUpdate = -1; updateTelemetryUI(initStats); }
-
-    let lastTime = performance.now();
-    let fpsFrames = 0;
-    let fpsTimer = lastTime;
+    refreshDataStatusUI();
+    applyTimeContext({ reseed: false });
 
     function animate(now) {
       requestAnimationFrame(animate);
-      if (CFG.freezeRender) return;
-      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      if (CFG.playing) {
-        const dt = rawDt * CFG.speedMul;
-        const subSteps = Math.max(1, Math.ceil(dt / 0.05));
-        let stats;
-        for (let s = 0; s < subSteps; s++) stats = engine.step(dt / subSteps, CFG, worldRefs);
-        updateSignalVisuals();
-        if (stats) updateTelemetryUI(stats);
-      } else {
-        updateSignalVisuals();
-      }
+      const dtReal = Math.min(0.05, Math.max(0.001, (now - lastSimWallTime) / 1000));
+      lastSimWallTime = now;
 
       stepCameraAnim(now);
       controls.update();
-      updateCompassNeedle();
-      renderer.render(scene, camera);
-      update2DLabels();
-      updateHotspotPins();
+
+      const compassEl = document.getElementById("compassNeedle");
+      if (compassEl) {
+        const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+        compassEl.style.transform = `rotate(${(az * 180) / Math.PI}deg)`;
+      }
+
+      if (!CFG.paused && !CFG.freezeRender) {
+        const simDt = dtReal * CFG.speedMul;
+        const subSteps = simDt > 0.06 ? Math.min(4, Math.ceil(simDt / 0.045)) : 1;
+        let stats = null;
+        for (let s = 0; s < subSteps; s++) {
+          stats = engine.step(simDt / subSteps, CFG, worldRefs, false);
+        }
+        window.SIM3D.World.updateWeatherVisuals(worldRefs, dtReal, CFG.weatherMode, CFG.scenario, controls.target, lights, scene, CFG.lighting);
+        updateSignalVisuals();
+        if (stats) updateLiveHud(stats);
+      }
+
+      if (!CFG.freezeRender) {
+        if (cameraDirty || !CFG.paused) {
+          updateAllOverlays();
+          cameraDirty = false;
+        }
+
+        renderer.render(scene, camera);
+      }
 
       fpsFrames++;
-      if (now - fpsTimer >= 600) {
-        const fps = Math.round((fpsFrames * 1000) / (now - fpsTimer));
+      if (now - fpsLastCheck >= 600) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLastCheck));
         const fpsEl = document.getElementById("lblFps");
         if (fpsEl) fpsEl.textContent = `${fps} FPS`;
         fpsFrames = 0;
-        fpsTimer = now;
+        fpsLastCheck = now;
       }
     }
+
     requestAnimationFrame(animate);
   }
 
-  window.addEventListener("DOMContentLoaded", init);
+  window.SIM3D.App = {
+    getConfig: () => CFG,
+    getEngine: () => engine,
+    getWorldRefs: () => worldRefs,
+    getTelemetryHistory: () => telemetryHistory,
+    getRenderer: () => renderer,
+    getScene: () => scene,
+    getCamera: () => camera,
+    getControls: () => controls,
+    getActiveHazardPins: () => activeHazardPins,
+    getActiveCctvPins: () => activeCctvPins,
+    getActiveHotspots: () => activeHotspots,
+    getRenderStats: () => ({
+      calls: renderer?.info?.render?.calls ?? 0,
+      triangles: renderer?.info?.render?.triangles ?? 0,
+    }),
+    renderOnce: () => {
+      if (renderer && scene && camera) {
+        const wrapEl = renderer.domElement?.parentElement;
+        const w = wrapEl?.clientWidth || cachedWrapW;
+        const h = wrapEl?.clientHeight || cachedWrapH;
+        if (w > 10 && h > 10 && (w !== cachedWrapW || h !== cachedWrapH)) {
+          cachedWrapW = w;
+          cachedWrapH = h;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }
+        camera.updateMatrixWorld(true);
+        updateAllOverlays();
+        renderer.render(scene, camera);
+      }
+    },
+    setCustomCamera: (pos, tgt) => {
+      if (camera && controls) {
+        activeCamAnim = null;
+        camera.position.set(pos[0], pos[1], pos[2]);
+        controls.target.set(tgt[0], tgt[1], tgt[2]);
+        controls.update();
+        camera.updateMatrixWorld(true);
+        cameraDirty = true;
+      }
+    },
+    hideScenarioOverlays: (hide) => {
+      const card = document.getElementById("scenarioSpotlightCard");
+      const hud = document.getElementById("tourTargetHud");
+      if (card) card.style.visibility = hide ? "hidden" : "";
+      if (hud) hud.style.visibility = hide ? "hidden" : "";
+    },
+    applyScenarioSettings,
+    setScenarioCardCollapsed,
+    setCameraPreset,
+    setWeatherMode,
+    setDisasterLayerVisible,
+    setDisasterLayer: setDisasterLayerVisible,
+    openCctvModal,
+    applyResponsiveLayout: () => window._simApplyResponsive?.(),
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();

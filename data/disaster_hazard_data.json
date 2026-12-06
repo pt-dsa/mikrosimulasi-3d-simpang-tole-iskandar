@@ -1,0 +1,224 @@
+{
+  "meta": {
+    "judul": "Layer Kebencanaan, Deliniasi Genangan, & Cuaca Realtime Koridor Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh",
+    "origin_utm48s": [
+      703471.72,
+      9291764.76
+    ],
+    "center_wgs84": [
+      -6.404062,
+      106.839644
+    ],
+    "adm4_bmkg": "32.76.05.1001",
+    "wilayah": "Kel. Sukmajaya, Kec. Sukmajaya, Kota Depok, Jawa Barat",
+    "sumber_validasi": "Inventarisasi Titik Genangan & Sempadan Hidrologi DPUPR dan BPBD Kota Depok",
+    "catatan_ssot": "Berkas terpisah dari ssot_sim_data.json (Hash c6fb83295125 tetap utuh)."
+  },
+  "zones": [
+    {
+      "id": "GEN_01",
+      "nama": "Zona Genangan Hujan Sore Segmen KSU - Yogya Depok (10-20 cm)",
+      "kategori": "Genangan Jalan",
+      "kedalaman": "10-20 cm",
+      "tingkat": "sedang-tinggi",
+      "luas_m2": 1980.0,
+      "solusi_alt": "U-Ditch 30x40 HD Utara & Selatan",
+      "mitigasi_detail": "U-Ditch 30x40 HD sisi utara dan selatan koridor (Alt 2-3 mengalirkan limpasan permukaan secara terkendali)",
+      "deskripsi": "Zona indikasi genangan hujan sore pada segmen penghubung KSU - Yogya Depok akibat keterbatasan kapasitas saluran samping dan sedimen.",
+      "anchor_xy": [
+        -65.0,
+        8.0
+      ],
+      "rings": [
+        [
+          [
+            -120.61,
+            4.31
+          ],
+          [
+            -118.88,
+            22.23
+          ],
+          [
+            -9.39,
+            11.69
+          ],
+          [
+            -11.12,
+            -6.23
+          ],
+          [
+            -120.61,
+            4.31
+          ]
+        ]
+      ],
+      "sumber_data": [
+        "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
+        "Pemetaan Risiko Banjir BNPB InaRISK Kec. Sukmajaya"
+      ]
+    },
+    {
+      "id": "GEN_02",
+      "nama": "Zona Genangan Mulut Simpang Raden Saleh & Tikungan Timur (15-25 cm)",
+      "kategori": "Genangan Jalan",
+      "kedalaman": "15-25 cm",
+      "tingkat": "tinggi",
+      "luas_m2": 1800.0,
+      "solusi_alt": "Inlet Tiap 10-15 m + Outfall Timur",
+      "mitigasi_detail": "Inlet tangkapan air tiap 10-15 m tersambung menuju saluran outfall timur Sungai Sugutamu (Alt 2-3)",
+      "deskripsi": "Zona genangan kritis pada mulut Simpang Raden Saleh dan cekungan tikungan timur Jl. Tole Iskandar saat hujan deras.",
+      "anchor_xy": [
+        130.0,
+        -14.0
+      ],
+      "rings": [
+        [
+          [
+            84.05,
+            -17.64
+          ],
+          [
+            86.83,
+            2.17
+          ],
+          [
+            175.95,
+            -10.36
+          ],
+          [
+            173.17,
+            -30.17
+          ],
+          [
+            84.05,
+            -17.64
+          ]
+        ]
+      ],
+      "sumber_data": [
+        "Inventarisasi Titik Genangan DPUPR & BPBD Kota Depok",
+        "Pemetaan Risiko Banjir BNPB InaRISK Kec. Sukmajaya"
+      ]
+    },
+    {
+      "id": "GEN_03",
+      "nama": "Zona Sempadan & Badan Air Penerima Sungai Sugutamu",
+      "kategori": "Sempadan Sungai",
+      "kedalaman": "Sempadan & Outfall",
+      "tingkat": "hidrologi",
+      "luas_m2": 4125.0,
+      "solusi_alt": "Normalisasi Outfall ke Sungai Sugutamu",
+      "mitigasi_detail": "Normalisasi saluran pembuangan outfall timur dan perlindungan sempadan Sungai Sugutamu di sisi timur koridor",
+      "deskripsi": "Koridor badan air penerima dan sempadan hidrologi Sungai Sugutamu (~320-380 m timur Simpang Raden Saleh).",
+      "anchor_xy": [
+        436.0,
+        -162.0
+      ],
+      "rings": [
+        [
+          [
+            374.39,
+            -174.08
+          ],
+          [
+            397.64,
+            -124.23
+          ],
+          [
+            465.61,
+            -155.92
+          ],
+          [
+            442.36,
+            -205.77
+          ],
+          [
+            374.39,
+            -174.08
+          ]
+        ]
+      ],
+      "sumber_data": [
+        "Inventarisasi Sempadan Hidrologi Sungai Sugutamu DPUPR & BPBD Kota Depok",
+        "Pemetaan Jaringan Hidrologi OpenStreetMap EPSG:32748"
+      ]
+    }
+  ],
+  "evacuation_anchor": {
+    "id": "EVAC_MED",
+    "nama": "Akses Evakuasi Medis (RS Hasanah Graha Afiah & SMAN 3 Depok)",
+    "kategori": "Jalur Evakuasi",
+    "kedalaman": "Akses ~460 m",
+    "luas_m2": 0,
+    "anchor_xy": [
+      106.0,
+      -235.0
+    ],
+    "deskripsi": "Koridor selatan Jl. Raden Saleh sebagai jalur akses evakuasi medis darurat menuju RS Hasanah Graha Afiah (~460 m selatan Simpang Raden Saleh) dan akses SMAN 3 Depok (~445 m).",
+    "sumber_data": [
+      "Inventarisasi Fasilitas Kesehatan & Jalur Evakuasi Medis Kota Depok",
+      "BPBD Kota Depok & BNPB InaRISK Kec. Sukmajaya"
+    ],
+    "poi_terdekat": [
+      {
+        "nama": "RS Hasanah Graha Afiah",
+        "xy": [
+          115.24,
+          -472.02
+        ],
+        "info": "POI_008 RS Hasanah Graha Afiah (hospital) UTM 703586.96 9291292.74"
+      },
+      {
+        "nama": "Parkir RS Hasanah Graha Afiah",
+        "xy": [
+          30.78,
+          -455.82
+        ],
+        "info": "POI_009 Parkir RS Hasanah Graha Afiah (parking_space) UTM 703502.5 9291308.94"
+      },
+      {
+        "nama": "SMAN 3 Depok",
+        "xy": [
+          172.96,
+          -445.13
+        ],
+        "info": "POI_010 SMAN 3 Depok (school) UTM 703644.68 9291319.63"
+      }
+    ]
+  },
+  "realtime_sources": [
+    {
+      "id": "bmkg",
+      "nama": "BMKG Prakiraan Cuaca Resmi (adm4 32.76.05.1001)",
+      "peran": "Prakiraan cuaca resmi per 3 jam Kel. Sukmajaya, Kec. Sukmajaya, Kota Depok",
+      "url_portal": "https://www.bmkg.go.id/cuaca/prakiraan-cuaca/32.76.05.1001",
+      "endpoint": "https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=32.76.05.1001",
+      "mode": "proxy_lokal_dan_portal"
+    },
+    {
+      "id": "open_meteo",
+      "nama": "Open-Meteo Live Weather & GloFAS River Discharge",
+      "peran": "Curah hujan aktual (mm/jam), suhu, angin, dan debit sungai harian GloFAS DAS Sugutamu/Ciliwung (CORS terbuka)",
+      "url_portal": "https://open-meteo.com/",
+      "endpoint": "https://api.open-meteo.com/v1/forecast",
+      "mode": "langsung_cors"
+    },
+    {
+      "id": "petabencana",
+      "nama": "PetaBencana.id (Laporan Banjir Realtime Jabodetabek)",
+      "peran": "Laporan banjir dan genangan terkini berbasis warga & BPBD (CORS terbuka)",
+      "url_portal": "https://petabencana.id/map/jabodetabek",
+      "endpoint": "https://data.petabencana.id/reports?timeperiod=604800",
+      "mode": "langsung_cors"
+    },
+    {
+      "id": "bnpb_inarisk",
+      "nama": "BNPB InaRISK & BPBD Kota Depok",
+      "peran": "Indeks bahaya banjir & risiko kebencanaan wilayah Sukmajaya, Kota Depok",
+      "url_portal": "https://inarisk.bnpb.go.id/",
+      "url_bpbd": "https://bpbd.depok.go.id/",
+      "mode": "rujukan_portal_dan_proxy"
+    }
+  ]
+}
