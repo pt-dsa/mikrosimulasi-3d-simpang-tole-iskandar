@@ -171,7 +171,7 @@
     return `<?xml version="1.0" encoding="UTF-8"?>
 <!-- Paket Jaringan PTV VISSIM - Studi Kelayakan Simpang Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh (ABT TA. 2026) -->
 <!-- Pemberi Tugas: Bidang Bina Marga, DPUPR Kota Depok | Konsultan: PT. Dipha Spasia Aksata -->
-<!-- Skenario: ${xmlEsc(cfg.scenario.toUpperCase())} | Tahun: ${xmlEsc(cfg.year)} | Periode: ${xmlEsc(cfg.period)} | Jarak Simpang: ${meta.corridor_distance_m || 261.99} m -->
+<!-- Skenario: ${xmlEsc(window.SIM3D.SSOT?.formatAltCode?.(cfg.scenario) || cfg.scenario.toUpperCase())} | Tahun: ${xmlEsc(cfg.year)} | Periode: ${xmlEsc(cfg.period)} | Jarak Simpang: ${meta.corridor_distance_m || 261.99} m -->
 <network version="1102" vissimVersion="2024.00">
   <simulation simPeriod="4200" simRes="10" randSeed="42" useMaxSimSpeed="false">
     <comment>Warm-up 600 det + Evaluasi 3600 det | Kalibrasi Target GEH &lt; 5.0 | Multi-seed: 42, 77, 101, 205, 309</comment>
@@ -283,14 +283,14 @@
       "PAKET DATA & MODEL JARINGAN PTV VISSIM - KAJIAN 2 (DPUPR KOTA DEPOK)",
       "Studi Kelayakan Simpang Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh",
       "========================================================================",
-      `Skenario Aktif : ${cfg.scenario.toUpperCase()}`,
+      `Skenario Aktif : ${window.SIM3D.SSOT?.formatAltCode?.(cfg.scenario) || cfg.scenario.toUpperCase()}`,
       `Tahun Proyeksi : ${cfg.year}`,
       `Periode Arus   : ${cfg.period}`,
       `Berkas Jaringan: ${inpxName}`,
       "",
       "CATATAN KALIBRASI & KOORDINASI GREEN WAVE:",
       "- Panjang segmen penghubung antar pusat simpang: 261,99 m (2/2-TT).",
-      "- Koordinasi Green Wave Alt 2/3: Siklus S = 80 det, Mayor = 42 det,",
+      "- Koordinasi Green Wave ALT-2/3: Siklus S = 80 det, Mayor = 42 det,",
       "  Minor = 23 det, Pelican = 5 det, Offset KSU -> Raden Saleh = 22 det.",
       "- Model ikutan kendaraan: Wiedemann 74 Urban Depok (ax = 2,00 m).",
       "- Kalibrasi 5 random seed (42, 77, 101, 205, 309) target GEH < 5,0.",
@@ -391,10 +391,12 @@
     if (grid && cfg) {
       const p = window.SIM3D.Engine.computePhaseDurations(cfg);
       const demand = Math.round(window.SIM3D.SSOT.getEffectiveDemandRate(cfg.year, cfg.period, cfg.volScale));
+      const apillOn = cfg.scenario === "alt2" || cfg.scenario === "alt3";
+      const altCode = window.SIM3D.SSOT?.formatAltCode?.(cfg.scenario || "alt0") || String(cfg.scenario || "alt0").toUpperCase();
       grid.innerHTML = `
-        <div class="vissim-stat"><span>Skenario &amp; Tahun</span><strong>${String(cfg.scenario || "alt2").toUpperCase()} &middot; ${cfg.year}</strong></div>
+        <div class="vissim-stat"><span>Skenario &amp; Tahun</span><strong>${altCode} &middot; ${cfg.year}</strong></div>
         <div class="vissim-stat"><span>Arus Koridor Aktif</span><strong>${demand.toLocaleString("id-ID")} kend/jam</strong></div>
-        <div class="vissim-stat"><span>APILL Green Wave</span><strong>S=${p.cycleLen}d (Offset ${p.offsetSec}d)</strong></div>
+        <div class="vissim-stat"><span>Kontrol Simpang</span><strong>${apillOn ? `APILL S=${p.cycleLen}d (Offset ${p.offsetSec}d)` : "Tak Bersinyal (Juru Parkir)"}</strong></div>
         <div class="vissim-stat"><span>Format Dipilih</span><strong>${fmt === "csv" ? "Data CSV (4 Berkas)" : fmt === "vissim" ? "PTV VISSIM (5 Berkas)" : "Lengkap (7 Berkas ZIP)"}</strong></div>`;
     }
     const listEl = document.getElementById("dlFilesList");

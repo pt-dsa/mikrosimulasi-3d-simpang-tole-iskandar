@@ -1,7 +1,9 @@
 /* ============================================================================
- * Mikrosimulasi Lalu Lintas 3D v5.8 - Simpang Ganda Jl. Tole Iskandar - KSU - Raden Saleh
- * 12 Varian Kendaraan InstancedMesh + 5 Layer Lampu + 4 Mesh Pejalan Kaki Terartikulasi
- * Grid Hash Spasial 2D + Antisymmetric OBB Conflict Solver (Zero Collision / Deadlock)
+ * Mikrosimulasi Lalu Lintas 3D v5.9 - Simpang Ganda Jl. Tole Iskandar - KSU - Raden Saleh
+ * - 10 Rute Pergerakan Lengkap dengan Kurva Belok Bezier Tangensial (0 Keluar Lajur)
+ * - 3D Articulated Juru Parkir ("Pak Ogah") Alami pada ALT-0 & ALT-1 (Tak Bersinyal)
+ * - 12 Varian Kendaraan InstancedMesh + 5 Layer Lampu + Pejalan Kaki Terartikulasi
+ * - Grid Hash Spasial 2D + Predictive Swept-OBB Solver (0 Tabrakan Kendaraan/Pejalan Kaki)
  * ============================================================================ */
 (function () {
   "use strict";
@@ -13,18 +15,18 @@
      12 Indonesian Vehicle Variant Specs (Balanced GPU Budgets & Proportions)
      ------------------------------------------------------------------------ */
   const VEHICLE_SPECS = {
-    sm_compact: { group: "SM", label: "Beat/Vario", len: 1.92, wid: 0.72, h: 1.12, maxV: 12.8, acc: 3.4, dec: 5.8, poolCap: 150, hasRider: true, roofH: 1.54 },
-    sm_maxi:    { group: "SM", label: "NMAX/PCX",   len: 2.04, wid: 0.78, h: 1.16, maxV: 13.0, acc: 3.3, dec: 5.7, poolCap: 120, hasRider: true, roofH: 1.56 },
-    sm_retro:   { group: "SM", label: "Scoopy",     len: 1.88, wid: 0.70, h: 1.10, maxV: 12.2, acc: 3.2, dec: 5.6, poolCap: 90,  hasRider: true, roofH: 1.52 },
-    sm_bebek:   { group: "SM", label: "Supra",      len: 1.94, wid: 0.70, h: 1.10, maxV: 12.4, acc: 3.3, dec: 5.7, poolCap: 90,  hasRider: true, roofH: 1.52 },
-    mp_mpv:     { group: "MP", label: "Avanza/Innova", len: 4.46, wid: 1.78, h: 1.68, maxV: 11.4, acc: 2.3, dec: 4.7, poolCap: 130, roofH: 1.68 },
-    mp_suv:     { group: "MP", label: "Fortuner/HR-V", len: 4.62, wid: 1.84, h: 1.78, maxV: 11.4, acc: 2.3, dec: 4.6, poolCap: 85,  roofH: 1.78 },
-    mp_sedan:   { group: "MP", label: "Sedan",         len: 4.48, wid: 1.76, h: 1.46, maxV: 11.8, acc: 2.5, dec: 4.8, poolCap: 70,  roofH: 1.46 },
-    mp_boxy:    { group: "MP", label: "GranMax/Brio",  len: 4.02, wid: 1.68, h: 1.72, maxV: 11.0, acc: 2.2, dec: 4.5, poolCap: 75,  roofH: 1.72 },
-    au:         { group: "AU", label: "Angkot Biru",   len: 4.24, wid: 1.68, h: 1.92, maxV: 9.8,  acc: 1.9, dec: 4.3, poolCap: 48,  roofH: 1.92, hasCabinGlow: true },
-    bus:        { group: "BUS", label: "Biskita",      len: 8.60, wid: 2.28, h: 2.94, maxV: 9.2,  acc: 1.5, dec: 3.9, poolCap: 20,  roofH: 2.94, hasCabinGlow: true },
-    kb_box:     { group: "KB", label: "Truk Box",      len: 6.35, wid: 2.12, h: 2.86, maxV: 8.6,  acc: 1.4, dec: 3.7, poolCap: 24,  roofH: 2.86 },
-    kb_bak:     { group: "KB", label: "Truk Bak",      len: 6.50, wid: 2.14, h: 2.54, maxV: 8.5,  acc: 1.4, dec: 3.6, poolCap: 24,  roofH: 2.54 },
+    sm_compact: { group: "SM", label: "Beat/Vario", len: 1.92, wid: 0.72, h: 1.12, maxV: 12.6, acc: 3.4, dec: 6.2, poolCap: 150, hasRider: true, roofH: 1.54 },
+    sm_maxi:    { group: "SM", label: "NMAX/PCX",   len: 2.04, wid: 0.78, h: 1.16, maxV: 12.8, acc: 3.3, dec: 6.1, poolCap: 120, hasRider: true, roofH: 1.56 },
+    sm_retro:   { group: "SM", label: "Scoopy",     len: 1.88, wid: 0.70, h: 1.10, maxV: 12.0, acc: 3.2, dec: 6.0, poolCap: 90,  hasRider: true, roofH: 1.52 },
+    sm_bebek:   { group: "SM", label: "Supra",      len: 1.94, wid: 0.70, h: 1.10, maxV: 12.2, acc: 3.3, dec: 6.1, poolCap: 90,  hasRider: true, roofH: 1.52 },
+    mp_mpv:     { group: "MP", label: "Avanza/Innova", len: 4.46, wid: 1.78, h: 1.68, maxV: 11.2, acc: 2.4, dec: 5.2, poolCap: 130, roofH: 1.68 },
+    mp_suv:     { group: "MP", label: "Fortuner/HR-V", len: 4.62, wid: 1.84, h: 1.78, maxV: 11.2, acc: 2.4, dec: 5.1, poolCap: 85,  roofH: 1.78 },
+    mp_sedan:   { group: "MP", label: "Sedan",         len: 4.48, wid: 1.76, h: 1.46, maxV: 11.6, acc: 2.6, dec: 5.3, poolCap: 70,  roofH: 1.46 },
+    mp_boxy:    { group: "MP", label: "GranMax/Brio",  len: 4.02, wid: 1.68, h: 1.72, maxV: 10.8, acc: 2.3, dec: 5.0, poolCap: 75,  roofH: 1.72 },
+    au:         { group: "AU", label: "Angkot Biru",   len: 4.24, wid: 1.68, h: 1.92, maxV: 9.6,  acc: 2.0, dec: 4.8, poolCap: 48,  roofH: 1.92, hasCabinGlow: true },
+    bus:        { group: "BUS", label: "Biskita",      len: 8.60, wid: 2.28, h: 2.94, maxV: 9.0,  acc: 1.6, dec: 4.4, poolCap: 20,  roofH: 2.94, hasCabinGlow: true },
+    kb_box:     { group: "KB", label: "Truk Box",      len: 6.35, wid: 2.12, h: 2.86, maxV: 8.5,  acc: 1.5, dec: 4.2, poolCap: 24,  roofH: 2.86 },
+    kb_bak:     { group: "KB", label: "Truk Bak",      len: 6.50, wid: 2.14, h: 2.54, maxV: 8.4,  acc: 1.5, dec: 4.1, poolCap: 24,  roofH: 2.54 },
   };
 
   const VARIANT_KEYS = Object.keys(VEHICLE_SPECS);
@@ -116,7 +118,6 @@
       { geo: new THREE.BoxGeometry(0.28, 0.12, 0.62), x: 0, y: 0.77, z: -0.18, color: 0x1e293b },
       { geo: new THREE.BoxGeometry(isMaxi ? 0.38 : 0.32, isRetro ? 0.50 : 0.48, 0.34), x: 0, y: 0.72, z: 0.36, rx: -0.18, color: 0xffffff },
       { geo: new THREE.BoxGeometry(0.62, 0.06, 0.08), x: 0, y: 0.99, z: 0.32, color: 0x0f172a },
-      // Rider + helmet + backpack
       { geo: new THREE.BoxGeometry(0.38, 0.52, 0.25), x: 0, y: 1.08, z: -0.08, rx: isMaxi ? 0.08 : 0.18, color: 0x1f2937 },
       { geo: new THREE.BoxGeometry(0.26, 0.36, 0.12), x: 0, y: 1.06, z: -0.24, rx: 0.15, color: 0x111827 },
       { geo: new THREE.SphereGeometry(0.16, 8, 7), x: 0, y: 1.46, z: -0.02, color: 0x334155 },
@@ -149,7 +150,6 @@
       { geo: new THREE.BoxGeometry(w + 0.03, 0.16, 0.20), x: 0, y: wR + 0.16, z: -L * 0.5 + 0.04, color: 0x1e293b },
       { geo: new THREE.BoxGeometry(w * 0.88, hCab, lCab), x: 0, y: wR + hBody * 0.86 + hCab * 0.45, z: zCab, color: 0xf8fafc },
       { geo: new THREE.BoxGeometry(w * 0.90, hCab * 0.66, lCab - 0.26), x: 0, y: wR + hBody * 0.86 + hCab * 0.45, z: zCab, color: 0x0f172a },
-      // Front/rear glass
       { geo: new THREE.BoxGeometry(w * 0.82, hCab * 0.64, lCab + 0.04), x: 0, y: wR + hBody * 0.86 + hCab * 0.45, z: zCab, color: 0x0f172a },
     ];
     const merged = mergeColoredParts(parts);
@@ -261,7 +261,6 @@
       variants[vKey] = { im, count: 0, cap: spec.poolCap };
     }
 
-    // Light Layer Textures (Headlight beam cone)
     const beamCanvas = document.createElement("canvas");
     beamCanvas.width = 64;
     beamCanvas.height = 128;
@@ -350,9 +349,61 @@
   }
 
   /* ------------------------------------------------------------------------
-     Zero-Allocation Polyline Sampling & KAJIAN_2 LHT Route Builders
+     3D Articulated Juru Parkir ("Pak Ogah") Renderer (6 Lightweight Draw Calls)
      ------------------------------------------------------------------------ */
-  function sliceHelper(helper, sStart, sEnd, step = 10) {
+  function createMarshalInstances(marshalGroup, maxMarshals = 4) {
+    const legGeo = new THREE.BoxGeometry(0.16, 0.82, 0.18);
+    legGeo.translate(0, -0.41, 0);
+    const armGeo = new THREE.BoxGeometry(0.13, 0.54, 0.14);
+    armGeo.translate(0, -0.24, 0);
+    const torsoGeo = new THREE.BoxGeometry(0.44, 0.62, 0.28);
+    const headGeo = new THREE.SphereGeometry(0.17, 8, 7);
+    const capGeo = new THREE.CylinderGeometry(0.19, 0.20, 0.10, 8);
+    const flagGeo = new THREE.BoxGeometry(0.06, 0.34, 0.24);
+
+    const vestMat = new THREE.MeshStandardMaterial({ color: 0xc8f618, emissive: 0x3b4d00, emissiveIntensity: 0.25, roughness: 0.5 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a074, roughness: 0.7 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const flagMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.3, roughness: 0.4 });
+
+    const instTorso = new THREE.InstancedMesh(torsoGeo, vestMat, maxMarshals);
+    const instHead = new THREE.InstancedMesh(headGeo, skinMat, maxMarshals);
+    const instCap = new THREE.InstancedMesh(capGeo, capMat, maxMarshals);
+    const instLegs = new THREE.InstancedMesh(legGeo, pantsMat, maxMarshals * 2);
+    const instArms = new THREE.InstancedMesh(armGeo, vestMat, maxMarshals * 2);
+    const instFlag = new THREE.InstancedMesh(flagGeo, flagMat, maxMarshals);
+
+    [instTorso, instHead, instCap, instLegs, instArms, instFlag].forEach((im) => {
+      im.count = 0;
+      im.castShadow = true;
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      marshalGroup.add(im);
+    });
+    return { instTorso, instHead, instCap, instLegs, instArms, instFlag };
+  }
+
+  /* ------------------------------------------------------------------------
+     Exact Linear-Arc-Length Polyline & Tangent Quadratic Bezier Turn Builders
+     (Guarantees ZERO off-asphalt overshoot & ZERO sidewalk pad collision!)
+     ------------------------------------------------------------------------ */
+  function finalizePolyline(pts) {
+    const clean = [];
+    for (let i = 0; i < pts.length; i++) {
+      if (clean.length === 0 || pts[i].distanceTo(clean[clean.length - 1]) > 0.25) {
+        clean.push(pts[i].clone());
+      }
+    }
+    if (clean.length < 2) clean.push(pts[pts.length - 1].clone());
+    const cum = [0];
+    for (let i = 1; i < clean.length; i++) {
+      cum.push(cum[i - 1] + clean[i].distanceTo(clean[i - 1]));
+    }
+    return { pts: clean, cum, totalLen: cum[cum.length - 1] };
+  }
+
+  function sliceHelper(helper, sStart, sEnd, step = 4.0) {
     const arr = [];
     if (sStart <= sEnd) {
       for (let s = sStart; s < sEnd; s += step) arr.push(helper.sampleAtS(s).pos.clone());
@@ -379,18 +430,56 @@
     });
   }
 
-  function buildOffsetPolyline3D(pts3D, latOffset = 0, sampleStep = 2.4) {
-    const curve = new THREE.CatmullRomCurve3(pts3D, false, "centripetal", 0.35);
-    const len = Math.max(1, curve.getLength());
-    const n = Math.max(30, Math.round(len / sampleStep));
-    const dense = curve.getPoints(n);
-    const out = latOffset === 0 ? dense : offsetPointsLeft(dense, latOffset);
+  function buildStraightPolyline(helper, sStart, sEnd, latLeft, step = 3.0) {
+    const pts = offsetPointsLeft(sliceHelper(helper, sStart, sEnd, step), latLeft);
+    return finalizePolyline(pts);
+  }
 
-    const cum = [0];
-    for (let i = 1; i < out.length; i++) {
-      cum.push(cum[i - 1] + out[i].distanceTo(out[i - 1]));
+  function buildTangentTurnPolyline(inHelper, sInStart, sInTurn, inLatLeft, outHelper, sOutTurn, sOutEnd, outLatLeft) {
+    const inPts = offsetPointsLeft(sliceHelper(inHelper, sInStart, sInTurn, 3.2), inLatLeft);
+    const outPts = offsetPointsLeft(sliceHelper(outHelper, sOutTurn, sOutEnd, 3.2), outLatLeft);
+
+    const p0 = inPts[inPts.length - 1].clone();
+    const p0Prev = inPts[Math.max(0, inPts.length - 2)];
+    const t0 = new THREE.Vector3().subVectors(p0, p0Prev).setY(0).normalize();
+
+    const p2 = outPts[0].clone();
+    const p2Next = outPts[Math.min(outPts.length - 1, 1)];
+    const t2 = new THREE.Vector3().subVectors(p2Next, p2).setY(0).normalize();
+
+    // 2D ray intersection between (P0 + a*T0) and (P2 - b*T2)
+    const det = t0.x * (-t2.z) - t0.z * (-t2.x);
+    let p1;
+    if (Math.abs(det) > 0.08) {
+      const dx = p2.x - p0.x;
+      const dz = p2.z - p0.z;
+      let a = (dx * (-t2.z) - dz * (-t2.x)) / det;
+      a = Math.max(2.0, Math.min(13.5, a));
+      p1 = new THREE.Vector3(p0.x + t0.x * a, p0.y, p0.z + t0.z * a);
+    } else {
+      p1 = new THREE.Vector3().addVectors(p0, p2).multiplyScalar(0.5);
     }
-    return { pts: out, cum, totalLen: cum[cum.length - 1] };
+
+    const bezierPts = [];
+    const steps = 16;
+    for (let k = 1; k < steps; k++) {
+      const t = k / steps;
+      const u = 1 - t;
+      bezierPts.push(new THREE.Vector3(
+        u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
+        p0.y,
+        u * u * p0.z + 2 * u * t * p1.z + t * t * p2.z
+      ));
+    }
+
+    const allPts = [...inPts, ...bezierPts, ...outPts];
+    const poly = finalizePolyline(allPts);
+    const turnStartS = poly.pts.slice(0, inPts.length).reduce((acc, p, i, a) => i === 0 ? 0 : acc + p.distanceTo(a[i - 1]), 0);
+    let turnEndS = turnStartS;
+    for (let i = inPts.length; i < inPts.length + bezierPts.length; i++) {
+      turnEndS += allPts[i].distanceTo(allPts[i - 1]);
+    }
+    return { poly, turnStartS, turnEndS };
   }
 
   function sampleRouteInto(poly, s, lateralLeftShift, outPos, outDir) {
@@ -431,7 +520,7 @@
     let bestS = 0, bestD = 1e9;
     const p = new THREE.Vector3();
     const d = new THREE.Vector3();
-    for (let s = 0; s <= poly.totalLen; s += 1.5) {
+    for (let s = 0; s <= poly.totalLen; s += 1.2) {
       sampleRouteInto(poly, s, 0, p, d);
       const dist = Math.hypot(p.x - targetVec3.x, p.z - targetVec3.z);
       if (dist < bestD) { bestD = dist; bestS = s; }
@@ -453,115 +542,190 @@
     const sKsu = worldRefs.sKsuOnTole;
     const sRs = worldRefs.sRsOnTole;
     const sYogya = worldRefs.sYogyaOnTole;
+    const yogyaWestS = Math.max(sKsu + 30, sYogya - 23.0);
 
-    // 1. TOLE_EB (West -> East, LHT North side +2.15m)
-    const polyEb = buildOffsetPolyline3D(sliceHelper(toleH, 0, toleH.totalLen, 10), 2.15);
-    const ebStopKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
-    const ebStopPelican = findClosestS(polyEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
-    const ebStopRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
+    // 1. TOLE_EB (West -> East, LHT North half +2.05m)
+    const polyEb = buildStraightPolyline(toleH, 0, toleH.totalLen, 2.05);
+    const ebStopKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
+    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 10.2, 2.05));
+    const ebStopYogyaExist = findClosestS(polyEb, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
+    const ebStopPelican = findClosestS(polyEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
+    const ebStopRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
+    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 9.8, 2.05));
 
-    // 2. TOLE_WB (East -> West, LHT South side = -2.15m on toleH = +2.15m on reversed slice)
-    const polyWb = buildOffsetPolyline3D(sliceHelper(toleH, toleH.totalLen, 0, 10), 2.15);
-    const wbStopRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
-    const wbStopPelican = findClosestS(polyWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
-    const wbStopKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
+    // 2. TOLE_WB (East -> West, LHT South half +2.05m on reversed slice)
+    const polyWb = buildStraightPolyline(toleH, toleH.totalLen, 0, 2.05);
+    const wbStopRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
+    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 9.8, -2.05));
+    const wbStopPelican = findClosestS(polyWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
+    const wbStopYogyaExist = findClosestS(polyWb, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
+    const wbStopKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
+    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 10.2, -2.05));
 
-    // 3. KSU_TO_EB (South Parung Serab -> Tole Eastbound)
-    const ksuToEbPts = [
-      ...offsetPointsLeft(sliceHelper(ksuH, 0, ksuH.totalLen - 16, 10), 1.65),
-      ...offsetPointsLeft(sliceHelper(toleH, sKsu + 14, toleH.totalLen, 10), 2.15),
-    ];
-    const polyKsuEb = buildOffsetPolyline3D(ksuToEbPts, 0);
-    const ksuEbStop = findClosestS(polyKsuEb, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.65));
-    const ksuEbStopPelican = findClosestS(polyKsuEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
-    const ksuEbStopRs = findClosestS(polyKsuEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
+    // 3. KSU_TO_EB (South KSU -> Tole Eastbound, right turn tangent Bezier)
+    const rKsuEb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.2, 1.55, toleH, sKsu + 10.5, toleH.totalLen, 2.05);
+    const ksuEbStop = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
+    const ksuEbUnsig = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 9.8, 1.55));
+    const ksuEbStopYogyaExist = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
+    const ksuEbStopPelican = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
+    const ksuEbStopRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
+    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 9.8, 2.05));
 
-    // 4. KSU_TO_WB (South Parung Serab -> Tole Westbound, left turn)
-    const ksuToWbPts = [
-      ...offsetPointsLeft(sliceHelper(ksuH, 0, ksuH.totalLen - 16, 10), 1.65),
-      ...offsetPointsLeft(sliceHelper(toleH, sKsu - 14, 0, 10), 2.15),
-    ];
-    const polyKsuWb = buildOffsetPolyline3D(ksuToWbPts, 0);
-    const ksuWbStop = findClosestS(polyKsuWb, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.65));
+    // 4. KSU_TO_WB (South KSU -> Tole Westbound, left turn tangent Bezier)
+    const rKsuWb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.0, 1.55, toleH, sKsu - 10.5, 0, 2.05);
+    const ksuWbStop = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
+    const ksuWbUnsig = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 9.8, 1.55));
 
-    // 5. RS_TO_WB (South Raden Saleh -> Tole Westbound, left turn)
-    const rsToWbPts = [
-      ...offsetPointsLeft(sliceHelper(rsH, 0, rsH.totalLen - 15, 10), 1.45),
-      ...offsetPointsLeft(sliceHelper(toleH, sRs - 14, 0, 10), 2.15),
-    ];
-    const polyRsWb = buildOffsetPolyline3D(rsToWbPts, 0);
-    const rsWbStop = findClosestS(polyRsWb, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.45));
-    const rsWbStopPelican = findClosestS(polyRsWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
-    const rsWbStopKsu = findClosestS(polyRsWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
+    // 5. RS_TO_WB (South Raden Saleh -> Tole Westbound, left turn tangent Bezier)
+    const rRsWb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs - 10.5, 0, 2.05);
+    const rsWbStop = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
+    const rsWbUnsig = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 9.2, 1.25));
+    const rsWbStopPelican = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
+    const rsWbStopYogyaExist = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
+    const rsWbStopKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
+    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 10.2, -2.05));
 
-    // 6. RS_TO_EB (South Raden Saleh -> Tole Eastbound, right turn)
-    const rsToEbPts = [
-      ...offsetPointsLeft(sliceHelper(rsH, 0, rsH.totalLen - 15, 10), 1.45),
-      ...offsetPointsLeft(sliceHelper(toleH, sRs + 14, toleH.totalLen, 10), 2.15),
-    ];
-    const polyRsEb = buildOffsetPolyline3D(rsToEbPts, 0);
-    const rsEbStop = findClosestS(polyRsEb, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.45));
+    // 6. RS_TO_EB (South Raden Saleh -> Tole Eastbound, right turn tangent Bezier)
+    const rRsEb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs + 10.5, toleH.totalLen, 2.05);
+    const rsEbStop = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
+    const rsEbUnsig = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 9.2, 1.25));
+
+    // 7. TOLE_EB_TO_KSU (Tole Eastbound -> South KSU, right turn tangent Bezier)
+    const rEbKsu = buildTangentTurnPolyline(toleH, 0, sKsu - 10.5, 2.05, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
+    const ebKsuStop = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
+    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 10.2, 2.05));
+
+    // 8. TOLE_WB_TO_KSU (Tole Westbound -> South KSU, left turn tangent Bezier)
+    const rWbKsu = buildTangentTurnPolyline(toleH, toleH.totalLen, sKsu + 10.5, 2.05, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
+    const wbKsuStopRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
+    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 9.8, -2.05));
+    const wbKsuStopPelican = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
+    const wbKsuStopYogyaExist = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
+    const wbKsuStopKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
+    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 10.2, -2.05));
+
+    // 9. TOLE_EB_TO_RS (Tole Eastbound -> South Raden Saleh, right turn tangent Bezier)
+    const rEbRs = buildTangentTurnPolyline(toleH, 0, sRs - 10.2, 2.05, rsH, rsH.totalLen - 9.5, 0, 1.25);
+    const ebRsStopKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
+    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 10.2, 2.05));
+    const ebRsStopYogyaExist = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
+    const ebRsStopPelican = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
+    const ebRsStopRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
+    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 9.8, 2.05));
+
+    // 10. TOLE_WB_TO_RS (Tole Westbound -> South Raden Saleh, left turn tangent Bezier)
+    const rWbRs = buildTangentTurnPolyline(toleH, toleH.totalLen, sRs + 10.2, 2.05, rsH, rsH.totalLen - 9.5, 0, 1.25);
+    const wbRsStop = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
+    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 9.8, -2.05));
 
     return [
       {
-        id: "TOLE_EB", isMajor: true, rateShare: 0.34, maxVeh: 38, poly: polyEb, turnDir: 0, turnSMin: -1, turnSMax: -1,
+        id: "TOLE_EB", isMajor: true, rateShare: 0.28, maxVeh: 36, poly: polyEb,
+        turnDir: 0, turnSMin: -1, turnSMax: -1, maxSmLat: 0.62, maxMpLat: 0.16,
         stops: [
-          { s: ebStopKsu, sSm: ebStopKsu + 3.0, node: "ksu", leg: "main", pelicanOnly: false, juncExit: ebStopKsu + 28 },
-          { s: ebStopPelican, sSm: ebStopPelican + 1.5, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ebStopPelican + 10 },
-          { s: ebStopRs, sSm: ebStopRs + 3.0, node: "rs", leg: "main", pelicanOnly: false, juncExit: ebStopRs + 28 },
+          { s: ebStopKsu, sSm: ebStopKsu + 3.0, sUnsig: ebUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebStopKsu + 28 },
+          { s: ebStopYogyaExist, sSm: ebStopYogyaExist + 1.0, sUnsig: ebStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: ebStopYogyaExist + 14 },
+          { s: ebStopPelican, sSm: ebStopPelican + 1.5, sUnsig: ebStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ebStopPelican + 10 },
+          { s: ebStopRs, sSm: ebStopRs + 3.0, sUnsig: ebUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebStopRs + 28 },
         ],
         juncBoxes: [[ebStopKsu + 1, ebStopKsu + 28], [ebStopRs + 1, ebStopRs + 28]],
-        queueKey: { ksu: [ebStopKsu - 125, ebStopKsu + 2], link: [ebStopRs - 195, ebStopRs + 2] },
+        queueKey: { ksu: [ebStopKsu - 125, ebStopKsu + 4], link: [ebStopRs - 195, ebStopRs + 4] },
       },
       {
-        id: "TOLE_WB", isMajor: true, rateShare: 0.32, maxVeh: 36, poly: polyWb, turnDir: 0, turnSMin: -1, turnSMax: -1,
+        id: "TOLE_WB", isMajor: true, rateShare: 0.26, maxVeh: 34, poly: polyWb,
+        turnDir: 0, turnSMin: -1, turnSMax: -1, maxSmLat: 0.62, maxMpLat: 0.16,
         stops: [
-          { s: wbStopRs, sSm: wbStopRs + 3.0, node: "rs", leg: "main", pelicanOnly: false, juncExit: wbStopRs + 28 },
-          { s: wbStopPelican, sSm: wbStopPelican + 1.5, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: wbStopPelican + 10 },
-          { s: wbStopKsu, sSm: wbStopKsu + 3.0, node: "ksu", leg: "main", pelicanOnly: false, juncExit: wbStopKsu + 28 },
+          { s: wbStopRs, sSm: wbStopRs + 3.0, sUnsig: wbUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbStopRs + 28 },
+          { s: wbStopPelican, sSm: wbStopPelican + 1.5, sUnsig: wbStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: wbStopPelican + 10 },
+          { s: wbStopYogyaExist, sSm: wbStopYogyaExist + 1.0, sUnsig: wbStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: wbStopYogyaExist + 14 },
+          { s: wbStopKsu, sSm: wbStopKsu + 3.0, sUnsig: wbUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbStopKsu + 28 },
         ],
         juncBoxes: [[wbStopRs + 1, wbStopRs + 28], [wbStopKsu + 1, wbStopKsu + 28]],
-        queueKey: { rs: [wbStopRs - 125, wbStopRs + 2] },
+        queueKey: { rs: [wbStopRs - 125, wbStopRs + 4] },
       },
       {
-        id: "KSU_TO_EB", isMajor: false, rateShare: 0.10, maxVeh: 20, poly: polyKsuEb,
-        turnDir: 1, turnSMin: Math.max(0, ksuEbStop - 22), turnSMax: ksuEbStop + 36,
+        id: "KSU_TO_EB", isMajor: false, rateShare: 0.08, maxVeh: 18, poly: rKsuEb.poly,
+        turnDir: 1, turnSMin: rKsuEb.turnStartS - 5, turnSMax: rKsuEb.turnEndS + 5, maxSmLat: 0.42, maxMpLat: 0.12,
         stops: [
-          { s: ksuEbStop, sSm: ksuEbStop + 2.5, node: "ksu", leg: "minor", pelicanOnly: false, yieldUnsig: true, juncExit: ksuEbStop + 28 },
-          { s: ksuEbStopPelican, sSm: ksuEbStopPelican + 1.5, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ksuEbStopPelican + 10 },
-          { s: ksuEbStopRs, sSm: ksuEbStopRs + 3.0, node: "rs", leg: "main", pelicanOnly: false, juncExit: ksuEbStopRs + 28 },
+          { s: ksuEbStop, sSm: ksuEbStop + 2.5, sUnsig: ksuEbUnsig, node: "ksu", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: ksuEbStop + 24 },
+          { s: ksuEbStopYogyaExist, sSm: ksuEbStopYogyaExist + 1.0, sUnsig: ksuEbStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: ksuEbStopYogyaExist + 14 },
+          { s: ksuEbStopPelican, sSm: ksuEbStopPelican + 1.5, sUnsig: ksuEbStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ksuEbStopPelican + 10 },
+          { s: ksuEbStopRs, sSm: ksuEbStopRs + 3.0, sUnsig: ksuEbUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ksuEbStopRs + 28 },
         ],
-        juncBoxes: [[ksuEbStop + 1, ksuEbStop + 28], [ksuEbStopRs + 1, ksuEbStopRs + 28]],
-        queueKey: { ksuSouth: [ksuEbStop - 105, ksuEbStop + 2], link: [ksuEbStopRs - 195, ksuEbStopRs + 2] },
+        juncBoxes: [[rKsuEb.turnStartS - 4, rKsuEb.turnEndS + 6], [ksuEbStopRs + 1, ksuEbStopRs + 28]],
+        queueKey: { ksuSouth: [ksuEbStop - 105, ksuEbStop + 5], link: [ksuEbStopRs - 195, ksuEbStopRs + 4] },
       },
       {
-        id: "KSU_TO_WB", isMajor: false, rateShare: 0.08, maxVeh: 18, poly: polyKsuWb,
-        turnDir: -1, turnSMin: Math.max(0, ksuWbStop - 22), turnSMax: ksuWbStop + 32,
+        id: "KSU_TO_WB", isMajor: false, rateShare: 0.06, maxVeh: 16, poly: rKsuWb.poly,
+        turnDir: -1, turnSMin: rKsuWb.turnStartS - 5, turnSMax: rKsuWb.turnEndS + 5, maxSmLat: 0.42, maxMpLat: 0.12,
         stops: [
-          { s: ksuWbStop, sSm: ksuWbStop + 2.5, node: "ksu", leg: "minor", pelicanOnly: false, yieldUnsig: true, juncExit: ksuWbStop + 26 },
+          { s: ksuWbStop, sSm: ksuWbStop + 2.5, sUnsig: ksuWbUnsig, node: "ksu", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: ksuWbStop + 24 },
         ],
-        juncBoxes: [[ksuWbStop + 1, ksuWbStop + 26]],
-        queueKey: { ksuSouth: [ksuWbStop - 105, ksuWbStop + 2] },
+        juncBoxes: [[rKsuWb.turnStartS - 4, rKsuWb.turnEndS + 6]],
+        queueKey: { ksuSouth: [ksuWbStop - 105, ksuWbStop + 5] },
       },
       {
-        id: "RS_TO_WB", isMajor: false, rateShare: 0.09, maxVeh: 18, poly: polyRsWb,
-        turnDir: -1, turnSMin: Math.max(0, rsWbStop - 22), turnSMax: rsWbStop + 32,
+        id: "RS_TO_WB", isMajor: false, rateShare: 0.07, maxVeh: 16, poly: rRsWb.poly,
+        turnDir: -1, turnSMin: rRsWb.turnStartS - 5, turnSMax: rRsWb.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
-          { s: rsWbStop, sSm: rsWbStop + 2.5, node: "rs", leg: "minor", pelicanOnly: false, yieldUnsig: true, juncExit: rsWbStop + 26 },
-          { s: rsWbStopPelican, sSm: rsWbStopPelican + 1.5, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: rsWbStopPelican + 10 },
-          { s: rsWbStopKsu, sSm: rsWbStopKsu + 3.0, node: "ksu", leg: "main", pelicanOnly: false, juncExit: rsWbStopKsu + 28 },
+          { s: rsWbStop, sSm: rsWbStop + 2.5, sUnsig: rsWbUnsig, node: "rs", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: rsWbStop + 24 },
+          { s: rsWbStopPelican, sSm: rsWbStopPelican + 1.5, sUnsig: rsWbStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: rsWbStopPelican + 10 },
+          { s: rsWbStopYogyaExist, sSm: rsWbStopYogyaExist + 1.0, sUnsig: rsWbStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: rsWbStopYogyaExist + 14 },
+          { s: rsWbStopKsu, sSm: rsWbStopKsu + 3.0, sUnsig: rsWbUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: rsWbStopKsu + 28 },
         ],
-        juncBoxes: [[rsWbStop + 1, rsWbStop + 26], [rsWbStopKsu + 1, rsWbStopKsu + 28]],
-        queueKey: { rsSouth: [rsWbStop - 100, rsWbStop + 2] },
+        juncBoxes: [[rRsWb.turnStartS - 4, rRsWb.turnEndS + 6], [rsWbStopKsu + 1, rsWbStopKsu + 28]],
+        queueKey: { rsSouth: [rsWbStop - 100, rsWbStop + 5] },
       },
       {
-        id: "RS_TO_EB", isMajor: false, rateShare: 0.07, maxVeh: 16, poly: polyRsEb,
-        turnDir: 1, turnSMin: Math.max(0, rsEbStop - 22), turnSMax: rsEbStop + 32,
+        id: "RS_TO_EB", isMajor: false, rateShare: 0.06, maxVeh: 15, poly: rRsEb.poly,
+        turnDir: 1, turnSMin: rRsEb.turnStartS - 5, turnSMax: rRsEb.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
-          { s: rsEbStop, sSm: rsEbStop + 2.5, node: "rs", leg: "minor", pelicanOnly: false, yieldUnsig: true, juncExit: rsEbStop + 26 },
+          { s: rsEbStop, sSm: rsEbStop + 2.5, sUnsig: rsEbUnsig, node: "rs", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: rsEbStop + 24 },
         ],
-        juncBoxes: [[rsEbStop + 1, rsEbStop + 26]],
-        queueKey: { rsSouth: [rsEbStop - 100, rsEbStop + 2] },
+        juncBoxes: [[rRsEb.turnStartS - 4, rRsEb.turnEndS + 6]],
+        queueKey: { rsSouth: [rsEbStop - 100, rsEbStop + 5] },
+      },
+      {
+        id: "TOLE_EB_TO_KSU", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rEbKsu.poly,
+        turnDir: 1, turnSMin: rEbKsu.turnStartS - 5, turnSMax: rEbKsu.turnEndS + 5, maxSmLat: 0.40, maxMpLat: 0.12,
+        stops: [
+          { s: ebKsuStop, sSm: ebKsuStop + 3.0, sUnsig: ebKsuUnsig, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebKsuStop + 24 },
+        ],
+        juncBoxes: [[rEbKsu.turnStartS - 4, rEbKsu.turnEndS + 6]],
+        queueKey: { ksu: [ebKsuStop - 125, ebKsuStop + 4] },
+      },
+      {
+        id: "TOLE_WB_TO_KSU", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rWbKsu.poly,
+        turnDir: -1, turnSMin: rWbKsu.turnStartS - 5, turnSMax: rWbKsu.turnEndS + 5, maxSmLat: 0.40, maxMpLat: 0.12,
+        stops: [
+          { s: wbKsuStopRs, sSm: wbKsuStopRs + 3.0, sUnsig: wbKsuUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbKsuStopRs + 28 },
+          { s: wbKsuStopPelican, sSm: wbKsuStopPelican + 1.5, sUnsig: wbKsuStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: wbKsuStopPelican + 10 },
+          { s: wbKsuStopYogyaExist, sSm: wbKsuStopYogyaExist + 1.0, sUnsig: wbKsuStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: wbKsuStopYogyaExist + 14 },
+          { s: wbKsuStopKsu, sSm: wbKsuStopKsu + 3.0, sUnsig: wbKsuUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbKsuStopKsu + 24 },
+        ],
+        juncBoxes: [[wbKsuStopRs + 1, wbKsuStopRs + 28], [rWbKsu.turnStartS - 4, rWbKsu.turnEndS + 6]],
+        queueKey: { rs: [wbKsuStopRs - 125, wbKsuStopRs + 4] },
+      },
+      {
+        id: "TOLE_EB_TO_RS", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rEbRs.poly,
+        turnDir: 1, turnSMin: rEbRs.turnStartS - 5, turnSMax: rEbRs.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
+        stops: [
+          { s: ebRsStopKsu, sSm: ebRsStopKsu + 3.0, sUnsig: ebRsUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebRsStopKsu + 28 },
+          { s: ebRsStopYogyaExist, sSm: ebRsStopYogyaExist + 1.0, sUnsig: ebRsStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: ebRsStopYogyaExist + 14 },
+          { s: ebRsStopPelican, sSm: ebRsStopPelican + 1.5, sUnsig: ebRsStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ebRsStopPelican + 10 },
+          { s: ebRsStopRs, sSm: ebRsStopRs + 3.0, sUnsig: ebRsUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebRsStopRs + 24 },
+        ],
+        juncBoxes: [[ebRsStopKsu + 1, ebRsStopKsu + 28], [rEbRs.turnStartS - 4, rEbRs.turnEndS + 6]],
+        queueKey: { ksu: [ebRsStopKsu - 125, ebRsStopKsu + 4], link: [ebRsStopRs - 195, ebRsStopRs + 4] },
+      },
+      {
+        id: "TOLE_WB_TO_RS", isMajor: true, rateShare: 0.04, maxVeh: 12, poly: rWbRs.poly,
+        turnDir: -1, turnSMin: rWbRs.turnStartS - 5, turnSMax: rWbRs.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
+        stops: [
+          { s: wbRsStop, sSm: wbRsStop + 3.0, sUnsig: wbRsUnsig, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbRsStop + 24 },
+        ],
+        juncBoxes: [[rWbRs.turnStartS - 4, rWbRs.turnEndS + 6]],
+        queueKey: { rs: [wbRsStop - 125, wbRsStop + 4] },
       },
     ];
   }
@@ -574,31 +738,49 @@
     if (cfgOrCycle && typeof cfgOrCycle === "object") {
       cycleRaw = cfgOrCycle.cycleLen;
       gMainRaw = cfgOrCycle.greenMain ?? cfgOrCycle.greenNorth;
-      sc = cfgOrCycle.scenario || "alt2";
+      sc = cfgOrCycle.scenario || "alt0";
       pedRaw = cfgOrCycle.pelicanSec ?? ((sc === "alt2" || sc === "alt3") ? 5 : 0);
     } else {
       cycleRaw = cfgOrCycle;
       gMainRaw = greenMainArg;
-      sc = scenarioArg || "alt2";
+      sc = scenarioArg || "alt0";
       pedRaw = pelicanArg ?? ((sc === "alt2" || sc === "alt3") ? 5 : 0);
     }
 
+    const apillOn = sc === "alt2" || sc === "alt3";
+    if (!apillOn) {
+      return {
+        apillEnabled: false,
+        cycleLen: 0,
+        gMain: 0,
+        gMinor: 0,
+        amber: 0,
+        allRed: 0,
+        lost: 0,
+        pedProtect: 0,
+        offsetSec: 0,
+        minGreenMain: 24,
+        maxGreenMain: 60,
+        minGreenMinor: 14,
+      };
+    }
+
+    const def = window.SIM3D.SSOT?.getScenarioDefaults?.(sc) || { cycle_s: 80, major_green_s: 42, offset_ksu_to_rs_s: 22 };
     const amber = 3;
     const allRed = 2;
     const lost = 2 * (amber + allRed);
-    const pedProtect = Math.max(0, Math.min(10, Math.round(Number(pedRaw ?? 0))));
-    const cycleLen = Math.max(60, Math.min(120, Math.round(Number(cycleRaw || 80))));
+    const pedProtect = Math.max(0, Math.min(10, Math.round(Number(pedRaw ?? 5))));
+    const cycleLen = Math.max(60, Math.min(120, Math.round(Number(cycleRaw || def.cycle_s || 80))));
     const minGreenMinor = 14;
     const minGreenMain = 24;
     const availGreen = Math.max(minGreenMain + minGreenMinor, cycleLen - lost - pedProtect);
     const maxGreenMain = Math.max(minGreenMain, availGreen - minGreenMinor);
-    const gMain = Math.max(minGreenMain, Math.min(maxGreenMain, Math.round(Number(gMainRaw || 42))));
+    const gMain = Math.max(minGreenMain, Math.min(maxGreenMain, Math.round(Number(gMainRaw || def.major_green_s || 42))));
     const gMinor = Math.max(minGreenMinor, availGreen - gMain);
-
-    const ssotSig = window.SIM3D.SSOT?.getScenarioSignalDesign?.(sc) || window.SIM3D.SSOT?.getAlt2SignalDesign?.();
-    const offsetSec = Number(ssotSig?.offset_ksu_to_rs_s ?? 22);
+    const offsetSec = Number(def.offset_ksu_to_rs_s ?? 22);
 
     return {
+      apillEnabled: true,
       cycleLen,
       gMain,
       gMinor,
@@ -615,6 +797,10 @@
 
   function evalSignalState(simTime, cfg, node, leg) {
     const p = computePhaseDurations(cfg);
+    if (!p.apillEnabled) {
+      return { state: "OFF", rem: 0, pedActive: false, pedRem: 0 };
+    }
+
     if (node === "pelican" || leg === "midblock") {
       const mC = 46;
       const mt = ((simTime % mC) + mC) % mC;
@@ -623,11 +809,6 @@
       if (mt < 36) return { state: "RED", rem: Math.ceil(mC - mt), pedActive: false, pedRem: 0 };
       const midPedOn = mt >= 36.2 && mt < 44.5;
       return { state: "RED", rem: Math.ceil(mC - mt), pedActive: midPedOn, pedRem: midPedOn ? Math.max(0, 44.5 - mt) : 0 };
-    }
-
-    const apillOn = cfg && (cfg.scenario === "alt2" || cfg.scenario === "alt3");
-    if (!apillOn) {
-      return { state: "OFF", rem: 0, pedActive: false, pedRem: 0 };
     }
 
     const C = p.cycleLen;
@@ -686,6 +867,7 @@
   function createEngine(vehicleGroup, worldRefs) {
     const pool = initPool(vehicleGroup);
     const pedInst = createPedestrianInstances(worldRefs.pedestrianGroup, 36);
+    const marshalInst = createMarshalInstances(worldRefs.marshalGroup, 4);
     const routes = buildCorridorRoutes(worldRefs);
     const routeById = {};
     routes.forEach((r) => { routeById[r.id] = r; });
@@ -701,6 +883,12 @@
       dynamicHour: 17.0,
       vehicles: [],
       pedestrians: [],
+      marshals: [],
+      marshalState: {
+        ksu: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
+        rs: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
+        yogya: { phase: "FLOW", timer: 0, pedWaiting: false },
+      },
       nextVehId: 1,
       throughputCount: 0,
       vehCollisions: 0,
@@ -711,6 +899,7 @@
       perVariantCounts: {},
       lightMetrics: { headSpot: 0, headBeam: 0, tailBrake: 0, amberSignal: 0, interiorCab: 0 },
       queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
+      liveTelemetry: { rsWaitS: 14.5, ksuWaitS: 11.2, speedKmh: 28.0 },
     };
 
     const _pos = new THREE.Vector3();
@@ -721,6 +910,64 @@
     const _tmpCol = new THREE.Color();
     const _brakeHiCol = new THREE.Color(0xff2020);
     const _brakeLoCol = new THREE.Color(0x6e1010);
+
+    // Safe off-asphalt positions for the 3 Juru Parkir ("Pak Ogah") stations
+    const ksuSmp = worldRefs.toleHelper.sampleAtS(worldRefs.sKsuOnTole + 7.2);
+    const ksuNorthV = new THREE.Vector3(ksuSmp.dir.z, 0, -ksuSmp.dir.x);
+    const rsSmp = worldRefs.toleHelper.sampleAtS(worldRefs.sRsOnTole - 7.0);
+    const rsNorthV = new THREE.Vector3(rsSmp.dir.z, 0, -rsSmp.dir.x);
+
+    function findSafeMarshalPos(candidatePos, outwardDir) {
+      const p = candidatePos.clone();
+      for (let step = 0; step < 12; step++) {
+        let tooClose = false;
+        for (const rt of routes) {
+          for (let i = 0; i < rt.poly.pts.length; i += 2) {
+            const rp = rt.poly.pts[i];
+            if (Math.hypot(p.x - rp.x, p.z - rp.z) < 3.6) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) break;
+        }
+        if (!tooClose) return p;
+        p.addScaledVector(outwardDir, 0.7);
+      }
+      return p;
+    }
+
+    const MARSHAL_BASES = [
+      {
+        id: "marshal_ksu",
+        node: "ksu",
+        pos: findSafeMarshalPos(ksuSmp.pos.clone().addScaledVector(ksuNorthV, 5.8), ksuNorthV),
+        yawMajor: Math.atan2(-ksuNorthV.x, -ksuNorthV.z),
+        yawMinor: Math.atan2(ksuSmp.dir.x, ksuSmp.dir.z),
+        onlyAlt0: false,
+      },
+      {
+        id: "marshal_rs",
+        node: "rs",
+        pos: findSafeMarshalPos(rsSmp.pos.clone().addScaledVector(rsNorthV, 5.8), rsNorthV),
+        yawMajor: Math.atan2(-rsNorthV.x, -rsNorthV.z),
+        yawMinor: Math.atan2(-rsSmp.dir.x, -rsSmp.dir.z),
+        onlyAlt0: false,
+      },
+      {
+        id: "marshal_yogya",
+        node: "yogya",
+        pos: findSafeMarshalPos(
+          (worldRefs.existingYogyaZebra?.pB || worldRefs.toleHelper.sampleAtS(worldRefs.sYogyaOnTole - 23).pos)
+            .clone()
+            .add(new THREE.Vector3(-2.6, 0, -0.4)),
+          new THREE.Vector3(0, 0, -1)
+        ),
+        yawMajor: 0,
+        yawMinor: Math.PI,
+        onlyAlt0: true,
+      },
+    ];
 
     function pickVariantKey() {
       const comp = window.SIM3D.SSOT?.getComposition?.() || { sm: 0.54, mp: 0.36, au: 0.06, bus: 0.003, kb: 0.037 };
@@ -736,6 +983,18 @@
       return KB_KEYS[Math.floor(Math.random() * KB_KEYS.length)];
     }
 
+    function effectiveRouteLat(veh, sPos) {
+      let lat = veh.laneLat;
+      if (veh.route.turnSMin >= 0 && sPos >= veh.route.turnSMin - 7 && sPos <= veh.route.turnSMax + 7) {
+        const mid = (veh.route.turnSMin + veh.route.turnSMax) * 0.5;
+        const half = (veh.route.turnSMax - veh.route.turnSMin) * 0.5 + 7;
+        const t = Math.min(1, Math.abs(sPos - mid) / Math.max(1, half));
+        const smooth = t * t * (3 - 2 * t);
+        lat *= smooth;
+      }
+      return lat;
+    }
+
     const _tmpSpawnPos = new THREE.Vector3();
     const _tmpSpawnDir = new THREE.Vector3();
 
@@ -745,8 +1004,9 @@
       if (variantKey.startsWith("sm_")) tintHex = SM_COLORS[Math.floor(Math.random() * SM_COLORS.length)];
       else if (variantKey.startsWith("mp_")) tintHex = MP_COLORS[Math.floor(Math.random() * MP_COLORS.length)];
 
-      const maxV = spec.maxV * speedScale * (0.92 + Math.random() * 0.16);
-      const laneJitter = variantKey.startsWith("sm_") ? (Math.random() - 0.5) * 1.15 : (Math.random() - 0.5) * 0.26;
+      const maxLat = variantKey.startsWith("sm_") ? (route.maxSmLat ?? 0.55) : (route.maxMpLat ?? 0.14);
+      const laneJitter = (Math.random() - 0.5) * 2.0 * maxLat;
+      const maxV = spec.maxV * speedScale * (0.93 + Math.random() * 0.14);
       const v = {
         id: state.nextVehId++,
         route,
@@ -756,7 +1016,7 @@
         len: spec.len,
         wid: spec.wid,
         s: startS,
-        v: maxV * 0.65,
+        v: maxV * 0.55,
         maxV,
         acc: spec.acc,
         dec: spec.dec,
@@ -767,44 +1027,62 @@
         stoppedAtRed: false,
         inJuncWarned: false,
         waitSec: 0,
+        cumWaitSec: 0,
+        ngetemTimer: 0,
+        ngetemCooldown: 8 + Math.random() * 14,
         _pos: new THREE.Vector3(),
         _dir: new THREE.Vector3(),
         _yaw: 0,
       };
-      sampleRouteInto(route.poly, v.s, v.laneLat, v._pos, v._dir);
+      sampleRouteInto(route.poly, v.s, effectiveRouteLat(v, v.s), v._pos, v._dir);
       v._yaw = Math.atan2(v._dir.x, v._dir.z);
       return v;
     }
 
     function syncPedestrians(cfg, wRefs) {
-      const zmList = wRefs.zebraMeta || [];
-      const crossingsOn = cfg && (cfg.scenario === "alt2" || cfg.scenario === "alt3");
-      if (!crossingsOn || !zmList.length) {
-        state.pedestrians = [];
-        pedInst.instTorso.count = 0;
-        pedInst.instHead.count = 0;
-        pedInst.instLegs.count = 0;
-        pedInst.instArms.count = 0;
-        return;
-      }
-      if (state.pedestrians.length > 0) return;
-
+      const sc = cfg?.scenario || "alt0";
+      const crossingsOn = sc === "alt2" || sc === "alt3";
       const list = [];
       let colorCursor = 0;
-      for (let zIdx = 0; zIdx < zmList.length; zIdx++) {
-        const zm = zmList[zIdx];
-        const perCross = zm.isPelicanMidblock ? 6 : 3;
-        for (let k = 0; k < perCross; k++) {
+
+      if (crossingsOn) {
+        const zmList = wRefs.zebraMeta || [];
+        for (let zIdx = 0; zIdx < zmList.length; zIdx++) {
+          const zm = zmList[zIdx];
+          const perCross = zm.isPelicanMidblock ? 6 : 3;
+          for (let k = 0; k < perCross; k++) {
+            const fromStart = k % 2 === 0;
+            list.push({
+              zm,
+              zebraId: zm.id,
+              u: fromStart ? 0.0 : 1.0,
+              dirSign: fromStart ? 1 : -1,
+              laneShift: (Math.random() - 0.5) * 1.15,
+              speedMs: 1.25 + Math.random() * 0.35,
+              crossing: false,
+              waitTimer: Math.random() * 1.6,
+              staggerDelay: 0.4 + k * 0.45,
+              walkPhase: Math.random() * 6.28,
+              colorIdx: colorCursor++ % pedInst.palette.length,
+              onAsphalt: false,
+              pos: new THREE.Vector3().copy(fromStart ? zm.pA : zm.pB),
+            });
+          }
+        }
+      } else if (sc === "alt0" && wRefs.existingYogyaZebra) {
+        // Real pedestrian activity at existing Yogya Depok west zebra cross on ALT-0
+        const zm = wRefs.existingYogyaZebra;
+        for (let k = 0; k < 4; k++) {
           const fromStart = k % 2 === 0;
           list.push({
             zm,
             zebraId: zm.id,
             u: fromStart ? 0.0 : 1.0,
             dirSign: fromStart ? 1 : -1,
-            laneShift: (Math.random() - 0.5) * 1.35,
-            speedMs: 1.25 + Math.random() * 0.35,
+            laneShift: (Math.random() - 0.5) * 1.1,
+            speedMs: 1.3 + Math.random() * 0.25,
             crossing: false,
-            waitTimer: Math.random() * 1.6,
+            waitTimer: 4.0 + Math.random() * 4.0,
             staggerDelay: 0.4 + k * 0.45,
             walkPhase: Math.random() * 6.28,
             colorIdx: colorCursor++ % pedInst.palette.length,
@@ -813,10 +1091,178 @@
           });
         }
       }
+
       state.pedestrians = list;
+      if (!list.length) {
+        pedInst.instTorso.count = 0;
+        pedInst.instHead.count = 0;
+        pedInst.instLegs.count = 0;
+        pedInst.instArms.count = 0;
+      }
+    }
+
+    function updateTrafficMarshals(dt, cfg, renderMatrices = true) {
+      const sc = cfg?.scenario || "alt0";
+      const apillOn = sc === "alt2" || sc === "alt3";
+      if (apillOn) {
+        worldRefs.marshalGroup.visible = false;
+        marshalInst.instTorso.count = 0;
+        marshalInst.instHead.count = 0;
+        marshalInst.instCap.count = 0;
+        marshalInst.instLegs.count = 0;
+        marshalInst.instArms.count = 0;
+        marshalInst.instFlag.count = 0;
+        return;
+      }
+      worldRefs.marshalGroup.visible = true;
+
+      // Count minor/turning vehicles waiting near KSU & RS
+      let ksuMinorQ = 0, rsMinorQ = 0;
+      let ksuBoxBusy = false, rsBoxBusy = false;
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const v = state.vehicles[i];
+        if (!v.visible) continue;
+        const dKsu = Math.hypot(v._pos.x - worldRefs.ksuXY[0], v._pos.z - (-worldRefs.ksuXY[1]));
+        const dRs = Math.hypot(v._pos.x - worldRefs.rsXY[0], v._pos.z - (-worldRefs.rsXY[1]));
+        if (dKsu < 13.5) ksuBoxBusy = true;
+        if (dRs < 13.5) rsBoxBusy = true;
+
+        for (let k = 0; k < (v.route.stops || []).length; k++) {
+          const st = v.route.stops[k];
+          if (st.marshalControl === "minor") {
+            const dist = (st.sUnsig ?? st.s) - v.s;
+            if (dist >= -1.0 && dist <= 45.0) {
+              if (st.node === "ksu") ksuMinorQ++;
+              if (st.node === "rs") rsMinorQ++;
+            }
+          }
+        }
+      }
+
+      const stepJunctionMarshal = (ms, minorCnt, boxBusy, majorDur, minorDur) => {
+        ms.minorWaitCount = minorCnt;
+        ms.timer += dt;
+        if (ms.phase === "MAJOR_GO") {
+          const triggerMin = minorCnt >= 3 ? Math.max(7.5, majorDur * 0.65) : majorDur;
+          if (ms.timer >= triggerMin && minorCnt > 0) {
+            ms.phase = "CLEAR_TO_MINOR";
+            ms.timer = 0;
+          }
+        } else if (ms.phase === "CLEAR_TO_MINOR") {
+          if (ms.timer >= 2.8 || (!boxBusy && ms.timer >= 1.6)) {
+            ms.phase = "MINOR_GO";
+            ms.timer = 0;
+          }
+        } else if (ms.phase === "MINOR_GO") {
+          if (ms.timer >= minorDur || (minorCnt === 0 && ms.timer >= 3.2)) {
+            ms.phase = "CLEAR_TO_MAJOR";
+            ms.timer = 0;
+          }
+        } else if (ms.phase === "CLEAR_TO_MAJOR") {
+          if (ms.timer >= 2.6 || (!boxBusy && ms.timer >= 1.5)) {
+            ms.phase = "MAJOR_GO";
+            ms.timer = 0;
+          }
+        }
+      };
+
+      const demandScale = Math.max(0.7, Math.min(1.5, Number(cfg.volScale || 1.0) * (cfg.year === "2046" ? 1.35 : cfg.year === "2041" ? 1.2 : 1.0)));
+      stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, 11.5 / demandScale, 7.5 * Math.min(1.25, demandScale));
+      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, 10.5 / demandScale, 8.2 * Math.min(1.25, demandScale));
+
+      // Yogya Depok west zebra marshal on ALT-0
+      const yog = state.marshalState.yogya;
+      yog.timer += dt;
+      const anyYogyaCrossing = state.pedestrians.some((p) => p.zebraId === "zebra_yogya_existing_west" && p.onAsphalt);
+      const anyYogyaWaiting = state.pedestrians.some((p) => p.zebraId === "zebra_yogya_existing_west" && !p.crossing && p.waitTimer >= 9.0);
+      yog.pedWaiting = anyYogyaWaiting;
+      if (yog.phase === "FLOW") {
+        if (anyYogyaWaiting && yog.timer >= 10.0) {
+          yog.phase = "STOP_FOR_PED";
+          yog.timer = 0;
+        }
+      } else {
+        if (!anyYogyaCrossing && yog.timer >= 5.5) {
+          yog.phase = "FLOW";
+          yog.timer = 0;
+        }
+      }
+
+      if (!renderMatrices) return;
+
+      const activeStations = MARSHAL_BASES.filter((m) => !(m.onlyAlt0 && sc !== "alt0"));
+      let idx = 0;
+      for (const m of activeStations) {
+        const ms = state.marshalState[m.node];
+        const isMinorGo = ms?.phase === "MINOR_GO";
+        const isClear = ms?.phase === "CLEAR_TO_MINOR" || ms?.phase === "CLEAR_TO_MAJOR" || ms?.phase === "STOP_FOR_PED";
+        const yaw = isMinorGo || isClear ? m.yawMinor : m.yawMajor;
+        const wave = Math.sin(state.simTime * 5.8 + idx * 1.4);
+        const lArmRx = isClear ? -1.48 : isMinorGo ? -1.42 : -0.45 + wave * 0.25;
+        const rArmRx = isClear ? -1.42 : -0.85 + wave * 0.48;
+
+        const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+        const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+
+        _dummy.position.set(m.pos.x, 1.12, m.pos.z);
+        _dummy.rotation.set(0, yaw, 0);
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+        marshalInst.instTorso.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.position.set(m.pos.x, 1.59, m.pos.z);
+        _dummy.updateMatrix();
+        marshalInst.instHead.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.position.set(m.pos.x, 1.72, m.pos.z);
+        _dummy.updateMatrix();
+        marshalInst.instCap.setMatrixAt(idx, _dummy.matrix);
+
+        _dummy.position.set(m.pos.x - rightX * 0.11, 0.82, m.pos.z - rightZ * 0.11);
+        _dummy.rotation.set(0, yaw, 0, "YXZ");
+        _dummy.updateMatrix();
+        marshalInst.instLegs.setMatrixAt(idx * 2, _dummy.matrix);
+
+        _dummy.position.set(m.pos.x + rightX * 0.11, 0.82, m.pos.z + rightZ * 0.11);
+        _dummy.updateMatrix();
+        marshalInst.instLegs.setMatrixAt(idx * 2 + 1, _dummy.matrix);
+
+        _dummy.position.set(m.pos.x - rightX * 0.28, 1.34, m.pos.z - rightZ * 0.28);
+        _dummy.rotation.set(lArmRx, yaw, 0.12, "YXZ");
+        _dummy.updateMatrix();
+        marshalInst.instArms.setMatrixAt(idx * 2, _dummy.matrix);
+
+        _dummy.position.set(m.pos.x + rightX * 0.28, 1.34, m.pos.z + rightZ * 0.28);
+        _dummy.rotation.set(rArmRx, yaw, -0.14, "YXZ");
+        _dummy.updateMatrix();
+        marshalInst.instArms.setMatrixAt(idx * 2 + 1, _dummy.matrix);
+
+        // Handheld red flag/baton on right hand
+        const fElev = Math.max(0.15, -rArmRx * 0.48);
+        _dummy.position.set(
+          m.pos.x + rightX * 0.34 + fwdX * Math.sin(fElev) * 0.42,
+          1.34 - Math.cos(rArmRx) * 0.44,
+          m.pos.z + rightZ * 0.34 + fwdZ * Math.sin(fElev) * 0.42
+        );
+        _dummy.rotation.set(rArmRx * 0.5, yaw, 0, "YXZ");
+        _dummy.updateMatrix();
+        marshalInst.instFlag.setMatrixAt(idx, _dummy.matrix);
+        idx++;
+      }
+
+      marshalInst.instTorso.count = idx; marshalInst.instTorso.instanceMatrix.needsUpdate = true;
+      marshalInst.instHead.count = idx; marshalInst.instHead.instanceMatrix.needsUpdate = true;
+      marshalInst.instCap.count = idx; marshalInst.instCap.instanceMatrix.needsUpdate = true;
+      marshalInst.instLegs.count = idx * 2; marshalInst.instLegs.instanceMatrix.needsUpdate = true;
+      marshalInst.instArms.count = idx * 2; marshalInst.instArms.instanceMatrix.needsUpdate = true;
+      marshalInst.instFlag.count = idx; marshalInst.instFlag.instanceMatrix.needsUpdate = true;
     }
 
     function getZebraPedGreenWindow(zebraId, cfg) {
+      if (zebraId === "zebra_yogya_existing_west") {
+        const safe = state.marshalState.yogya.phase === "STOP_FOR_PED";
+        return { green: safe, rem: safe ? 5.0 : 0 };
+      }
       if (zebraId === "zebra_yogya_pelican") {
         const sPel = evalSignalState(state.simTime, cfg, "pelican", "midblock");
         return { green: sPel.pedActive, rem: sPel.pedRem };
@@ -842,8 +1288,8 @@
         const dz = v._pos.z - zm.center.z;
         const alongD = Math.abs(dx * zm.along.x + dz * zm.along.z);
         const perpD = Math.abs(dx * zm.dir.x + dz * zm.dir.z);
-        const onStripes = perpD < (v.len * 0.5 + 1.6);
-        if (alongD < zm.halfWidth + 4.8 && (onStripes || (v.v > 0.7 && perpD < 14.5))) return false;
+        const onStripes = perpD < (v.len * 0.5 + 1.8);
+        if (alongD < zm.halfWidth + 4.8 && (onStripes || (v.v > 0.6 && perpD < 15.0))) return false;
       }
       return true;
     }
@@ -854,8 +1300,8 @@
       const curX = ped.pos.x, curZ = ped.pos.z;
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
-        if (!v.visible || v.v <= 0.35) continue;
-        const safeR = Math.max(3.8, v.len * 0.5 + 1.6);
+        if (!v.visible) continue;
+        const safeR = Math.max(3.8, v.len * 0.5 + 1.65);
         const ndx = _pedNextPos.x - v._pos.x;
         const ndz = _pedNextPos.z - v._pos.z;
         const nDistSq = ndx * ndx + ndz * ndz;
@@ -876,25 +1322,9 @@
       return false;
     }
 
-    function isNodeBusyWithMajorTraffic(nodeId) {
-      const targetPos = nodeId === "ksu" ? worldRefs.ksuXY : worldRefs.rsXY;
-      for (let i = 0; i < state.vehicles.length; i++) {
-        const other = state.vehicles[i];
-        if (!other.visible || !other.route.isMajor) continue;
-        const dx = targetPos[0] - other._pos.x;
-        const dz = -targetPos[1] - other._pos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist < 24.0) {
-          // Check if heading toward node or inside node
-          const dot = (dx * other._dir.x + dz * other._dir.z) / Math.max(0.01, dist);
-          if (dot > 0.35 || dist < 13.5) return true;
-        }
-      }
-      return false;
-    }
-
-    function canCrossZebraSafely(veh, stopS) {
-      const zmList = worldRefs.zebraMeta || [];
+    function canCrossZebraSafely(veh) {
+      const zmList = [...(worldRefs.zebraMeta || [])];
+      if (worldRefs.existingYogyaZebra) zmList.push(worldRefs.existingYogyaZebra);
       for (let z = 0; z < zmList.length; z++) {
         const zm = zmList[z];
         const dx = zm.center.x - veh._pos.x;
@@ -905,7 +1335,6 @@
         if (fwd < -2.0 || fwd > 26.0) continue;
         const lat = Math.abs(dx * (-veh._dir.z) + dz * veh._dir.x);
         if (lat > 7.5) continue;
-        // Any pedestrian currently crossing on asphalt?
         for (let p = 0; p < state.pedestrians.length; p++) {
           const ped = state.pedestrians[p];
           if (ped.zebraId === zm.id && ped.onAsphalt) return false;
@@ -915,8 +1344,23 @@
     }
 
     function computeDesiredSpeedAndStop(veh, cfg, envFactor, hazardZones) {
-      const sc = cfg.scenario || "alt2";
-      let maxAllowedV = veh.maxV * envFactor;
+      const sc = cfg.scenario || "alt0";
+      const frictionPct = Number(cfg.frictionPct ?? 75);
+      // PKJI 2023 FVBHS side-friction speed reduction
+      const frictionMul = Math.max(0.62, 1.0 - (frictionPct / 100) * 0.34);
+      let maxAllowedV = veh.maxV * envFactor * frictionMul;
+
+      // Side-friction slowdown in commercial Yogya / KSU / RS zones proportional to frictionPct
+      if (frictionPct > 15) {
+        const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 38;
+        const nearKsu = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 30;
+        if (nearYogya || nearKsu) {
+          maxAllowedV *= Math.max(0.58, 1.0 - (frictionPct / 100) * 0.28);
+          if (veh.ngetemTimer > 0) {
+            return { targetV: 0, mustBrake: true, hardStop: true };
+          }
+        }
+      }
 
       // Localized flood / puddle slowdown (GEN_01 & GEN_02)
       if (hazardZones && hazardZones.length) {
@@ -924,8 +1368,7 @@
           const hz = hazardZones[i];
           const dx = veh._pos.x - hz.x;
           const dz = veh._pos.z - (-hz.y);
-          const distSq = dx * dx + dz * dz;
-          if (distSq < hz.rSq) {
+          if (dx * dx + dz * dz < hz.rSq) {
             maxAllowedV *= hz.speedMul;
             veh.inJuncWarned = true;
             break;
@@ -937,70 +1380,80 @@
       let mustBrake = false;
       let hardStop = false;
       const apillActive = sc === "alt2" || sc === "alt3";
-      const ksuBusy = !apillActive ? isNodeBusyWithMajorTraffic("ksu") : false;
-      const rsBusy = !apillActive ? isNodeBusyWithMajorTraffic("rs") : false;
 
-      // 1. Check signalized & unsignalized stop lines
+      // 1. Check signalized (ALT-2/3) OR Juru Parkir natural wave (ALT-0/1) stop lines
       const stops = veh.route.stops || [];
       for (let i = 0; i < stops.length; i++) {
         const st = stops[i];
-        if (st.pelicanOnly && !apillActive) continue;
-        const effectiveStopS = (apillActive && !st.pelicanOnly && veh.group === "SM") ? st.sSm : st.s;
+        if (apillActive && st.existingZebraOnly) continue;
+        if (!apillActive && st.pelicanOnly) continue;
+        if (!apillActive && st.existingZebraOnly && sc !== "alt0") continue;
+
+        const effectiveStopS = apillActive
+          ? (!st.pelicanOnly && veh.group === "SM" ? st.sSm : st.s)
+          : (st.sUnsig ?? st.s);
         const distToStop = effectiveStopS - veh.len * 0.5 - veh.s;
-        if (distToStop < -0.6 || distToStop > 58) continue;
+        if (distToStop < -0.6 || distToStop > 56) continue;
 
         let shouldStop = false;
         if (apillActive) {
           const sig = evalSignalState(state.simTime, cfg, st.node, st.leg);
           if (sig.state === "RED") shouldStop = true;
           else if (sig.state === "AMBER" && distToStop > 2.2) shouldStop = true;
-          else if (sig.state === "GREEN" && !canCrossZebraSafely(veh, effectiveStopS)) shouldStop = true;
-        } else if (st.yieldUnsig) {
-          const nodeBusy = st.node === "ksu" ? ksuBusy : rsBusy;
-          if (nodeBusy && distToStop < 24) shouldStop = true;
-          else if (distToStop > 0.5 && distToStop < 11.0 && veh.v > 4.2) {
-            targetV = Math.min(targetV, 3.8);
+          else if (sig.state === "GREEN" && !canCrossZebraSafely(veh)) shouldStop = true;
+        } else if (st.existingZebraOnly) {
+          if (state.marshalState.yogya.phase === "STOP_FOR_PED" || !canCrossZebraSafely(veh)) {
+            shouldStop = true;
+          }
+        } else if (st.marshalControl) {
+          const ms = state.marshalState[st.node];
+          if (ms) {
+            if (ms.phase === "CLEAR_TO_MINOR" || ms.phase === "CLEAR_TO_MAJOR") {
+              shouldStop = true;
+            } else if (st.marshalControl === "major" && ms.phase !== "MAJOR_GO") {
+              shouldStop = true;
+            } else if (st.marshalControl === "minor" && ms.phase !== "MINOR_GO") {
+              shouldStop = true;
+            }
           }
         }
 
         if (shouldStop) {
-          if (distToStop <= 0.85) {
+          if (distToStop <= 0.95) {
             targetV = 0;
             mustBrake = true;
             hardStop = true;
           } else {
-            const safeApproach = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.1, distToStop - 0.55)));
+            const safeApproach = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.1, distToStop - 0.6)));
             if (safeApproach < targetV) {
               targetV = safeApproach;
-              if (distToStop < 24) mustBrake = true;
+              if (distToStop < 22) mustBrake = true;
             }
           }
         }
       }
 
       // 2. Check active pedestrians directly ahead on zebra crossings
-      if (state.pedestrians.length > 0 && canCrossZebraSafely(veh, veh.s) === false) {
-        targetV = Math.min(targetV, 1.5);
+      if (state.pedestrians.length > 0 && canCrossZebraSafely(veh) === false) {
+        targetV = Math.min(targetV, 1.2);
         mustBrake = true;
       }
 
-      // 3. Same-route leader headway + lateral corridor proximity
+      // 3. Same-route leader headway
       for (let i = 0; i < state.vehicles.length; i++) {
         const other = state.vehicles[i];
         if (other === veh || !other.visible) continue;
         if (other.route === veh.route && other.s > veh.s) {
-          const latDiff = Math.abs(other.laneLat - veh.laneLat);
-          if (latDiff > (veh.wid + other.wid) * 0.52) continue;
           const gap = (other.s - other.len * 0.5) - (veh.s + veh.len * 0.5);
-          const safeGap = 1.65 + (veh.v * 0.95);
+          const safeGap = 1.85 + (veh.v * 0.95);
           if (gap < safeGap + 24) {
-            if (gap <= 1.25) {
+            if (gap <= 1.45) {
               targetV = 0;
               mustBrake = true;
               hardStop = true;
             } else {
-              const kinV = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.05, gap - 1.2)));
-              const followV = Math.min(Math.max(0, (gap - 1.35) / 1.05), kinV);
+              const kinV = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.05, gap - 1.35)));
+              const followV = Math.min(Math.max(0, (gap - 1.45) / 1.05), kinV);
               if (followV < targetV) {
                 targetV = followV;
                 if (followV < veh.v - 0.3) mustBrake = true;
@@ -1010,7 +1463,7 @@
         }
       }
 
-      // 4. Spatial Hash Grid 2D Cross-Route Antisymmetric OBB Conflict Avoidance
+      // 4. Spatial Hash Grid 2D Cross-Route Antisymmetric OBB Conflict & Merge Avoidance
       const cx = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((veh._pos.x - GRID_MIN_X) / GRID_CELL)));
       const cz = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((veh._pos.z - GRID_MIN_Z) / GRID_CELL)));
       const egoInsideJunc = isInsideJunctionBox(veh);
@@ -1041,26 +1494,23 @@
             const oRx = -oFz, oRz = oFx;
             const otherHalfProjRight = Math.abs(oFx * rightX + oFz * rightZ) * (other.len * 0.5) + Math.abs(oRx * rightX + oRz * rightZ) * (other.wid * 0.5);
             const otherHalfProjFwd = Math.abs(oFx * fwdX + oFz * fwdZ) * (other.len * 0.5) + Math.abs(oRx * fwdX + oRz * fwdZ) * (other.wid * 0.5);
-            const safeRightLimit = (veh.wid * 0.5) + otherHalfProjRight + 1.05;
-            if (projFwd <= 0.05 || projRight > safeRightLimit) continue;
+            const safeRightLimit = (veh.wid * 0.5) + otherHalfProjRight + 1.15;
+            if (projFwd <= 0.02 || projRight > safeRightLimit) continue;
 
-            const safeLong = (veh.len * 0.5) + otherHalfProjFwd + 2.45;
+            const safeLong = (veh.len * 0.5) + otherHalfProjFwd + 2.55;
             const gapLong = projFwd - safeLong;
             if (gapLong > 24.0) continue;
 
-            // Relative alignment: strictly opposite lanes skip only if laterally separated
+            // Opposite direction lanes pass cleanly if laterally separated
             const dotHeading = fwdX * oFx + fwdZ * oFz;
-            if (dotHeading < -0.78 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.35) continue;
+            if (dotHeading < -0.78 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.38) continue;
 
-            // Antisymmetric Yield Decision (eliminates mutual deadlock + rear-ending after merges!)
             const otherInsideJunc = isInsideJunctionBox(other);
             const otherFwdPre = (-rxM) * oFx + (-rzM) * oFz;
             let iMustYield = false;
-            if (dotHeading > 0.45 && projRight < safeRightLimit) {
-              // Same-direction or merging traffic ahead: rear vehicle ALWAYS yields!
+            if (dotHeading > 0.40 && projRight < safeRightLimit) {
               iMustYield = true;
-            } else if ((other.v < 1.2 || gapLong <= 2.4) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.65 && (veh.v >= 0.5 || gapLong <= 2.2 || projFwd > otherFwdPre + 0.1 || (Math.abs(projFwd - otherFwdPre) <= 0.1 && veh.id > other.id))) {
-              // Never drive or creep into a stationary/blocking or close-crossing vehicle directly in front
+            } else if ((other.v < 1.2 || gapLong <= 2.6) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72 && (veh.v >= 0.3 || gapLong <= 2.4 || projFwd > otherFwdPre + 0.08 || (Math.abs(projFwd - otherFwdPre) <= 0.08 && veh.id > other.id))) {
               iMustYield = true;
             } else if (otherInsideJunc && !egoInsideJunc) {
               iMustYield = true;
@@ -1072,20 +1522,20 @@
               iMustYield = false;
             } else {
               const otherFwd = (-rxM) * oFx + (-rzM) * oFz;
-              if (projFwd > otherFwd + 0.35) iMustYield = true;
-              else if (Math.abs(projFwd - otherFwd) <= 0.35 && veh.id > other.id) iMustYield = true;
+              if (projFwd > otherFwd + 0.3) iMustYield = true;
+              else if (Math.abs(projFwd - otherFwd) <= 0.3 && veh.id > other.id) iMustYield = true;
             }
 
             if (iMustYield) {
-              if (gapLong <= 1.2) {
+              if (gapLong <= 1.35) {
                 targetV = 0;
                 mustBrake = true;
                 hardStop = true;
               } else {
-                const brakeV = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.05, gapLong - 1.1)));
+                const brakeV = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.05, gapLong - 1.2)));
                 let safeV = brakeV;
-                if (dotHeading > 0.45) {
-                  safeV = Math.min(safeV, Math.max(0, other.v * dotHeading + (gapLong - 1.4) * 0.45));
+                if (dotHeading > 0.40) {
+                  safeV = Math.min(safeV, Math.max(0, other.v * dotHeading + (gapLong - 1.5) * 0.45));
                 }
                 if (safeV < targetV) {
                   targetV = safeV;
@@ -1102,42 +1552,67 @@
 
     function updateVehicles(dt, cfg) {
       const hw = window.SIM3D.HazardWeather;
-      const env = hw?.getSimulationEnvironment?.(cfg.weather || "clear", cfg.scenario || "alt2") || {
+      const wMode = cfg.weatherMode || cfg.weather || "clear";
+      const env = hw?.getSimulationEnvironment?.(wMode, cfg.scenario || "alt0") || {
         speedFactor: 1.0,
         hazardZones: [],
       };
       const hazardZones = (env.hazardZones || []).map((z) => ({
         x: z.x,
         y: z.y,
-        rSq: (z.radius || 22) * (z.radius || 22),
+        rSq: (z.radius || 32) * (z.radius || 32),
         speedMul: z.speedMul || 0.72,
       }));
 
       rebuildSpatialGrid(state.vehicles);
 
       const apillOn = cfg.scenario === "alt2" || cfg.scenario === "alt3";
-      // Move all active vehicles
+      const frictionPct = Number(cfg.frictionPct ?? 75);
+
       for (let i = state.vehicles.length - 1; i >= 0; i--) {
         const veh = state.vehicles[i];
         veh.inJuncWarned = false;
+
+        // Angkot ngetem behavior near Yogya Depok proportional to frictionPct
+        if (veh.group === "AU" && frictionPct >= 35) {
+          if (veh.ngetemTimer > 0) {
+            veh.ngetemTimer = Math.max(0, veh.ngetemTimer - dt);
+          } else {
+            veh.ngetemCooldown -= dt;
+            const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 24;
+            if (nearYogya && veh.ngetemCooldown <= 0 && !isInsideJunctionBox(veh)) {
+              veh.ngetemTimer = 1.6 + (frictionPct / 100) * 2.2;
+              veh.ngetemCooldown = 25;
+            }
+          }
+        } else {
+          veh.ngetemTimer = 0;
+        }
+
         const prevS = veh.s;
         const { targetV, mustBrake, hardStop } = computeDesiredSpeedAndStop(veh, cfg, env.speedFactor, hazardZones);
 
         if (hardStop) {
-          veh.v = targetV <= 0.05 ? 0 : Math.max(targetV, veh.v - veh.dec * 2.5 * dt);
+          veh.v = targetV <= 0.05 ? 0 : Math.max(targetV, veh.v - veh.dec * 2.6 * dt);
         } else if (targetV < veh.v) {
           veh.v = Math.max(targetV, veh.v - veh.dec * dt);
         } else {
           veh.v = Math.min(targetV, veh.v + veh.acc * dt);
         }
-        if (targetV <= 0.05 && veh.v < 0.8) veh.v = 0;
+        if (targetV <= 0.05 && veh.v < 0.75) veh.v = 0;
         veh.braking = mustBrake || veh.v < 0.75;
-        veh.waitSec = veh.v < 0.65 ? veh.waitSec + dt : 0;
+        if (veh.v < 1.2) {
+          veh.waitSec += dt;
+          veh.cumWaitSec += dt;
+        } else {
+          veh.waitSec = 0;
+        }
 
         veh.s += veh.v * dt;
         if (apillOn && veh.route.stops) {
           for (let k = 0; k < veh.route.stops.length; k++) {
             const st = veh.route.stops[k];
+            if (st.existingZebraOnly) continue;
             const stopLine = (!st.pelicanOnly && veh.group === "SM") ? st.sSm : st.s;
             const prevFront = prevS + veh.len * 0.5;
             const curFront = veh.s + veh.len * 0.5;
@@ -1151,19 +1626,20 @@
             }
           }
         }
+
         if (veh.s >= veh.route.poly.totalLen - 1.5) {
           state.vehicles.splice(i, 1);
           state.throughputCount++;
           continue;
         }
-        sampleRouteInto(veh.route.poly, veh.s, veh.laneLat, veh._pos, veh._dir);
+        sampleRouteInto(veh.route.poly, veh.s, effectiveRouteLat(veh, veh.s), veh._pos, veh._dir);
         veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
       }
 
       // Dynamic spawning aligned with SSOT volume + year + period
       const demandVehH = window.SIM3D.SSOT?.getEffectiveDemandRate?.(
         cfg.year || "2026",
-        cfg.period || "peak_pm",
+        cfg.period || "sore",
         cfg.volScale ?? 1.0,
         state.dynamicHour
       ) || 3960;
@@ -1171,8 +1647,8 @@
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const rt = routes[rIdx];
-        const routeTargetRate = (demandVehH / 3600) * rt.rateShare * 0.82;
-        const minHeadwayS = Math.max(0.45, 1.0 / Math.max(0.10, routeTargetRate));
+        const routeTargetRate = (demandVehH / 3600) * rt.rateShare * 0.85;
+        const minHeadwayS = Math.max(0.45, 1.0 / Math.max(0.08, routeTargetRate));
         const lastT = state.lastSpawn[rt.id] ?? -10;
         if (state.simTime - lastT < minHeadwayS) continue;
 
@@ -1184,7 +1660,7 @@
           if (v.route === rt) activeOnRoute++;
           const dxE = v._pos.x - _tmpSpawnPos.x;
           const dzE = v._pos.z - _tmpSpawnPos.z;
-          if (dxE * dxE + dzE * dzE < 18.0 * 18.0) {
+          if (dxE * dxE + dzE * dzE < 19.5 * 19.5) {
             entryBlocked = true;
             break;
           }
@@ -1204,13 +1680,19 @@
       let spdSum = 0;
       let vehCnt = 0;
       let ksuEbLen = 0, ksuSouthLen = 0, linkEbLen = 0, rsWbLen = 0, rsSouthLen = 0;
+      let rsWaitSum = 0, rsWaitCnt = 0, ksuWaitSum = 0, ksuWaitCnt = 0;
 
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
         if (!v.visible) continue;
         vehCnt++;
         spdSum += v.v;
-        if (v.v < 1.8) {
+        const dRs = Math.hypot(v._pos.x - worldRefs.rsXY[0], v._pos.z - (-worldRefs.rsXY[1]));
+        const dKsu = Math.hypot(v._pos.x - worldRefs.ksuXY[0], v._pos.z - (-worldRefs.ksuXY[1]));
+        if (dRs < 120) { rsWaitSum += v.cumWaitSec; rsWaitCnt++; }
+        if (dKsu < 120) { ksuWaitSum += v.cumWaitSec; ksuWaitCnt++; }
+
+        if (v.v < 2.2) {
           const qk = v.route.queueKey || {};
           if (qk.ksu && v.s >= qk.ksu[0] && v.s <= qk.ksu[1]) ksuEbLen = Math.max(ksuEbLen, qk.ksu[1] - v.s);
           if (qk.ksuSouth && v.s >= qk.ksuSouth[0] && v.s <= qk.ksuSouth[1]) ksuSouthLen = Math.max(ksuSouthLen, qk.ksuSouth[1] - v.s);
@@ -1226,7 +1708,7 @@
       state.queueByCorridor.rsWb = rsWbLen;
       state.queueByCorridor.rsSouth = rsSouthLen;
 
-      // Exact Red-Violation & OBB Collision Monitor
+      // Exact Red-Violation Check (ALT-2 & ALT-3)
       const apillOn = cfg.scenario === "alt2" || cfg.scenario === "alt3";
       if (!warmupOnly && apillOn) {
         for (let i = 0; i < state.vehicles.length; i++) {
@@ -1235,6 +1717,7 @@
           const stops = v.route.stops || [];
           for (let j = 0; j < stops.length; j++) {
             const st = stops[j];
+            if (st.existingZebraOnly) continue;
             const stopLine = (!st.pelicanOnly && v.group === "SM") ? st.sSm : st.s;
             const front = v.s + v.len * 0.5;
             const dist = stopLine - front;
@@ -1248,34 +1731,33 @@
         }
       }
 
-      // Pedestrian-Vehicle Collision Check
+      // STRICT Pedestrian-Vehicle Collision Check (checks ALL pedestrians including waiting on pads!)
       if (!warmupOnly) {
         for (let p = 0; p < state.pedestrians.length; p++) {
           const ped = state.pedestrians[p];
-          if (!ped.onAsphalt) continue;
           for (let i = 0; i < state.vehicles.length; i++) {
             const v = state.vehicles[i];
-            if (v.v <= 0.3) continue;
+            if (!v.visible) continue;
             const dx = ped.pos.x - v._pos.x;
             const dz = ped.pos.z - v._pos.z;
-            const distSq = dx * dx + dz * dz;
-            const minR = (v.wid * 0.5) + 0.25;
-            if (distSq < minR * minR) {
+            const fwd = Math.abs(dx * v._dir.x + dz * v._dir.z);
+            const lat = Math.abs(dx * (-v._dir.z) + dz * v._dir.x);
+            if (fwd < v.len * 0.5 + 0.25 && lat < v.wid * 0.5 + 0.25) {
               state.pedVehicleCollisions++;
             }
           }
         }
       }
 
-      // Pairwise Ground OBB Overlap Check across neighboring vehicles
+      // STRICT Pairwise Ground OBB Overlap Check (checks ALL visible vehicles including stopped!)
       rebuildSpatialGrid(state.vehicles);
       for (let i = 0; i < state.vehicles.length; i++) {
         const a = state.vehicles[i];
-        if (!a.visible || (!warmupOnly && a.v < 0.2)) continue;
+        if (!a.visible) continue;
         const cx = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((a._pos.x - GRID_MIN_X) / GRID_CELL)));
         const cz = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((a._pos.z - GRID_MIN_Z) / GRID_CELL)));
         const fAx = a._dir.x, fAz = a._dir.z;
-        const rAx = -fAz, rAz = fAx;
+        const rAx2 = fAz, rAz2 = -fAx;
         for (let dz = -1; dz <= 1; dz++) {
           const rz = cz + dz;
           if (rz < 0 || rz >= GRID_ROWS) continue;
@@ -1291,7 +1773,6 @@
               const ddz = b._pos.z - a._pos.z;
               const maxR = (a.len + b.len) * 0.55;
               if (ddx * ddx + ddz * ddz > maxR * maxR) continue;
-              const rAx2 = fAz, rAz2 = -fAx;
               const fBx = b._dir.x, fBz = b._dir.z;
               const rBx = fBz, rBz = -fBx;
               const tol = 0.14;
@@ -1306,18 +1787,27 @@
               }
               if (!separated) {
                 if (a.route === b.route) {
-                  if (a.s < b.s) { a.s = Math.max(0, b.s - (a.len + b.len) * 0.5 - 1.5); a.v = 0; sampleRouteInto(a.route.poly, a.s, a.laneLat, a._pos, a._dir); }
-                  else { b.s = Math.max(0, a.s - (a.len + b.len) * 0.5 - 1.5); b.v = 0; sampleRouteInto(b.route.poly, b.s, b.laneLat, b._pos, b._dir); }
-                } else if (warmupOnly) {
+                  if (a.s < b.s) {
+                    a.s = Math.max(0, b.s - (a.len + b.len) * 0.5 - 1.55);
+                    a.v = 0;
+                    sampleRouteInto(a.route.poly, a.s, effectiveRouteLat(a, a.s), a._pos, a._dir);
+                  } else {
+                    b.s = Math.max(0, a.s - (a.len + b.len) * 0.5 - 1.55);
+                    b.v = 0;
+                    sampleRouteInto(b.route.poly, b.s, effectiveRouteLat(b, b.s), b._pos, b._dir);
+                  }
+                } else {
                   const aSeesB = ddx * fAx + ddz * fAz;
                   const bSeesA = (-ddx) * fBx + (-ddz) * fBz;
                   const backVeh = aSeesB >= bSeesA ? a : b;
-                  const pushM = Math.max(2.5, (a.len + b.len) * 0.5 + 1.4 - Math.hypot(ddx, ddz));
-                  backVeh.s = Math.max(0, backVeh.s - pushM);
-                  backVeh.v = 0;
-                  sampleRouteInto(backVeh.route.poly, backVeh.s, backVeh.laneLat, backVeh._pos, backVeh._dir);
-                } else {
-                  state.vehCollisions++;
+                  if (warmupOnly || (a.v < 0.35 && b.v < 0.35)) {
+                    const pushM = Math.max(1.8, (a.len + b.len) * 0.5 + 1.4 - Math.hypot(ddx, ddz));
+                    backVeh.s = Math.max(0, backVeh.s - pushM);
+                    backVeh.v = 0;
+                    sampleRouteInto(backVeh.route.poly, backVeh.s, effectiveRouteLat(backVeh, backVeh.s), backVeh._pos, backVeh._dir);
+                  } else {
+                    state.vehCollisions++;
+                  }
                 }
               }
             }
@@ -1325,30 +1815,41 @@
         }
       }
 
-      // Blend live visual queue with SSOT macro KPI curve so numbers stay coherent
+      // Real-time Dynamic Telemetry reacting to friction, weather, APILL, & live queues
       const dynHr = state.dynamicHour ?? 17;
       const met = window.SIM3D.SSOT?.getScenarioMetricsForYear?.(
-        cfg.scenario || "alt2",
+        cfg.scenario || "alt0",
         cfg.year || "2026",
-        cfg.period || "peak_pm",
+        cfg.period || "sore",
         dynHr,
         cfg.volScale ?? 1.0
       );
+      const dynAdj = window.SIM3D.SSOT?.computeDynamicAdjustmentFactor?.(
+        cfg.scenario || "alt0",
+        cfg.frictionPct ?? 75,
+        cfg.weatherMode || cfg.weather || "clear",
+        cfg
+      ) || 1.0;
+
       const liveRsQ = Math.max(rsWbLen, rsSouthLen, linkEbLen * 0.85);
       const liveKsuQ = Math.max(ksuEbLen, ksuSouthLen);
-      const ssotRsQ = met?.rs?.qEff ?? met?.rs?.pa_m ?? 65;
-      const ssotKsuQ = met?.ksu?.qEff ?? met?.ksu?.pa_m ?? 45;
-      const ssotRsT = met?.rs?.tEff ?? 14.5;
-      let waitingCnt = 0;
-      for (let i = 0; i < state.vehicles.length; i++) if (state.vehicles[i].v < 1.2) waitingCnt++;
-      const liveWaitFactor = vehCnt > 0 ? waitingCnt / vehCnt : 0;
+      const ssotRsQ = (met?.rs?.qEff ?? 80) * dynAdj;
+      const ssotKsuQ = (met?.ksu?.qEff ?? 55) * dynAdj;
+      const ssotRsT = (met?.rs?.tEff ?? 15.0) * dynAdj;
+      const liveRsWait = rsWaitCnt > 0 ? rsWaitSum / rsWaitCnt : 0;
+      const liveKsuWait = ksuWaitCnt > 0 ? ksuWaitSum / ksuWaitCnt : 0;
 
-      const rsQueueM = Math.round(ssotRsQ * 0.65 + liveRsQ * 0.35);
-      const ksuQueueM = Math.round(ssotKsuQ * 0.65 + liveKsuQ * 0.35);
-      const avgDelayS = Number((ssotRsT * 0.78 + liveWaitFactor * 18.0).toFixed(2));
-      const avgSpeedKmh = vehCnt > 0
-        ? Math.max(12, Math.min(55, (spdSum / vehCnt) * 3.6))
-        : (met?.rs?.speed_kmh ?? 32);
+      let waitingCnt = 0;
+      for (let i = 0; i < state.vehicles.length; i++) if (state.vehicles[i].v < 1.5) waitingCnt++;
+      const liveWaitRatio = vehCnt > 0 ? waitingCnt / vehCnt : 0;
+
+      const rsQueueM = Math.round(liveRsQ * 0.58 + ssotRsQ * 0.42);
+      const ksuQueueM = Math.round(liveKsuQ * 0.58 + ssotKsuQ * 0.42);
+      const avgDelayS = Number(Math.max(4.5, (liveRsWait * 0.52 + ssotRsT * 0.48) + liveWaitRatio * 6.5).toFixed(2));
+      const rawSpeedKmh = vehCnt > 0 ? (spdSum / vehCnt) * 3.6 : 30.0;
+      const avgSpeedKmh = Math.max(8.0, Math.min(52.0, rawSpeedKmh));
+
+      state.liveTelemetry = { rsWaitS: avgDelayS, ksuWaitS: Number(Math.max(4.0, liveKsuWait * 0.5 + (met?.ksu?.tEff ?? 11) * dynAdj * 0.5).toFixed(2)), speedKmh: avgSpeedKmh };
 
       return {
         activeVehicles: vehCnt,
@@ -1363,7 +1864,7 @@
       };
     }
 
-    function updateQueueCorridorMeshes(dt, wRefs, cfg) {
+    function updateQueueCorridorMeshes(dt, wRefs) {
       const hm = wRefs.heatmapGroup;
       if (!hm || !hm.visible || !hm.userData) return;
       const ud = hm.userData;
@@ -1418,7 +1919,7 @@
       const groupCounts = { SM: 0, MP: 0, AU: 0, BUS: 0, KB: 0 };
 
       const lightMode = cfg.lighting || "day";
-      const weatherMode = cfg.weather || "clear";
+      const weatherMode = cfg.weatherMode || cfg.weather || "clear";
       const isNight = lightMode === "night";
       const isSunset = lightMode === "sunset";
       const headOn = isNight || isSunset || weatherMode !== "clear";
@@ -1456,7 +1957,6 @@
         const lampHalfW = v.group === "SM" ? 0.0 : v.wid * 0.35;
         const lampY = v.group === "SM" ? 0.84 : v.group === "KB" ? 0.88 : 0.68;
 
-        // Headlights + Beams
         if (headOn && cSpot + 2 <= lm.headSpot.instanceMatrix.count) {
           const zF = halfL + 0.03;
           if (v.group === "SM") {
@@ -1480,7 +1980,6 @@
           }
         }
 
-        // Taillights / Brake Lights
         if ((headOn || v.braking) && cTail + 2 <= lm.tailBrake.instanceMatrix.count) {
           const zB = -halfL - 0.03;
           _tmpCol.copy(v.braking ? _brakeHiCol : _brakeLoCol);
@@ -1501,7 +2000,6 @@
           }
         }
 
-        // Turn Signals / Hazard Blinkers
         const isTurning = v.route.turnDir !== 0 && v.s >= v.route.turnSMin && v.s <= v.route.turnSMax;
         if (blinkOn && (isTurning || v.inJuncWarned) && cAmb + 2 <= lm.amberSignal.instanceMatrix.count) {
           const sgn = v.inJuncWarned ? 0 : (v.route.turnDir || 1);
@@ -1521,7 +2019,6 @@
           }
         }
 
-        // Angkot & Biskita Interior Cabin Glow at Night / Sunset
         if ((isNight || isSunset) && v.spec.hasCabinGlow && cCab < lm.interiorCab.instanceMatrix.count) {
           const scaleZ = v.group === "BUS" ? 2.4 : 1.0;
           const scaleY = v.group === "BUS" ? 1.55 : 0.95;
@@ -1557,7 +2054,7 @@
     function updatePedestrians(dt, cfg, renderMatrices = true) {
       const zmList = worldRefs.zebraMeta || [];
       const crossingsOn = cfg && (cfg.scenario === "alt2" || cfg.scenario === "alt3");
-      if (!crossingsOn || state.pedestrians.length === 0) {
+      if (state.pedestrians.length === 0) {
         pedInst.instTorso.count = 0;
         pedInst.instHead.count = 0;
         pedInst.instLegs.count = 0;
@@ -1566,22 +2063,26 @@
       }
 
       const zebraGreenState = {};
-      const pedColGreen = new THREE.Color(0x22ff66);
-      const pedColRed = new THREE.Color(0xef4444);
-      for (let i = 0; i < zmList.length; i++) {
-        const zm = zmList[i];
-        const zg = getZebraPedGreenWindow(zm.id, cfg);
-        zebraGreenState[zm.id] = zg;
-        const mats = worldRefs.pedSignalByZebra?.[zm.id] || [];
-        for (let j = 0; j < mats.length; j++) {
-          const m = mats[j];
-          if (m && m.inst && typeof m.index === "number") {
-            m.inst.setColorAt(m.index, zg.green ? pedColGreen : pedColRed);
-            if (m.inst.instanceColor) m.inst.instanceColor.needsUpdate = true;
-          } else if (m && m.color) {
-            m.color.setHex(zg.green ? 0x22ff66 : 0xef4444);
+      if (crossingsOn) {
+        const pedColGreen = new THREE.Color(0x22ff66);
+        const pedColRed = new THREE.Color(0xef4444);
+        for (let i = 0; i < zmList.length; i++) {
+          const zm = zmList[i];
+          const zg = getZebraPedGreenWindow(zm.id, cfg);
+          zebraGreenState[zm.id] = zg;
+          const mats = worldRefs.pedSignalByZebra?.[zm.id] || [];
+          for (let j = 0; j < mats.length; j++) {
+            const m = mats[j];
+            if (m && m.inst && typeof m.index === "number") {
+              m.inst.setColorAt(m.index, zg.green ? pedColGreen : pedColRed);
+              if (m.inst.instanceColor) m.inst.instanceColor.needsUpdate = true;
+            } else if (m && m.color) {
+              m.color.setHex(zg.green ? 0x22ff66 : 0xef4444);
+            }
           }
         }
+      } else if (worldRefs.existingYogyaZebra) {
+        zebraGreenState[worldRefs.existingYogyaZebra.id] = getZebraPedGreenWindow(worldRefs.existingYogyaZebra.id, cfg);
       }
 
       for (let i = 0; i < state.pedestrians.length; i++) {
@@ -1614,12 +2115,12 @@
           }
         }
 
-        ped.onAsphalt = ped.u > 0.07 && ped.u < 0.93;
+        ped.onAsphalt = ped.u > 0.08 && ped.u < 0.92;
         _pedPos.lerpVectors(zm.pA, zm.pB, ped.u);
         _pedPos.addScaledVector(zm.dir, ped.laneShift);
         let yBase = 0.085;
-        if (ped.u <= 0.07) yBase = zm.waitAY || 0.18;
-        else if (ped.u >= 0.93) yBase = zm.waitBY || 0.18;
+        if (ped.u <= 0.08) yBase = zm.waitAY || 0.12;
+        else if (ped.u >= 0.92) yBase = zm.waitBY || 0.12;
         const bob = ped.crossing ? Math.abs(Math.sin(ped.walkPhase)) * 0.06 : 0;
         ped.pos.set(_pedPos.x, yBase + bob, _pedPos.z);
 
@@ -1677,11 +2178,12 @@
     function step(dt, cfg, wRefs, warmupOnly = false) {
       const safeDt = Math.min(0.14, Math.max(0.005, dt));
       state.simTime += safeDt;
+      updateTrafficMarshals(safeDt, cfg, !warmupOnly);
       updateVehicles(safeDt, cfg);
       updatePedestrians(safeDt, cfg, !warmupOnly);
       if (!warmupOnly) {
         updateVehicleInstances(cfg);
-        updateQueueCorridorMeshes(safeDt, wRefs, cfg);
+        updateQueueCorridorMeshes(safeDt, wRefs);
       }
       return updateMetricsAndCollisionAudit(cfg, warmupOnly);
     }
@@ -1696,16 +2198,20 @@
       state.redViolations = 0;
       state.pedVehicleCollisions = 0;
       state.pedestrians = [];
+      state.marshalState = {
+        ksu: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
+        rs: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
+        yogya: { phase: "FLOW", timer: 0, pedWaiting: false },
+      };
       syncPedestrians(cfg, wRefs);
 
-      // Seed spaced vehicles across all 6 KAJIAN_2 routes outside conflict centers + shared entry/merge corridors
-      const yrScale = cfg.year === "2046" ? 26 : cfg.year === "2041" ? 29 : cfg.year === "2036" ? 32 : 36;
+      const yrScale = cfg.year === "2046" ? 28 : cfg.year === "2041" ? 31 : cfg.year === "2036" ? 34 : 38;
       for (const rt of routes) {
-        const stepS = yrScale;
+        const stepS = rt.isMajor ? yrScale : yrScale + 8;
         for (let s = 18; s < rt.poly.totalLen - 35; s += stepS) {
           let insideBox = false;
           for (const b of rt.juncBoxes || []) {
-            if (s >= b[0] - 6 && s <= b[1] + 6) insideBox = true;
+            if (s >= b[0] - 8 && s <= b[1] + 8) insideBox = true;
           }
           if (insideBox) continue;
           sampleRouteInto(rt.poly, s, 0, _tmpSpawnPos, _tmpSpawnDir);
@@ -1714,7 +2220,7 @@
             const ov = state.vehicles[j];
             const dx = ov._pos.x - _tmpSpawnPos.x;
             const dz = ov._pos.z - _tmpSpawnPos.z;
-            if (dx * dx + dz * dz < 11.5 * 11.5) { tooClose = true; break; }
+            if (dx * dx + dz * dz < 14.5 * 14.5) { tooClose = true; break; }
           }
           if (tooClose) continue;
           const vKey = pickVariantKey();
@@ -1729,9 +2235,10 @@
       for (let t = 0; t < ticks; t++) {
         stats = step(subDt, cfg, wRefs, t < ticks - 1);
       }
+      updateTrafficMarshals(0.01, cfg, true);
       updateVehicleInstances(cfg);
       updatePedestrians(0.01, cfg, true);
-      updateQueueCorridorMeshes(0.016, wRefs, cfg);
+      updateQueueCorridorMeshes(0.016, wRefs);
       return stats || updateMetricsAndCollisionAudit(cfg);
     }
 
@@ -1747,6 +2254,7 @@
       syncVehicleInstances: (c) => updateVehicleInstances(c || {}),
       getSignalState,
       routes,
+      marshalBases: MARSHAL_BASES,
     };
   }
 

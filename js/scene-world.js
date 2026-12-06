@@ -786,13 +786,15 @@
   /* ------------------------------------------------------------------------
      Build Complete 1:1 Google Maps Satellite + OSM 3D Corridor (Alt 0-3)
      ------------------------------------------------------------------------ */
-  function buildWorld(scene, geomData) {
+  function buildWorld(scene, geomData, hazardData = null) {
     const ksuXY = geomData?.titik_2_ksu || [-130.1, 12.6];
     const rsXY = geomData?.titik_1_raden_saleh || [126.7, -13.0];
     const yogyaPelicanXY = geomData?.yogya_pelican_xy || [-32.0, 7.8];
     const satExtent = Number(geomData?.satellite_extent_m || 520.0);
 
-    const toleCoords = geomData?.main_roads?.tole_iskandar || [[-420, 40], ksuXY, rsXY, [420, -180]];
+    const baseToleCoords = geomData?.main_roads?.tole_iskandar || [[-420, 40], ksuXY, rsXY, [420, -180]];
+    const extToleCoords = (hazardData?.tole_bridge_extension?.centerline || []).filter(([x, y]) => x > 416.2 || y < -223.5);
+    const toleCoords = [...baseToleCoords, ...extToleCoords];
     const ksuCoords = geomData?.main_roads?.ksu_parung_serab || [[-360, -210], ksuXY];
     const rsCoords = geomData?.main_roads?.raden_saleh || [[95, -360], rsXY];
 
@@ -802,12 +804,20 @@
     const sKsuOnTole = toleHelper.closestS(ksuXY[0], ksuXY[1]);
     const sRsOnTole = toleHelper.closestS(rsXY[0], rsXY[1]);
     const sYogyaOnTole = toleHelper.closestS(yogyaPelicanXY[0], yogyaPelicanXY[1]);
-    const roadChecker = buildRoadPolygonChecker(geomData?.unified_road_polygons || []);
+    const bridgeXY = hazardData?.tole_bridge_extension?.bridge_xy || [477.47, -256.71];
+    const sBridge = toleHelper.closestS(bridgeXY[0], bridgeXY[1]);
+    const allRoadPolys = [
+      ...(geomData?.unified_road_polygons || []),
+      ...(hazardData?.tole_bridge_extension?.asphalt_polygons || []),
+    ];
+    const roadChecker = buildRoadPolygonChecker(allRoadPolys);
 
     const refs = {
       ksuXY,
       rsXY,
       yogyaPelicanXY,
+      bridgeXY,
+      sBridge,
       toleHelper,
       ksuHelper,
       rsHelper,
@@ -830,6 +840,8 @@
       pjuConeMat: null,
       pjuBulbGlowMat: null,
       pjuPositions: [],
+      existingMarkingsGroup: new THREE.Group(),
+      upgradedMarkingsGroup: new THREE.Group(),
       centerSingleGroup: new THREE.Group(),
       centerDoubleYellowGroup: new THREE.Group(),
       ybjRhkGroup: new THREE.Group(),
@@ -849,6 +861,7 @@
       heatmapGroup: new THREE.Group(),
       vehicleGroup: new THREE.Group(),
       pedestrianGroup: new THREE.Group(),
+      marshalGroup: new THREE.Group(),
       hazardLayerGroup: new THREE.Group(),
       hazardFloodGroup: new THREE.Group(),
       hazardFloodMats: [],
@@ -861,6 +874,7 @@
       pedSignalByZebra: {},
       poleAuditCoords: [],
       zebraMeta: [],
+      existingYogyaZebra: null,
       labelAnchors: [],
       directionAnchors: [],
     };
@@ -878,7 +892,7 @@
 
     // 1. Base Ground + 1:1 Orthorectified Esri Satellite Basemap (Monotonic Depth Stack!)
     refs.groundMat = new THREE.MeshLambertMaterial({
-      color: 0x8ea38a,
+      color: 0x4d5f47,
       polygonOffset: true,
       polygonOffsetFactor: 2,
       polygonOffsetUnits: 2,
@@ -910,12 +924,12 @@
     scene.add(refs.gridHelper);
 
     const ring = new THREE.Mesh(
-      new THREE.RingGeometry(498.0, 500.5, 128),
+      new THREE.RingGeometry(498.5, 500.2, 128),
       new THREE.MeshBasicMaterial({
-        color: 0x0284c7,
+        color: 0x475569,
         side: THREE.DoubleSide,
         transparent: true,
-        opacity: 0.42,
+        opacity: 0.22,
         depthWrite: false,
         polygonOffset: true,
         polygonOffsetFactor: -0.5,
@@ -923,23 +937,28 @@
       })
     );
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.036;
+    ring.position.y = 0.034;
     ring.renderOrder = 1;
     scene.add(ring);
 
-    // 2. Sungai Sugutamu (Seamless Shapely unary_union polygons)
+    // 2. Sungai Sugutamu 1:1 Akurat (43-Vertex Shapefile + Smooth Channel)
+    refs.hazardWaterTex = makeWaterRippleTexture();
     const riverMat = new THREE.MeshStandardMaterial({
-      color: 0x1b6f8c,
-      roughness: 0.28,
-      metalness: 0.22,
+      map: refs.hazardWaterTex,
+      color: 0x389fc2,
+      roughness: 0.25,
+      metalness: 0.18,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -0.5,
       polygonOffsetUnits: -1,
     });
-    if (Array.isArray(geomData?.river_sugutamu_polygons) && geomData.river_sugutamu_polygons.length > 0) {
+    const riverPolys = (hazardData?.river_sugutamu_accurate?.polygons?.length)
+      ? hazardData.river_sugutamu_accurate.polygons
+      : (geomData?.river_sugutamu_polygons || []);
+    if (riverPolys.length > 0) {
       const rivMeshes = [];
-      geomData.river_sugutamu_polygons.forEach((pDict) => {
+      riverPolys.forEach((pDict) => {
         const rm = createUnifiedPolygonMesh(pDict, 0.045, riverMat, 0.04);
         if (rm) rivMeshes.push(rm);
       });
@@ -961,14 +980,14 @@
     refs.localRoadGroup.visible = false;
     scene.add(refs.localRoadGroup);
 
-    // 4. SEAMLESS UNIFIED 2/2-TT HOTMIX ASPHALT SURFACE (Preservasi AC-BC/AC-WC Nov-Des 2026)
+    // 4. SEAMLESS UNIFIED 2/2-TT HOTMIX ASPHALT SURFACE (Preservasi AC-BC/AC-WC Nov-Des 2026 + Jembatan Sugutamu)
     const texAsphalt = makeAsphaltSeamlessTexture();
     refs.asphaltMat = new THREE.MeshLambertMaterial({
       map: texAsphalt,
       side: THREE.DoubleSide,
     });
     const asphMeshes = [];
-    (geomData?.unified_road_polygons || []).forEach((pDict) => {
+    allRoadPolys.forEach((pDict) => {
       const m = createUnifiedPolygonMesh(pDict, 0.064, refs.asphaltMat, 0.07);
       if (m) asphMeshes.push(m);
     });
@@ -1001,6 +1020,95 @@
       polygonOffsetUnits: -2,
     });
 
+    // 4A-EXISTING (ALT-0 & ALT-1): Identical to Google Street View Jan-Feb 2024
+    const existMarkTmpGrp = new THREE.Group();
+    const existMarkBucket = [];
+    // Double solid white centerline in front of Mosta / Simpang Raden Saleh (broken at RS mouth)
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole - 58, sRsOnTole - 9, 0.14, 0.13, 0.077, markWhiteMat);
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole - 58, sRsOnTole - 9, -0.14, 0.13, 0.077, markWhiteMat);
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole + 9, sRsOnTole + 58, 0.14, 0.13, 0.077, markWhiteMat);
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole + 9, sRsOnTole + 58, -0.14, 0.13, 0.077, markWhiteMat);
+    // East S-curve Baiturrahman -> Sugutamu Bridge: white dashed -> solid centerline + edge lines
+    addDashedLineAlongHelper(existMarkBucket, toleHelper, sRsOnTole + 62, sRsOnTole + 210, 0, 3.2, 4.2, 0.14, 0.077);
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole + 210, toleHelper.totalLen - 6, 0, 0.14, 0.077, markWhiteMat);
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole + 62, toleHelper.totalLen - 4, 3.95, 0.15, 0.076, markWhiteMat);
+    addSolidLineAlongHelper(existMarkTmpGrp, toleHelper, sRsOnTole + 62, toleHelper.totalLen - 4, -3.95, 0.15, 0.076, markWhiteMat);
+    // White transverse rumble strips (pita penggaduh) on East S-curve
+    for (const sRumble of [sRsOnTole + 155, Math.max(sRsOnTole + 225, sBridge - 85)]) {
+      for (let k = -2; k <= 2; k++) {
+        const smp = toleHelper.sampleAtS(sRumble + k * 1.4);
+        existMarkBucket.push({ x: smp.pos.x, y: 0.080, z: smp.pos.z, rotY: rotYFromTangent(smp.dir.x, smp.dir.z), sx: 0.36, sz: 7.4 });
+      }
+    }
+    const mergedExistMark = mergeMeshesToSingle(existMarkTmpGrp.children.slice(), markWhiteMat, 2, false);
+    if (mergedExistMark) refs.existingMarkingsGroup.add(mergedExistMark);
+    flushPlaneBucket(refs.existingMarkingsGroup, existMarkBucket, markWhiteMat, 2);
+
+    // Yogya Depok west entrance bright existing zebra cross (Street View Jan 2024)
+    const yogyaWestS = Math.max(sKsuOnTole + 30, sYogyaOnTole - 23.0);
+    const ywSmp = toleHelper.sampleAtS(yogyaWestS);
+    const ywLeft = new THREE.Vector3(ywSmp.dir.z, 0, -ywSmp.dir.x);
+    const ywCurbA = ywSmp.pos.clone().addScaledVector(ywLeft, -4.35).setY(0.085);
+    const ywCurbB = ywSmp.pos.clone().addScaledVector(ywLeft, 4.35).setY(0.085);
+    const ywWaitA = ywSmp.pos.clone().addScaledVector(ywLeft, -5.85).setY(0.085);
+    const ywWaitB = ywSmp.pos.clone().addScaledVector(ywLeft, 5.85).setY(0.085);
+    const ywDirRoad = ywSmp.dir.clone().normalize();
+    const ywRotY = rotYFromTangent(ywDirRoad.x, ywDirRoad.z);
+    const ywBrightBucket = [];
+    for (let i = 0; i < 8; i++) {
+      const u = (i + 0.5) / 8 - 0.5;
+      const sp = ywSmp.pos.clone().addScaledVector(ywLeft, u * 7.6);
+      ywBrightBucket.push({ x: sp.x, y: 0.085, z: sp.z, rotY: ywRotY, sx: 2.8, sz: 0.50 });
+    }
+    flushPlaneBucket(refs.existingMarkingsGroup, ywBrightBucket, new THREE.MeshBasicMaterial({
+      color: 0xf8fafc, side: THREE.DoubleSide, transparent: true, opacity: 0.90,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    }), 4);
+    refs.existingYogyaZebra = {
+      id: "zebra_yogya_existing_west",
+      node: "yogya_existing",
+      axis: "midblock",
+      isPelicanMidblock: false,
+      center: ywSmp.pos.clone().setY(0.085),
+      dir: ywDirRoad,
+      along: ywLeft,
+      curbA: ywCurbA,
+      curbB: ywCurbB,
+      pA: ywWaitA,
+      pB: ywWaitB,
+      waitAY: 0.085,
+      waitBY: 0.085,
+      span: ywWaitA.distanceTo(ywWaitB),
+      halfWidth: 4.4,
+    };
+
+    // Faded existing zebra cross at 3 legs of Simpang KSU (Street View Jan 2024)
+    const ksuFadedBucket = [];
+    const existCrossings = Array.isArray(geomData?.pedestrian_crossings) ? geomData.pedestrian_crossings : [];
+    existCrossings.forEach((zc) => {
+      if (!String(zc.id || "").includes("_ksu_")) return;
+      const pA = pt(zc.curbA[0], zc.curbA[1], 0.085);
+      const pB = pt(zc.curbB[0], zc.curbB[1], 0.085);
+      const diff = new THREE.Vector3().subVectors(pB, pA);
+      const span = diff.length();
+      const alongZebra = diff.clone().normalize();
+      const perpRoad = new THREE.Vector3(-alongZebra.z, 0, alongZebra.x).normalize();
+      const center = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+      const zRotY = rotYFromTangent(perpRoad.x, perpRoad.z);
+      const numStripes = Math.max(4, Math.floor(span / 1.05));
+      for (let i = 0; i < numStripes; i++) {
+        const u = (i + 0.5) / numStripes - 0.5;
+        const sp = center.clone().addScaledVector(alongZebra, u * (span - 0.7));
+        ksuFadedBucket.push({ x: sp.x, y: 0.084, z: sp.z, rotY: zRotY, sx: zc.stripeWidth || 2.5, sz: 0.48 });
+      }
+    });
+    flushPlaneBucket(refs.existingMarkingsGroup, ksuFadedBucket, new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0, side: THREE.DoubleSide, transparent: true, opacity: 0.48,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    }), 4);
+    scene.add(refs.existingMarkingsGroup);
+
+    // 4B-UPGRADED (ALT-2 & ALT-3): Full PM 34/2014 Edges, Double Yellow Centerline, & Lane Arrows
     const edgeTmpGrp = new THREE.Group();
     const addEdgePair = (s0, s1) => {
       if (s1 <= s0 + 4) return;
@@ -1011,15 +1119,7 @@
     addEdgePair(sKsuOnTole + 14, sRsOnTole - 13);
     addEdgePair(sRsOnTole + 13, toleHelper.totalLen - 4);
     const mergedEdges = mergeMeshesToSingle(edgeTmpGrp.children.slice(), markWhiteMat, 2, false);
-    if (mergedEdges) scene.add(mergedEdges);
-
-    // Centerline Alt 0/1: dashed white (batched into 1 InstancedMesh!)
-    const whiteDashBucket = [];
-    addDashedLineAlongHelper(whiteDashBucket, toleHelper, 6, sKsuOnTole - 14, 0, 3.5, 4.5, 0.15, 0.077);
-    addDashedLineAlongHelper(whiteDashBucket, toleHelper, sKsuOnTole + 14, sRsOnTole - 13, 0, 3.5, 4.5, 0.15, 0.077);
-    addDashedLineAlongHelper(whiteDashBucket, toleHelper, sRsOnTole + 13, toleHelper.totalLen - 6, 0, 3.5, 4.5, 0.15, 0.077);
-    flushPlaneBucket(refs.centerSingleGroup, whiteDashBucket, markWhiteMat, 2);
-    scene.add(refs.centerSingleGroup);
+    if (mergedEdges) refs.upgradedMarkingsGroup.add(mergedEdges);
 
     // Centerline Alt 2/3: solid double yellow lines (PM 34/2014, 1 merged draw call!)
     const dblTmpGrp = new THREE.Group();
@@ -1030,9 +1130,9 @@
     addSolidLineAlongHelper(dblTmpGrp, ksuHelper, 8, ksuHelper.totalLen - 14, 0, 0.15, 0.077, markYellowMat);
     const mergedDbl = mergeMeshesToSingle(dblTmpGrp.children.slice(), markYellowMat, 2, false);
     if (mergedDbl) refs.centerDoubleYellowGroup.add(mergedDbl);
-    scene.add(refs.centerDoubleYellowGroup);
+    refs.upgradedMarkingsGroup.add(refs.centerDoubleYellowGroup);
 
-    // Pavement Lane Arrows (1 merged atlas draw call!)
+    // Pavement Lane Arrows (Alt 2/3 ONLY - 1 merged atlas draw call!)
     const arrowSpecs = [
       { helper: toleHelper, s: sKsuOnTole - 32, lat: 2.1, tile: 3, len: 4.4, wid: 1.9, y: 0.080 },
       { helper: toleHelper, s: sKsuOnTole + 32, lat: -2.1, tile: 4, len: 4.4, wid: 1.9, y: 0.080, reverse: true },
@@ -1042,7 +1142,8 @@
       { helper: rsHelper, s: rsHelper.totalLen - 26, lat: 1.4, tile: 2, len: 3.8, wid: 1.4, y: 0.080 },
     ];
     const pArrowsMesh = buildPavementArrowsMesh(arrowSpecs);
-    if (pArrowsMesh) scene.add(pArrowsMesh);
+    if (pArrowsMesh) refs.upgradedMarkingsGroup.add(pArrowsMesh);
+    scene.add(refs.upgradedMarkingsGroup);
 
     // Alt 1/2/3 No-Parking 25 m Red-Yellow Curb Lines (batched into 1 InstancedMesh!)
     const noParkBucket = [];
@@ -1134,9 +1235,9 @@
     pedLensDualGeo.rotateZ(Math.PI / 2);
     refs.warningFlashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
-    // Existing 2-aspect yellow flashing warning light pole on North curb in front of Yogya Depok
+    // Existing 2-aspect yellow flashing warning light pole on North curb at east exit of Yogya Depok (Street View Jan 2024)
     {
-      const yPoleSmp = toleHelper.sampleAtS(sYogyaOnTole + 3.0);
+      const yPoleSmp = toleHelper.sampleAtS(sYogyaOnTole + 6.0);
       const northV = new THREE.Vector3(yPoleSmp.dir.z, 0, -yPoleSmp.dir.x);
       const warnPos = nudgeOffRoad(yPoleSmp.pos.clone().addScaledVector(northV, 5.2), northV);
       refs.poleAuditCoords.push({ kind: "warning_light", id: "warn_yogya", x: warnPos.x, y: -warnPos.z });
@@ -1153,6 +1254,22 @@
       wGrp.position.set(warnPos.x, 0, warnPos.z);
       wGrp.rotation.y = rotYFromTangent(yPoleSmp.dir.x, yPoleSmp.dir.z);
       refs.existingSignsGroup.add(wGrp);
+    }
+
+    // Physical 3D Dishub CCTV Poles verified on Google Street View Jan 2024 (NE KSU & East Mosta)
+    for (const cPole of [
+      { id: "cctv_pole_ksu", xy: [-124.5, 18.2], outDir: new THREE.Vector3(0, 0, -1), oct: false },
+      { id: "cctv_pole_rs", xy: [131.5, -6.8], outDir: new THREE.Vector3(0, 0, -1), oct: true },
+    ]) {
+      const pPos = nudgeOffRoad(pt(cPole.xy[0], cPole.xy[1], 0), cPole.outDir);
+      refs.poleAuditCoords.push({ kind: "cctv_pole", id: cPole.id, x: pPos.x, y: -pPos.z });
+      const cpMat4 = makeGroupMatrix(pPos, 0);
+      staticLandmarkParts.push(
+        { geo: UNIT_BOX_GEO, sx: cPole.oct ? 0.22 : 0.16, sy: 6.8, sz: cPole.oct ? 0.22 : 0.16, y: 3.4, color: 0xcbd5e1, parentMatrix: cpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.12, sy: 0.12, sz: 0.85, y: 6.4, z: 0.42, color: 0x64748b, parentMatrix: cpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.28, sy: 0.24, sz: 0.42, y: 6.32, z: 0.85, color: 0xf8fafc, parentMatrix: cpMat4 },
+        { geo: UNIT_BOX_GEO, sx: 0.34, sy: 0.48, sz: 0.26, y: 2.6, z: -0.18, color: 0xe2e8f0, parentMatrix: cpMat4 }
+      );
     }
 
     const alt2StaticParts = [];
@@ -1310,10 +1427,22 @@
 
     const existStaticParts = [];
     addBatchedSigns(refs.existingSignsGroup, [
-      { kindId: "warn_ksu_w", helper: toleHelper, sPos: sKsuOnTole - 58, sideSign: 1, reverseDir: false },
+      { kindId: "warn_yogya_s", helper: toleHelper, sPos: yogyaWestS - 4, sideSign: -1, reverseDir: false },
       { kindId: "warn_rs_e1", helper: toleHelper, sPos: sRsOnTole + 56, sideSign: 1, reverseDir: true },
       { kindId: "warn_rs_e2", helper: toleHelper, sPos: sRsOnTole + 95, sideSign: 1, reverseDir: false },
     ], texWarnT, existStaticParts);
+    // Orange portable traffic cones at mouth of Jl. Raden Saleh & Mosta (Street View Jan 2024)
+    for (const [cxCone, cyCone] of [[121.0, -18.8], [133.2, -19.8], [123.5, -5.8]]) {
+      const cPos = nudgeOffRoad(pt(cxCone, cyCone, 0), new THREE.Vector3(0, 0, 1));
+      if (roadChecker.isClearWithMargin(cPos.x, -cPos.z, 0.15)) {
+        const cMat4 = makeGroupMatrix(cPos, 0);
+        existStaticParts.push(
+          { geo: UNIT_BOX_GEO, sx: 0.34, sy: 0.08, sz: 0.34, y: 0.04, color: 0x0f172a, parentMatrix: cMat4 },
+          { geo: UNIT_BOX_GEO, sx: 0.22, sy: 0.56, sz: 0.22, y: 0.36, color: 0xf97316, parentMatrix: cMat4 },
+          { geo: UNIT_BOX_GEO, sx: 0.23, sy: 0.12, sz: 0.23, y: 0.42, color: 0xf8fafc, parentMatrix: cMat4 }
+        );
+      }
+    }
     if (existStaticParts.length) refs.existingSignsGroup.add(mergeStaticPartsToMesh(existStaticParts, 0.65, 0.12));
 
     const mrllStaticParts = [];
@@ -1637,20 +1766,21 @@
     spbuSignGrp.rotation.y = spbuRotY;
     scene.add(spbuSignGrp);
 
-    // 6G. Jembatan & Pagar Pipa Sungai Sugutamu (Merged into staticLandmarkParts!)
-    const sBridge = toleHelper.closestS(421, -168);
-    for (let s = Math.max(20, sBridge - 24); s <= Math.min(toleHelper.totalLen - 8, sBridge + 24); s += 4.0) {
+    // 6G. Jembatan & Pagar Beton/Pipa Sungai Sugutamu Aktual di (+477.47, -256.71) (Street View Feb 2024!)
+    for (let s = Math.max(20, sBridge - 14); s <= Math.min(toleHelper.totalLen - 4, sBridge + 14); s += 3.5) {
       const smp = toleHelper.sampleAtS(s);
       const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
       const rot = rotYFromTangent(smp.dir.x, smp.dir.z);
       for (const side of [-1, 1]) {
-        const p = smp.pos.clone().addScaledVector(leftV, side * 4.85);
+        const rawP = smp.pos.clone().addScaledVector(leftV, side * 4.75);
+        const p = nudgeOffRoad(rawP, leftV.clone().multiplyScalar(side));
         const brM = makeGroupMatrix(new THREE.Vector3(p.x, 0, p.z), rot);
         staticLandmarkParts.push(
-          { geo: UNIT_BOX_GEO, sx: 4.1, sy: 0.36, sz: 0.42, y: 0.18, color: 0x94a3b8, parentMatrix: brM },
-          { geo: UNIT_BOX_GEO, sx: 0.12, sy: 1.05, sz: 0.12, y: 0.65, color: 0xe2e8f0, parentMatrix: brM },
-          { geo: UNIT_BOX_GEO, sx: 4.1, sy: 0.08, sz: 0.08, y: 1.12, color: 0xe2e8f0, parentMatrix: brM },
-          { geo: UNIT_BOX_GEO, sx: 4.1, sy: 0.06, sz: 0.06, y: 0.72, color: 0xe2e8f0, parentMatrix: brM }
+          { geo: UNIT_BOX_GEO, sx: 3.6, sy: 0.34, sz: 0.42, y: 0.17, color: 0x1e293b, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 3.6, sy: 0.16, sz: 0.44, y: 0.42, color: 0xfacc15, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 0.14, sy: 1.05, sz: 0.14, y: 0.65, color: 0xf8fafc, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 3.6, sy: 0.09, sz: 0.09, y: 1.12, color: 0xe2e8f0, parentMatrix: brM },
+          { geo: UNIT_BOX_GEO, sx: 3.6, sy: 0.06, sz: 0.06, y: 0.78, color: 0x94a3b8, parentMatrix: brM }
         );
       }
     }
@@ -1843,6 +1973,7 @@
       refs.heatmapGroup,
       refs.vehicleGroup,
       refs.pedestrianGroup,
+      refs.marshalGroup,
       refs.hazardLayerGroup,
       refs.hazardFloodGroup,
       refs.rainGroup
@@ -2054,7 +2185,7 @@
       { text: "Masjid Jami' Baiturrahman", pos: pt(192.1, -3.9, 7.8), tier: "main", kind: "landmark" },
       { text: "Masjid Jami' Al-Huda", pos: pt(-278.6, 81.1, 7.8), tier: "main", kind: "landmark" },
       { text: "SPBU Pertamina 34-16416", pos: pt(-228.7, -2.6, 6.8), tier: "main", kind: "landmark" },
-      { text: "Jembatan Sungai Sugutamu", pos: pt(422, -168, 5.2), tier: "main", kind: "landmark" },
+      { text: "Jembatan Sungai Sugutamu", pos: pt(bridgeXY[0], bridgeXY[1], 5.4), tier: "main", kind: "landmark" },
       { text: "Jl. Tole Iskandar (2/2-TT)", pos: pt(12, 6, 2.2), tier: "main", kind: "road" },
       { text: "Jl. Raya Parung Serab (KSU)", pos: pt(-225, -85, 2.2), tier: "main", kind: "road" },
       { text: "Jl. Raden Saleh", pos: pt(115, -135, 2.2), tier: "main", kind: "road" },
@@ -2067,7 +2198,7 @@
       { text: "Griya Asri Timur", pos: pt(89, 55, 2.2), tier: "detail", kind: "road" },
       { text: "Jl. Haji Bontong", pos: pt(200, -68, 2.2), tier: "detail", kind: "road" },
       { text: "Jl. Kp. Cikumpa", pos: pt(278, 52, 2.2), tier: "detail", kind: "road" },
-      { text: "Sungai Sugutamu", pos: pt(448, -155, 3.6), tier: "detail", kind: "landmark" },
+      { text: "Sungai Sugutamu", pos: pt(442, -152, 3.6), tier: "detail", kind: "landmark" },
     ];
 
     const dirWSmp = toleHelper.sampleAtS(Math.max(45, sKsuOnTole - 210));
@@ -2380,13 +2511,15 @@
 
     const fRatio = impact.floodDepthRatio || 0;
     refs.hazardFloodGroup.visible = fRatio > 0.02;
-    if (fRatio > 0.02 && refs.hazardWaterTex) {
-      refs.rainState.rippleOffset = (refs.rainState.rippleOffset + dt * (effective === "heavy" ? 0.42 : 0.22)) % 1.0;
+    if (refs.hazardWaterTex) {
+      refs.rainState.rippleOffset = (refs.rainState.rippleOffset + dt * (effective === "heavy" ? 0.42 : effective === "light" ? 0.22 : 0.08)) % 1.0;
       refs.hazardWaterTex.offset.set(refs.rainState.rippleOffset, refs.rainState.rippleOffset * 0.65);
-      for (let i = 0; i < refs.hazardFloodMats.length; i++) {
-        const entry = refs.hazardFloodMats[i];
-        entry.mat.opacity = Math.min(0.72, 0.14 + fRatio * 0.56);
-        entry.mesh.position.y = 0.114 + fRatio * 0.022;
+      if (fRatio > 0.02) {
+        for (let i = 0; i < refs.hazardFloodMats.length; i++) {
+          const entry = refs.hazardFloodMats[i];
+          entry.mat.opacity = Math.min(0.72, 0.14 + fRatio * 0.56);
+          entry.mesh.position.y = 0.114 + fRatio * 0.022;
+        }
       }
     }
 
@@ -2486,7 +2619,7 @@
       sunLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xfffaf0); sunLight.intensity = isHeavy ? 0.38 : isLight ? 0.64 : 0.92; sunLight.position.set(170, 250, 130);
       hemiLight.color.setHex(isHeavy ? 0x94a3b8 : 0xf0f7ff); hemiLight.groundColor.setHex(0x526152); hemiLight.intensity = isHeavy ? 0.46 : 0.64;
       ambientLight.color.setHex(isHeavy ? 0xcbd5e1 : 0xffffff); ambientLight.intensity = isHeavy ? 0.30 : 0.32;
-      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(isHeavy ? 0x66786a : isLight ? 0x7c907c : 0x8ea38a);
+      if (worldRefs.groundMat) worldRefs.groundMat.color.setHex(isHeavy ? 0x435144 : isLight ? 0x4a5b48 : 0x4d5f47);
       if (worldRefs.pjuLampMat) worldRefs.pjuLampMat.color.setHex(isHeavy ? 0xfef3c7 : 0xe2e8f0);
       if (worldRefs.pjuGlowGroup) worldRefs.pjuGlowGroup.visible = isHeavy;
       if (worldRefs.nightBuildingsGroup) worldRefs.nightBuildingsGroup.visible = isHeavy;
@@ -2502,11 +2635,18 @@
   function updateRoadMarkingStyle(worldRefs, scenario) {
     const isUpgraded = scenario === "alt2" || scenario === "alt3";
     const hasMrll = scenario !== "alt0";
+    if (worldRefs.existingMarkingsGroup) worldRefs.existingMarkingsGroup.visible = !isUpgraded;
+    if (worldRefs.upgradedMarkingsGroup) worldRefs.upgradedMarkingsGroup.visible = isUpgraded;
     worldRefs.centerSingleGroup.visible = !isUpgraded;
     worldRefs.centerDoubleYellowGroup.visible = isUpgraded;
     worldRefs.ybjRhkGroup.visible = isUpgraded;
     worldRefs.noParkingGroup.visible = hasMrll;
     worldRefs.mrllSignsGroup.visible = hasMrll;
+    worldRefs.existingSignsGroup.visible = !isUpgraded;
+    worldRefs.laybyGroup.visible = hasMrll;
+    worldRefs.islandsGroup.visible = isUpgraded;
+    worldRefs.wideningGroup.visible = scenario === "alt3";
+    worldRefs.signalGroup.visible = isUpgraded;
     worldRefs.alt2CrossingInfraGroup.visible = isUpgraded;
     worldRefs.pelicanGroup.visible = isUpgraded;
   }

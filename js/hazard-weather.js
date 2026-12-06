@@ -179,69 +179,166 @@
     return state.hazardData;
   }
 
+  function resolveEffectiveWeather(weatherMode = "clear") {
+    if (weatherMode === "live") {
+      return state.liveWeather?.suggestedWeatherMode || "clear";
+    }
+    return weatherMode || "clear";
+  }
+
   function hasDrainUpgrade(scenario) {
     return scenario === "alt2" || scenario === "alt3";
   }
 
   function getWeatherFactor(weatherMode = "clear") {
-    if (weatherMode === "heavy") return 0.72;
-    if (weatherMode === "light") return 0.88;
+    const eff = resolveEffectiveWeather(weatherMode);
+    if (eff === "heavy") return 0.72;
+    if (eff === "light") return 0.88;
     return 1.0;
   }
 
-  function describeFloodImpact(zoneId, weatherMode = "clear", scenario = "alt2") {
+  function getZoneActiveMetrics(zoneOrId, weatherMode = "clear", scenario = "alt2") {
+    const eff = resolveEffectiveWeather(weatherMode);
     const upgraded = hasDrainUpgrade(scenario);
-    if (zoneId === "GEN_01") {
-      if (weatherMode === "clear") return "Kering normal (0 cm); potensi limpasan tepi di segmen KSU - Yogya Depok saat hujan sore.";
-      if (weatherMode === "light") {
-        return upgraded
-          ? "Genangan tipis < 4 cm (saluran U-Ditch 30x40 HD sisi utara-selatan mengalirkan limpasan)."
-          : "Genangan tepi 6-12 cm sepanjang tepi Jl. Tole Iskandar (hambatan samping & perlambatan ~14%).";
+    const zId = typeof zoneOrId === "string" ? zoneOrId : zoneOrId?.id;
+    const zObj = typeof zoneOrId === "object" && zoneOrId
+      ? zoneOrId
+      : (state.hazardData?.zones || []).find((x) => x.id === zId) || (state.hazardData?.evacuation_anchor?.id === zId ? state.hazardData.evacuation_anchor : null);
+    const areaM2 = Number(zObj?.luas_m2 || 0);
+    const areaTxt = areaM2 > 0 ? `${areaM2.toLocaleString("id-ID", { maximumFractionDigits: 1 })} m2` : "Koridor 460 m";
+
+    if (zId === "GEN_01") {
+      const maxPot = zObj?.kedalaman || "10-20 cm";
+      if (eff === "clear") {
+        return {
+          activeDepth: "0 cm (Kering)",
+          maxPotential: maxPot,
+          areaM2,
+          areaTxt,
+          speedImpact: "100% kecepatan bebas",
+          statusText: `Kering 0 cm (Potensi hujan deras: ${maxPot}) | Luas zona: ${areaTxt}`,
+        };
       }
-      return upgraded
-        ? "Terkendali 5-10 cm berkat U-Ditch 30x40 HD ganda (kecepatan terjaga ~86%)."
-        : "Genangan 10-20 cm pada segmen penghubung KSU - Yogya Depok; kecepatan kendaraan turun ~28%.";
-    }
-    if (zoneId === "GEN_02") {
-      if (weatherMode === "clear") return "Kering normal (0 cm); cekungan mulut Simpang Raden Saleh perlu perawatan inlet berkala.";
-      if (weatherMode === "light") {
-        return upgraded
-          ? "Terserap inlet baru tiap 10-15 m (< 5 cm), belok Raden Saleh tetap lancar."
-          : "Genangan 8-15 cm di mulut Simpang Raden Saleh & tikungan timur (antrean melambat ~18%).";
+      if (eff === "light") {
+        const d = upgraded ? "2-4 cm (Terkendali)" : "6-12 cm";
+        const spd = upgraded ? "95% arus normal" : "86% (-14% perlambatan)";
+        return {
+          activeDepth: d,
+          maxPotential: maxPot,
+          areaM2,
+          areaTxt,
+          speedImpact: spd,
+          statusText: upgraded
+            ? `Genangan ${d} via U-Ditch 30x40 HD | Luas: ${areaTxt}`
+            : `Genangan ${d} tepi koridor KSU-Yogya | Luas: ${areaTxt} (${spd})`,
+        };
       }
-      return upgraded
-        ? "Limpasan dialirkan cepat ke outfall Sungai Sugutamu (sisa genangan 6-12 cm)."
-        : "Genangan kritis 15-25 cm pada mulut Simpang Raden Saleh & cekungan timur; kecepatan turun ~34%.";
+      const d = upgraded ? "4-8 cm (Terkendali)" : "10-20 cm";
+      const spd = upgraded ? "88% arus terkendali" : "72% (-28% perlambatan)";
+      return {
+        activeDepth: d,
+        maxPotential: maxPot,
+        areaM2,
+        areaTxt,
+        speedImpact: spd,
+        statusText: upgraded
+          ? `Genangan ${d} dialirkan U-Ditch 30x40 HD | Luas: ${areaTxt}`
+          : `Genangan kritis ${d} | Luas tergenang: ${areaTxt} (${spd})`,
+      };
     }
-    if (zoneId === "GEN_03") {
-      if (weatherMode === "heavy") return "Debit badan air Sungai Sugutamu meningkat; sempadan & outfall timur bekerja menampung limpasan koridor.";
-      return "Koridor sempadan hidrologi & badan air penerima Sungai Sugutamu (~320-380 m timur Simpang Raden Saleh).";
+
+    if (zId === "GEN_02") {
+      const maxPot = zObj?.kedalaman || "15-25 cm";
+      if (eff === "clear") {
+        return {
+          activeDepth: "0 cm (Kering)",
+          maxPotential: maxPot,
+          areaM2,
+          areaTxt,
+          speedImpact: "100% kecepatan bebas",
+          statusText: `Kering 0 cm (Potensi hujan deras: ${maxPot}) | Luas zona: ${areaTxt}`,
+        };
+      }
+      if (eff === "light") {
+        const d = upgraded ? "2-5 cm (Terkendali)" : "8-15 cm";
+        const spd = upgraded ? "94% arus normal" : "82% (-18% perlambatan)";
+        return {
+          activeDepth: d,
+          maxPotential: maxPot,
+          areaM2,
+          areaTxt,
+          speedImpact: spd,
+          statusText: upgraded
+            ? `Genangan ${d} terserap inlet tiap 10-15 m | Luas: ${areaTxt}`
+            : `Genangan ${d} mulut R. Saleh & tikungan timur | Luas: ${areaTxt} (${spd})`,
+        };
+      }
+      const d = upgraded ? "5-10 cm (Terkendali)" : "15-25 cm";
+      const spd = upgraded ? "85% arus terkendali" : "66% (-34% perlambatan)";
+      return {
+        activeDepth: d,
+        maxPotential: maxPot,
+        areaM2,
+        areaTxt,
+        speedImpact: spd,
+        statusText: upgraded
+          ? `Genangan ${d} menuju outfall Sugutamu | Luas: ${areaTxt}`
+          : `Genangan kritis ${d} mulut R. Saleh | Luas tergenang: ${areaTxt} (${spd})`,
+      };
     }
-    return "Koridor selatan Jl. Raden Saleh menuju RS Hasanah Graha Afiah (~460 m) & SMAN 3 Depok (~445 m).";
+
+    if (zId === "GEN_03") {
+      const maxPot = zObj?.kedalaman || "Muka Air +0,4 s.d. +1,2 m (Sempadan 15 m)";
+      const d = eff === "heavy" ? "Muka Air +0,8 s.d. +1,2 m" : eff === "light" ? "Muka Air +0,2 s.d. +0,5 m" : "Normal (+0,0 m)";
+      return {
+        activeDepth: d,
+        maxPotential: maxPot,
+        areaM2,
+        areaTxt,
+        speedImpact: "Badan air penerima & sempadan 15 m",
+        statusText: `Sempadan 15 m Sugutamu · ${d} | Luas zona: ${areaTxt}`,
+      };
+    }
+
+    return {
+      activeDepth: "Akses Darurat 460 m",
+      maxPotential: "Prioritas Evakuasi Medis",
+      areaM2: 0,
+      areaTxt: "Koridor Jl. Raden Saleh",
+      speedImpact: "Akses RS Hasanah Graha Afiah & SMAN 3",
+      statusText: "Koridor selatan Jl. Raden Saleh menuju RS Hasanah Graha Afiah (~460 m) & SMAN 3 Depok (~445 m).",
+    };
+  }
+
+  function describeFloodImpact(zoneId, weatherMode = "clear", scenario = "alt2") {
+    return getZoneActiveMetrics(zoneId, weatherMode, scenario).statusText;
   }
 
   function getSimulationEnvironment(weatherMode = "clear", scenario = "alt2") {
-    const speedFactor = getWeatherFactor(weatherMode);
+    const eff = resolveEffectiveWeather(weatherMode);
+    const speedFactor = getWeatherFactor(eff);
     const upgraded = hasDrainUpgrade(scenario);
     const zones = [];
-    if (weatherMode === "light" || weatherMode === "heavy") {
+    if (eff === "light" || eff === "heavy") {
+      const z1 = (state.hazardData?.zones || []).find((z) => z.id === "GEN_01");
+      const z2 = (state.hazardData?.zones || []).find((z) => z.id === "GEN_02");
       zones.push({
         id: "GEN_01",
-        x: -65.0,
-        y: 8.0,
-        radius: 26.0,
-        speedMul: upgraded ? (weatherMode === "heavy" ? 0.88 : 0.95) : (weatherMode === "heavy" ? 0.72 : 0.86),
+        x: z1?.anchor_xy?.[0] ?? -52.0,
+        y: z1?.anchor_xy?.[1] ?? 9.0,
+        radius: 36.0,
+        speedMul: upgraded ? (eff === "heavy" ? 0.88 : 0.95) : (eff === "heavy" ? 0.72 : 0.86),
       });
       zones.push({
         id: "GEN_02",
-        x: 130.0,
-        y: -14.0,
-        radius: 28.0,
-        speedMul: upgraded ? (weatherMode === "heavy" ? 0.85 : 0.94) : (weatherMode === "heavy" ? 0.66 : 0.82),
+        x: z2?.anchor_xy?.[0] ?? 135.8,
+        y: z2?.anchor_xy?.[1] ?? -16.4,
+        radius: 38.0,
+        speedMul: upgraded ? (eff === "heavy" ? 0.85 : 0.94) : (eff === "heavy" ? 0.66 : 0.82),
       });
     }
     return {
-      weatherMode,
+      weatherMode: eff,
       speedFactor,
       hasDrainUpgrade: upgraded,
       hazardZones: zones,
@@ -249,12 +346,12 @@
   }
 
   function getRainTrafficImpact(weatherMode = "clear", scenario = "alt2") {
-    let eff = weatherMode;
-    if (weatherMode === "live") {
-      eff = state.liveWeather?.suggestedWeatherMode || "clear";
-    }
+    const eff = resolveEffectiveWeather(weatherMode);
     const upgraded = hasDrainUpgrade(scenario);
     const factor = getWeatherFactor(eff);
+    const z1Area = Number((state.hazardData?.zones || []).find((z) => z.id === "GEN_01")?.luas_m2 || 1798.3);
+    const z2Area = Number((state.hazardData?.zones || []).find((z) => z.id === "GEN_02")?.luas_m2 || 1698.5);
+    const totalRoadAreaTxt = `${Math.round(z1Area + z2Area).toLocaleString("id-ID")} m2`;
     if (eff === "heavy") {
       return {
         mode: "heavy",
@@ -263,8 +360,8 @@
         hasDrainUpgrade: upgraded,
         floodDepthRatio: upgraded ? 0.36 : 0.92,
         depthText: upgraded
-          ? "Terkendali (5-12 cm) via U-Ditch 30x40 HD & Inlet Outfall Sugutamu"
-          : "Genangan 10-25 cm (GEN_01 KSU & GEN_02 Raden Saleh, kecepatan turun 28%)",
+          ? `Terkendali 4-10 cm (luas ${totalRoadAreaTxt}) via U-Ditch 30x40 HD & Inlet Outfall Sugutamu`
+          : `Genangan 10-25 cm (luas ${totalRoadAreaTxt} di GEN_01 & GEN_02, kecepatan turun 28-34%)`,
       };
     }
     if (eff === "light") {
@@ -275,8 +372,8 @@
         hasDrainUpgrade: upgraded,
         floodDepthRatio: upgraded ? 0.12 : 0.38,
         depthText: upgraded
-          ? "Basah terkendali (< 4 cm), saluran baru mengalirkan limpasan"
-          : "Genangan tepi 5-12 cm (hambatan samping tepi Jl. Tole Iskandar)",
+          ? `Basah terkendali 2-5 cm (luas ${totalRoadAreaTxt}), saluran baru mengalirkan limpasan`
+          : `Genangan tepi 6-15 cm (luas ${totalRoadAreaTxt}, perlambatan tepi Jl. Tole Iskandar 14-18%)`,
       };
     }
     return {
@@ -285,7 +382,7 @@
       speedFactor: 1.0,
       hasDrainUpgrade: upgraded,
       floodDepthRatio: 0,
-      depthText: "Jalan Kering Normal (100% kecepatan bebas)",
+      depthText: "Jalan Kering Normal 0 cm (100% kecepatan bebas)",
     };
   }
 
@@ -314,9 +411,11 @@
     loadHazardJson,
     loadDisasterData: loadHazardJson,
     fetchAllLiveFeeds,
+    resolveEffectiveWeather,
     hasDrainUpgrade,
     getWeatherFactor,
     getRainTrafficImpact,
+    getZoneActiveMetrics,
     describeFloodImpact,
     getSimulationEnvironment,
   };

@@ -113,6 +113,41 @@
     "CSV": { full: "Comma-Separated Values", desc: "Format berkas tabel teks terbuka untuk olah data Excel atau analisis statistik." },
     "JSON": { full: "JavaScript Object Notation", desc: "Format berkas pertukaran data terstruktur standar web dan basis data SSOT." },
     "YOLO": { full: "You Only Look Once (Deteksi Objek Vision)", desc: "Model visi komputer opsional untuk mencacah 5 golongan kendaraan secara otomatis dari rekaman video." },
+    "ALT-0": { full: "Alternatif 0 (Eksisting Tanpa Penanganan)", desc: "Kondisi eksisting Simpang Ganda Jl. Tole Iskandar - KSU - Raden Saleh tanpa APILL, dengan pengaturan Juru Parkir pada 3 titik padat dan hambatan samping tinggi (75%)." },
+    "ALT-1": { full: "Alternatif 1 (MRLL & Teluk Halte)", desc: "Penataan Manajemen & Rekayasa Lalu Lintas (MRLL) berupa rambu larangan parkir 25 m, 2 Teluk Halte, dan marka pendukung tanpa pembebasan lahan (investasi Rp1,26 M, 2 Juru Parkir simpang)." },
+    "ALT-2": { full: "Alternatif 2 (Rekomendasi ATCS Green Wave + Kanalisasi)", desc: "Paket Rekomendasi optimal tanpa pembebasan lahan (0 m2, Rp3,42 M): APILL ATCS Green Wave S=80d offset 22d, kanalisasi RHK/YBJ, Pelican Yogya Depok, & drainase U-Ditch (BCR 3,41; MCA 4,51)." },
+    "ALT-3": { full: "Alternatif 3 (Paket ALT-2 + Pelebaran Mayor)", desc: "Perluasan geometrik 4/2-T bermedian yang memerlukan pembebasan lahan CBD 1.450 m2 senilai Rp15,23 M (total Rp20,32 M; NPV -Rp4,09 M / Tidak Layak Ekonomi)." },
+    "KSU": { full: "Jl. Kemakmuran Sukmajaya Utama (Simpang KSU / Titik 2)", desc: "Kaki simpang minor arah Selatan menuju Parung Serab / Grand Depok City (jarak 261,99 m di sebelah Barat Simpang Raden Saleh)." },
+    "RS": { full: "Jl. Raden Saleh (Simpang Raden Saleh / Titik 1)", desc: "Kaki simpang minor arah Selatan menuju Studio Alam / RS Hasanah Graha Afiah tepat di depan Mosta Furniture." },
+    "kend/jam": { full: "Kendaraan per Jam", desc: "Satuan volume arus lalu lintas fisik seluruh golongan kendaraan yang melintas selama 1 jam." },
+    "kend/j": { full: "Kendaraan per Jam", desc: "Singkatan volume arus lalu lintas fisik per jam (kendaraan/jam)." },
+    "smp/j": { full: "Satuan Mobil Penumpang per Jam", desc: "Singkatan arus lalu lintas ekuivalen mobil penumpang per jam sesuai PKJI 2023." },
+    "det": { full: "Detik", desc: "Satuan durasi waktu tundaan simpang atau fase sinyal APILL." },
+    "dtk": { full: "Detik", desc: "Singkatan satuan durasi waktu dalam detik." },
+    "F1": { full: "Fase 1 (Koridor Mayor Jl. Tole Iskandar)", desc: "Fase sinyal hijau untuk arus utama Barat-Timur Jl. Tole Iskandar pada skenario APILL ALT-2 dan ALT-3." },
+    "F2": { full: "Fase 2 (Pendekat Minor Jl. KSU & Jl. Raden Saleh)", desc: "Fase sinyal hijau untuk arus keluar dari kaki minor Jl. KSU / Parung Serab dan Jl. Raden Saleh." },
+    "Lost": { full: "Waktu Hilang (Lost Time / Intergreen)", desc: "Total waktu kuning dan All-Red pengosongan antar-fase simpang (total 10 detik per siklus pada ALT-2/3)." },
+    "Offset": { full: "Beda Fase Koordinasi (Green Wave)", desc: "Selisih waktu penyalaan hijau antara Simpang KSU dan Simpang Raden Saleh (22 detik pada arah Timur) agar peleton lolos segmen 261,99 m." },
+    "HD": { full: "Heavy Duty (Mutu Beban Berat)", desc: "Spesifikasi struktur beton pracetak U-Ditch bertulang untuk beban lalu lintas kendaraan berat tepi jalan." },
+    "GEN_01": { full: "Zona Genangan 01 (Koridor KSU - Yogya Depok)", desc: "Cekungan permukaan jalan Jl. Tole Iskandar antara Simpang KSU dan depan Yogya Depok seluas 1.798,3 m2 (potensi genangan 10-20 cm saat hujan deras sebelum U-Ditch ALT-2/3)." },
+    "GEN_02": { full: "Zona Genangan 02 (Mulut Simpang Raden Saleh / Mosta)", desc: "Area konflik elevasi mulut Jl. Raden Saleh - Mosta Furniture seluas 1.698,5 m2 (potensi limpasan 15-25 cm saat hujan lebat sebelum inlet & U-Ditch ALT-2/3)." },
+    "GEN_03": { full: "Zona Sempadan Banjir Sungai Sugutamu", desc: "Koridor sempadan 15 m kanan-kiri Sungai Sugutamu (43 titik koordinat akurat di sisi Jembatan Sugutamu) seluas 29.224,4 m2 (Permen PUPR 28/2015)." },
+    "EVAC_MED": { full: "Koridor Akses Evakuasi Medis RS HGA", desc: "Jalur akses tanggap darurat menuju RS Hasanah Graha Afiah melalui Jl. Raden Saleh yang wajib bebas penguncian antrean." },
+    "adm4": { full: "Kode Wilayah Administrasi Tingkat IV (Kelurahan)", desc: "Kode wilayah referensi prakiraan cuaca BMKG untuk Kelurahan Sukmajaya (32.76.05.1001, Kota Depok)." },
+    "RTSP": { full: "Real Time Streaming Protocol", desc: "Protokol aliran video kamera IP CCTV lapangan menuju server NVR Dishub Depok sebelum ditranskode ke HLS." },
+    "T-junction": { full: "Simpang Tiga Berbentuk Huruf T", desc: "Geometri pertemuan satu jalan minor tegak lurus ke jalan mayor (Simpang KSU dan Simpang Raden Saleh pada Jl. Tole Iskandar)." },
+    "midblock": { full: "Penyeberangan di Tengah Ruas Jalan", desc: "Fasilitas penyeberangan pejalan kaki yang ditempatkan di segmen jalan antar-simpang (depan Yogya Depok)." },
+    "tactile": { full: "Ubin Pemandu Disabilitas (Guiding Block)", desc: "Ubin bertekstur kuning standar aksesibilitas pejalan kaki/tunanetra pada area tunggu Pelican Crossing ALT-2 dan ALT-3." },
+    "outfall": { full: "Titik Pembuangan Akhir Drainase", desc: "Muara saluran drainase tepi jalan yang mengalirkan air hujan menuju Sungai Sugutamu di sisi timur." },
+    "warning light": { full: "Lampu Isyarat Peringatan Kuning Berkedip", desc: "Rambu lampu 2-aspek kuning berkedip di pintu keluar timur Yogya Depok untuk kewaspadaan pengemudi pada kondisi eksisting ALT-0." },
+    "hotmix": { full: "Perkerasan Aspal Campuran Panas (AC-BC / AC-WC)", desc: "Lapisan perkerasan aspal baru berwarna hitam seragam hasil preservasi Jl. Tole Iskandar Nov-Des 2026." },
+    "kanalisasi": { full: "Pemisahan Alur & Lajur Lalu Lintas", desc: "Penataan lajur lalu lintas, marka garis ganda, YBJ, RHK, dan teluk halte agar konflik belok dan hambatan samping terkendali." },
+    "sempadan": { full: "Garis Sempadan Sungai", desc: "Zona penyangga 15 m di kanan-kiri alur Sungai Sugutamu yang dilindungi Permen PUPR No. 28/PRT/M/2015." },
+    "ngetem": { full: "Angkutan Umum Berhenti Lama Menunggu Penumpang", desc: "Aktivitas angkot berhenti di tepi jalan (depan Yogya Depok / mulut KSU) yang menyita lebar efektif lajur 2/2-TT." },
+    "Juru Parkir": { full: "Petugas Pengatur Arus Informal (Pak Ogah)", desc: "Relawan pengatur lalu lintas lapangan pada simpang tak bersinyal (3 titik pada ALT-0: KSU, Raden Saleh, & Yogya Depok; 2 titik pada ALT-1)." },
+    "Pak Ogah": { full: "Juru Parkir Pengatur Lalu Lintas Informal", desc: "Petugas lapangan tak berseragam yang menghentikan sementara arus mayor untuk memberi celah kendaraan belok & penyeberang pada ALT-0/1." },
+    "rumble strips": { full: "Pita Penggaduh Melintang Jalan", desc: "Marka garis melintang timbul berwarna putih menjelang tikungan S Masjid Baiturrahman arah Jembatan Sugutamu untuk menurunkan kecepatan." },
+    "Lay-By": { full: "Teluk Pemberhentian Bus / Angkot", desc: "Kantong berhenti di luar lajur lalu lintas utama agar aktivitas naik-turun penumpang tidak menghambat arus Jl. Tole Iskandar." },
   };
 
   /* ------------------------------------------------------------------------
@@ -194,16 +229,17 @@
 
   function resolveAbbrRefKey(abbr) {
     const t = String(abbr || "").trim();
-    if (["FPS", "CSV", "JSON", "YOLO", "UTM", "WGS84", "CBD", "FS", "DED", "APBD", "O&M", "PV", "HLS", "NVR"].includes(t)) return null;
+    if (["FPS", "CSV", "JSON", "YOLO", "UTM", "WGS84", "CBD", "FS", "DED", "APBD", "O&M", "PV", "HLS", "NVR", "RTSP", "det", "dtk", "Juru Parkir", "Pak Ogah"].includes(t)) return null;
     if (t === "OSM") return "osm";
-    if (["PKJI", "DJ", "V/C", "SMP", "smp", "EMP", "WH", "TLL", "TG", "PA", "VB", "VBD", "VBL", "FVBHS", "FHS", "FUK", "KHS", "PED", "PSV", "EEV", "SMV", "2/2-TT", "4/2-T", "BKi", "BKa", "SM", "MP", "MPV", "AU", "MPU", "KB", "Spillback", "spillback", "Headway", "Throughput"].includes(t)) return "pkji2023";
-    if (["LOS", "MRLL", "Without Project", "With Project"].includes(t)) return "pm96";
-    if (["APILL", "ATCS", "All-Red", "PELICAN", "Pelican", "Green Wave"].includes(t)) return "pm49";
+    if (["PKJI", "DJ", "V/C", "SMP", "smp", "smp/j", "EMP", "WH", "TLL", "TG", "PA", "VB", "VBD", "VBL", "FVBHS", "FHS", "FUK", "KHS", "PED", "PSV", "EEV", "SMV", "2/2-TT", "4/2-T", "BKi", "BKa", "SM", "MP", "MPV", "AU", "MPU", "KB", "Spillback", "spillback", "Headway", "Throughput", "kend/j", "kend/jam", "KSU", "RS", "T-junction", "ngetem"].includes(t)) return "pkji2023";
+    if (["LOS", "MRLL", "Without Project", "With Project", "ALT-0", "ALT-1", "ALT-2", "ALT-3", "kanalisasi"].includes(t)) return "pm96";
+    if (["APILL", "ATCS", "All-Red", "PELICAN", "Pelican", "Green Wave", "F1", "F2", "Lost", "Offset", "midblock"].includes(t)) return "pm49";
     if (["RPPJ", "RHK", "YBJ", "PV2"].includes(t)) return "pm34";
+    if (["warning light", "rumble strips"].includes(t)) return "pm13";
     if (t === "PJU") return "pm47_2023";
     if (t === "SMKK") return "pupr10_2021";
-    if (["Teluk Halte", "Rumija", "Bottleneck"].includes(t)) return "pdgj2021";
-    if (["AC-BC", "AC-WC"].includes(t)) return "pupr5_2023";
+    if (["Teluk Halte", "Lay-By", "Rumija", "Bottleneck", "tactile"].includes(t)) return "pdgj2021";
+    if (["AC-BC", "AC-WC", "hotmix", "HD"].includes(t)) return "pupr5_2023";
     if (["Pd T-19-2005-B", "NPV", "BCR", "IRR", "EIRR", "SDR"].includes(t)) return "pdt19";
     if (["Pd T-15-2005-B", "BOK"].includes(t)) return "pdt15";
     if (t === "VOT") return "umkDepok";
@@ -211,12 +247,12 @@
     if (["SSOT", "MCA", "LHR", "TC", "Biskita"].includes(t)) return "pedomanFs2026";
     if (["PTV VISSIM", "VISSIM", "Wiedemann-74"].includes(t)) return "ptvVissim";
     if (t === "GEH") return "tagM31";
-    if (t === "BMKG") return "bmkg_depok";
+    if (["BMKG", "adm4"].includes(t)) return "bmkg_depok";
     if (["BNPB", "InaRISK"].includes(t)) return "inarisk_bnpb";
-    if (t === "BPBD") return "bpbd_depok";
+    if (["BPBD", "GEN_01", "GEN_02", "EVAC_MED"].includes(t)) return "bpbd_depok";
     if (t === "GloFAS") return "glofas";
     if (t === "CCTV") return "dishub_depok";
-    if (["U-Ditch", "Inlet"].includes(t)) return "pupr28_2015";
+    if (["U-Ditch", "Inlet", "GEN_03", "outfall", "sempadan"].includes(t)) return "pupr28_2015";
     return null;
   }
 
@@ -592,13 +628,13 @@
     },
     {
       target: "#tourTargetToolbar",
-      title: "Skenario Alt 0-3, Tahun 2026-2046 & Mode Malam",
-      body: "Bandingkan 4 skenario (Alt 0 Eksisting, Alt 1 MRLL, Alt 2 Rekomendasi ATCS Green Wave, Alt 3 Pelebaran + Lahan) lengkap proyeksi +20 Tahun (2026-2046), cuaca hujan, dan pencahayaan malam PJU LED.",
+      title: "Skenario ALT-0 s.d. ALT-3, Tahun 2026-2046 & Mode Malam",
+      body: "Bandingkan 4 skenario (ALT-0 Eksisting Tak Bersinyal sebagai default, ALT-1 MRLL, ALT-2 Rekomendasi ATCS Green Wave, ALT-3 Pelebaran + Lahan) lengkap proyeksi +20 Tahun (2026-2046), cuaca hujan, dan pencahayaan malam PJU LED.",
     },
     {
       target: "#scenarioSpotlightCard",
       title: "Kartu Ringkasan & Titik Intervensi",
-      body: "Kartu kiri atas merangkum kondisi aktual segmen penghubung 261,99 m, penanganan skenario aktif, dan perbandingan terukur vs Alt 0. Arahkan kursor pada angka bergaris bawah untuk rumus & rujukan resminya.",
+      body: "Kartu kiri atas merangkum kondisi aktual segmen penghubung 261,99 m, penanganan skenario aktif, dan perbandingan terukur vs ALT-0. Arahkan kursor pada angka bergaris bawah untuk rumus & rujukan resminya.",
     },
     {
       target: "#tourTargetCamera",
@@ -612,8 +648,8 @@
     },
     {
       target: "#tourTargetApill",
-      title: "Kontrol APILL Green Wave 80d & Pelican",
-      body: "Atur waktu siklus (S=80d), durasi hijau Mayor Jl. Tole Iskandar (42d), offset 22 detik ke Raden Saleh, serta proteksi pejalan kaki Pelican 5d agar penyeberangan aman 100%.",
+      title: "Kontrol APILL & Juru Parkir per Skenario",
+      body: "Pada ALT-0 dan ALT-1 simpang diatur natural oleh Juru Parkir (slider APILL nonaktif otomatis). Aktifkan ALT-2 atau ALT-3 untuk mengatur siklus APILL Green Wave (S=80d, offset 22d) dan Pelican 5d.",
     },
     {
       target: "#tourTargetTelemetry",

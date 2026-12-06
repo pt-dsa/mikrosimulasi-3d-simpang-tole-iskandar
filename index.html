@@ -41,10 +41,10 @@
             <button type="button" class="info-btn" data-tip-title="Pemilihan Skenario Penanganan (Alt 0 - Alt 3)" data-tip="Bandingkan 4 skenario koridor Simpang Ganda Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh (jarak 261,99 m): Alt 0 Eksisting tak bersinyal, Alt 1 (MRLL + Larangan Parkir 25 m + Teluk Halte), Alt 2 Rekomendasi (Kanalisasi Rumija 0 m2 + APILL ATCS Green Wave S=80d offset 22d + RHK + YBJ + Pelican Yogya + Drainase), dan Alt 3 (Pelebaran Mayor + Lahan 1.450 m2 + APILL)." data-tip-refs="pedomanFs2026,pkji2023,pdgj2021,pdt19" aria-label="Informasi Skenario">i</button>
           </span>
           <select id="scenarioSelect" aria-label="Pilih Skenario">
-            <option value="alt0">Alt 0: Eksisting (Without Project, Tak Bersinyal)</option>
-            <option value="alt1">Alt 1: MRLL + Larangan Parkir 25m + Teluk Halte</option>
-            <option value="alt2" selected>Alt 2: Kanalisasi + ATCS Green Wave + Pelican [Rekomendasi]</option>
-            <option value="alt3">Alt 3: Paket Alt 2 + Pelebaran Mayor (+Lahan 1.450 m2)</option>
+            <option value="alt0" selected>ALT-0: Eksisting (Without Project, Tak Bersinyal)</option>
+            <option value="alt1">ALT-1: MRLL + Larangan Parkir 25m + Teluk Halte</option>
+            <option value="alt2">ALT-2: Kanalisasi + ATCS Green Wave + Pelican [Rekomendasi]</option>
+            <option value="alt3">ALT-3: Paket ALT-2 + Pelebaran Mayor (+Lahan 1.450 m2)</option>
           </select>
         </div>
 
@@ -184,11 +184,12 @@
           </label>
           <label class="slider-row">
             <span class="slider-head">
-              <span>Hambatan Samping / Ngetem: <strong id="lblFriction">25%</strong></span>
-              <button type="button" class="info-btn info-sm" data-tip-title="Tingkat Hambatan Samping" data-tip="Menstimulasi gangguan tepi jalan (parkir badan jalan 25 m dekat simpang, antrean SPBU, dan angkot ngetem di depan Yogya Depok). Terkelola turun dengan larangan parkir &amp; 2 Teluk Halte pada Alt 1-3." data-tip-refs="pkji2023,pm96" aria-label="Info Hambatan Samping">i</button>
+              <span>Hambatan Samping / Ngetem: <strong id="lblFriction">75%</strong></span>
+              <button type="button" class="info-btn info-sm" data-tip-title="Tingkat Hambatan Samping" data-tip="Menstimulasi gangguan tepi jalan (parkir badan jalan 25 m dekat simpang, antrean SPBU, dan angkot ngetem di depan Yogya Depok). Proporsional: ALT-0 75% (tinggi), ALT-1 40%, ALT-2 25%, ALT-3 15%." data-tip-refs="pkji2023,pm96" aria-label="Info Hambatan Samping">i</button>
             </span>
-            <input type="range" id="rngFriction" min="0" max="100" step="5" value="25" />
+            <input type="range" id="rngFriction" min="0" max="100" step="5" value="75" />
           </label>
+          <button type="button" id="btnResetFriction" class="btn-apill-reset" title="Kembalikan pengali arus dan hambatan samping ke desain SSOT skenario aktif">Reset Arus &amp; Hambatan</button>
         </div>
 
         <div class="panel-section">
@@ -265,8 +266,9 @@
         <div class="panel-section" id="tourTargetApill">
           <div class="sec-head">
             <h2>Kontrol APILL &amp; Pelican</h2>
-            <button type="button" class="info-btn" data-tip-title="Rekayasa Fase APILL Green Wave & Pelican" data-tip="Alt 0-1 beroperasi tanpa sinyal APILL. Alt 2-3 mengaktifkan APILL ATCS Terkoordinasi Green Wave (S=80d, F1 Mayor Tole Iskandar 42d, F2 Minor KSU/Raden Saleh 23d, Lost 10d, Pelican All-Red 5d, offset KSU->Raden Saleh 22 detik) serta Pelican midblock depan Yogya Depok (46d)." data-tip-refs="pm49,pkji2023,pm34" aria-label="Informasi Kontrol APILL">i</button>
+            <button type="button" class="info-btn" data-tip-title="Rekayasa Fase APILL Green Wave & Pelican" data-tip="ALT-0 (3 titik) dan ALT-1 (2 titik) beroperasi tanpa APILL menggunakan pengaturan Juru Parkir. ALT-2 &amp; ALT-3 mengaktifkan APILL ATCS Terkoordinasi Green Wave (S=80d, F1 Mayor Tole Iskandar 42d, F2 Minor KSU/Raden Saleh 23d, Lost 10d, Pelican All-Red 5d, offset KSU->Raden Saleh 22 detik) serta Pelican midblock depan Yogya Depok (46d)." data-tip-refs="pm49,pkji2023,pm34" aria-label="Informasi Kontrol APILL">i</button>
           </div>
+          <div id="apillModeNotice" class="apill-mode-banner"></div>
           <div class="phase-visual-wrap">
             <div class="phase-bar" id="phaseVisualBar" aria-label="Proporsi Durasi Fase APILL"></div>
             <div class="phase-breakdown" id="phaseBreakdown">
@@ -323,8 +325,8 @@
         <aside class="scenario-spotlight-card" id="scenarioSpotlightCard" aria-label="Narasi & Informasi Skenario Aktif">
           <div class="sc-card-head">
             <div class="sc-head-meta">
-              <span class="sc-badge" id="scCardBadge">REKOMENDASI</span>
-              <strong class="sc-title" id="scCardTitle">Memuat skenario...</strong>
+              <span class="sc-badge tone-red" id="scCardBadge">BASELINE KRITIS</span>
+              <strong class="sc-title" id="scCardTitle">ALT-0: Eksisting 2/2-TT Tak Bersinyal</strong>
             </div>
             <div class="sc-head-actions">
               <button type="button" id="btnScZoomMain" class="sc-mini-btn" title="Zoom kamera 3D ke lokasi utama perubahan skenario">Zoom</button>

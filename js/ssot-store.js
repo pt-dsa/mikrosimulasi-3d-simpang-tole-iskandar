@@ -19,101 +19,101 @@
     { id: "TC-LINK", name: "Segmen Penghubung Yogya Depok / Gema Pesona", lat: -6.404062, lng: 106.839644 },
   ];
 
-  // 7 Kamera CCTV Resmi Dishub Kota Depok (5 Pin 3D dalam radius 500 m + 2 Kamera Koridor Sidebar)
+  // 7 Kamera CCTV Resmi Dishub Kota Depok (5 Pin 3D akurat tepi jalan radius 500 m + 2 Kamera Koridor Sidebar)
   const DISHUB_CCTV_CAMERAS = [
     {
       id: "20228024",
       name: "SP KSU TOLE ISKANDAR",
       ip: "20.22.80.24",
-      lat: -6.403959,
-      lng: 106.838482,
-      localXY: [-128.50, 11.86],
-      pinDx: -128.50,
-      pinDy: 11.86,
+      lat: -6.403897,
+      lng: 106.838518,
+      localXY: [-124.50, 18.20],
+      pinDx: -124.50,
+      pinDy: 18.20,
       distKm: 0.13,
       showPin: true,
       portalStatus: "offline",
-      area: "Simpang KSU - Jl. Tole Iskandar (Titik 2)",
+      area: "Sudut Timur Laut Simpang KSU (Jl. Tole Iskandar)",
       streamFile: "20228024.m3u8",
       streamUrl: "https://dishub.depok.go.id/vi/20228024.m3u8",
       statusLabel: "Terdokumentasi Audit 1 Des 2026 (Offline / Menunggu Otorisasi RTSP)",
-      corridorRole: "Kaki Utama Simpang KSU (Jl. Tole Iskandar)",
+      corridorRole: "Tiang CCTV pemantau kaki utama & konflik belok Simpang KSU",
       portalUrl: "https://dishub.depok.go.id/cctv",
     },
     {
       id: "20228025",
       name: "SP KSU TOLE ISKANDAR 2",
       ip: "20.22.80.25",
-      lat: -6.404273,
-      lng: 106.838526,
-      localXY: [-123.79, -22.86],
-      pinDx: -123.79,
-      pinDy: -22.86,
-      distKm: 0.13,
+      lat: -6.404220,
+      lng: 106.838274,
+      localXY: [-151.50, -17.50],
+      pinDx: -151.50,
+      pinDy: -17.50,
+      distKm: 0.15,
       showPin: true,
       portalStatus: "offline",
-      area: "Pendekat Jl. KSU / Parung Serab",
+      area: "Tepi Jl. Raya Parung Serab (Pendekat Selatan KSU)",
       streamFile: "20228025.m3u8",
       streamUrl: "https://dishub.depok.go.id/vi/20228025.m3u8",
       statusLabel: "Terdokumentasi Audit 1 Des 2026 (Offline / Menunggu Otorisasi RTSP)",
-      corridorRole: "Pendekat Minor Jl. KSU / Parung Serab",
+      corridorRole: "Pemantau antrean pendekat minor arah Selatan (Parung Serab / GDC)",
       portalUrl: "https://dishub.depok.go.id/cctv",
     },
     {
       id: "20228052",
       name: "SP RADEN SALEH",
       ip: "20.22.80.52",
-      lat: -6.404231,
-      lng: 106.840778,
-      localXY: [125.43, -19.14],
-      pinDx: 125.43,
-      pinDy: -19.14,
+      lat: -6.404123,
+      lng: 106.840833,
+      localXY: [131.50, -6.80],
+      pinDx: 131.50,
+      pinDy: -6.80,
       distKm: 0.13,
       showPin: true,
       portalStatus: "offline",
-      area: "Simpang Jl. Tole Iskandar - Jl. Raden Saleh (Titik 1)",
+      area: "Sisi Utara Jl. Tole Iskandar (Depan Batas Timur Mosta)",
       streamFile: "20228052.m3u8",
       streamUrl: "https://dishub.depok.go.id/vi/20228052.m3u8",
       statusLabel: "Terdokumentasi Audit 1 Des 2026 (Offline / Menunggu Otorisasi RTSP)",
-      corridorRole: "Simpang Jl. Tole Iskandar - Jl. Raden Saleh (Titik 1)",
+      corridorRole: "Tiang CCTV oktagonal pemantau mulut simpang & belok Jl. Raden Saleh",
       portalUrl: "https://dishub.depok.go.id/cctv",
     },
     {
       id: "20228053",
       name: "SP AL HUDA 1",
       ip: "20.22.80.53",
-      lat: -6.403784,
-      lng: 106.837210,
-      localXY: [-269.16, 31.72],
-      pinDx: -269.16,
-      pinDy: 31.72,
+      lat: -6.403608,
+      lng: 106.837234,
+      localXY: [-266.50, 50.20],
+      pinDx: -266.50,
+      pinDy: 50.20,
       distKm: 0.27,
       showPin: true,
       portalStatus: "offline",
-      area: "Jl. Tole Iskandar Segmen Masjid Al-Huda 1",
+      area: "Tepi Utara Jl. Tole Iskandar (Segmen Masjid Al-Huda)",
       streamFile: "20228053.m3u8",
       streamUrl: "https://dishub.depok.go.id/vi/20228053.m3u8",
       statusLabel: "Terdokumentasi Audit 1 Des 2026 (Offline / Menunggu Otorisasi RTSP)",
-      corridorRole: "Ruas Barat Jl. Tole Iskandar (Segmen Masjid Al-Huda 1)",
+      corridorRole: "Pemantau arus pendekat barat arah SPBU 34-16416 & Simpang KSU",
       portalUrl: "https://dishub.depok.go.id/cctv",
     },
     {
       id: "20228054",
       name: "SP AL HUDA 2",
       ip: "20.22.80.54",
-      lat: -6.403270,
-      lng: 106.836758,
-      localXY: [-318.92, 88.72],
-      pinDx: -318.92,
-      pinDy: 88.72,
+      lat: -6.403379,
+      lng: 106.836759,
+      localXY: [-319.00, 75.50],
+      pinDx: -319.00,
+      pinDy: 75.50,
       distKm: 0.33,
       showPin: true,
       portalStatus: "offline",
-      area: "Akses Barat Koridor Jl. Tole Iskandar (Al-Huda 2)",
+      area: "Tepi Utara Jl. Tole Iskandar Barat (Akses Al-Huda)",
       streamFile: "20228054.m3u8",
       streamUrl: "https://dishub.depok.go.id/vi/20228054.m3u8",
       statusLabel: "Terdokumentasi Audit 1 Des 2026 (Offline / Menunggu Otorisasi RTSP)",
-      corridorRole: "Akses Barat Koridor Jl. Tole Iskandar (Segmen Masjid Al-Huda 2)",
+      corridorRole: "Pemantau ekor antrean barat menuju Jembatan Panus",
       portalUrl: "https://dishub.depok.go.id/cctv",
     },
     {
@@ -759,7 +759,7 @@
     const tEff = isPeakBase
       ? Number(tPeak.toFixed(2))
       : Number(Math.max(4.5, tPeak * Math.pow(Math.max(0.2, djEff / Math.max(0.2, djPeak)), 1.65)).toFixed(2));
-    const qPeak = Number(pr[`pa_${yrKey}`] ?? (djPeak > 1.0 ? 220 * djPeak : 140 * Math.pow(djPeak, 1.45)));
+    const qPeak = Number(pr[`q_len_${yrKey}_m`] ?? pr[`pa_${yrKey}`] ?? (djPeak > 1.0 ? 220 * djPeak : 140 * Math.pow(djPeak, 1.45)));
     const qEff = isPeakBase
       ? Number(qPeak.toFixed(1))
       : Number(Math.max(6.0, qPeak * Math.pow(Math.max(0.2, djEff / Math.max(0.2, djPeak)), 1.45)).toFixed(1));
@@ -834,22 +834,64 @@
     return s2;
   }
 
-  function getScenarioSignalDesign(scenario) {
+  function formatAltCode(sc) {
+    const k = String(sc || "alt0").toLowerCase();
+    const m = k.match(/^alt[-_]?(\d+)$/);
+    return m ? `ALT-${m[1]}` : k.toUpperCase();
+  }
+
+  function getScenarioDefaults(scenario) {
     const s2 = getAlt2SignalDesign();
-    if (scenario === "alt0" || scenario === "alt1") {
+    if (scenario === "alt0") {
       return {
-        apillEnabled: false, cycle_s: 80, major_green_s: 42, minor_green_s: 23,
-        amber_s: 3, all_red_s: 2, pedestrian_protect_s: 0, offset_ksu_to_rs_s: 0,
+        apillEnabled: false,
+        frictionPct: 75,
+        frictionLabel: "Tinggi (748)",
+        volScale: 1.0,
+        cycle_s: 0,
+        major_green_s: 0,
+        minor_green_s: 0,
+        amber_s: 0,
+        all_red_s: 0,
+        pedestrian_protect_s: 0,
+        offset_ksu_to_rs_s: 0,
+      };
+    }
+    if (scenario === "alt1") {
+      return {
+        apillEnabled: false,
+        frictionPct: 32,
+        frictionLabel: "Sedang (322, -57%)",
+        volScale: 1.0,
+        cycle_s: 0,
+        major_green_s: 0,
+        minor_green_s: 0,
+        amber_s: 0,
+        all_red_s: 0,
+        pedestrian_protect_s: 0,
+        offset_ksu_to_rs_s: 0,
       };
     }
     if (scenario === "alt3") {
       return {
-        apillEnabled: true, cycle_s: 80, major_green_s: 42, minor_green_s: 23,
-        amber_s: 3, all_red_s: 2, pedestrian_protect_s: 5, offset_ksu_to_rs_s: 22,
+        apillEnabled: true,
+        frictionPct: 20,
+        frictionLabel: "Rendah (20%)",
+        volScale: 1.0,
+        cycle_s: 75,
+        major_green_s: 40,
+        minor_green_s: 20,
+        amber_s: 3,
+        all_red_s: 2,
+        pedestrian_protect_s: 5,
+        offset_ksu_to_rs_s: 20,
       };
     }
     return {
       apillEnabled: true,
+      frictionPct: 25,
+      frictionLabel: "Terkelola (25%)",
+      volScale: 1.0,
       cycle_s: Number(s2.cycle_s || 80),
       major_green_s: Number(s2.major_green_s || 42),
       minor_green_s: Number(s2.minor_green_s || 23),
@@ -858,6 +900,35 @@
       pedestrian_protect_s: Number(s2.pedestrian_protect_s ?? 5),
       offset_ksu_to_rs_s: Number(s2.offset_ksu_to_rs_s ?? 22),
     };
+  }
+
+  function getScenarioSignalDesign(scenario) {
+    return getScenarioDefaults(scenario);
+  }
+
+  function computeDynamicAdjustmentFactor(scenario, frictionPct, weatherMode, signalCfg) {
+    const def = getScenarioDefaults(scenario);
+    const fDelta = (Number(frictionPct ?? def.frictionPct) - def.frictionPct) / 100;
+    const fMul = Math.max(0.84, Math.min(1.36, 1.0 + fDelta * 0.42));
+
+    let effW = weatherMode || "clear";
+    if (effW === "live") {
+      effW = window.SIM3D.HazardWeather?.state?.liveWeather?.suggestedWeatherMode || "clear";
+    }
+    const upgraded = scenario === "alt2" || scenario === "alt3";
+    const wMul = effW === "heavy"
+      ? (upgraded ? 1.08 : 1.24)
+      : effW === "light"
+        ? (upgraded ? 1.03 : 1.09)
+        : 1.0;
+
+    let sigMul = 1.0;
+    if (upgraded && signalCfg && def.cycle_s > 0) {
+      const cyRatio = Number(signalCfg.cycleLen || def.cycle_s) / def.cycle_s;
+      const gRatio = Number(signalCfg.major_green_s ?? signalCfg.greenMain ?? def.major_green_s) / Math.max(1, def.major_green_s);
+      sigMul = Math.max(0.86, Math.min(1.22, 1.0 + (cyRatio - 1.0) * 0.16 - (gRatio - 1.0) * 0.12));
+    }
+    return Number((fMul * wMul * sigMul).toFixed(3));
   }
 
   window.SIM3D.SSOT = {
@@ -890,7 +961,10 @@
     getScenarioMetricsForYear,
     getComparisonVsAlt0,
     normalizeConsultantLabel,
+    formatAltCode,
     getAlt2SignalDesign,
+    getScenarioDefaults,
     getScenarioSignalDesign,
+    computeDynamicAdjustmentFactor,
   };
 })();

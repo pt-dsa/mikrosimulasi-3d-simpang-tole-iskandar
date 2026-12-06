@@ -277,7 +277,7 @@
 
       const makeRows = (rows) => rows.map((p, i) => `
         <tr class="${i === 2 ? "row-best" : ""}">
-          <td>${["Alt 0 (Without)", "Alt 1 (MRLL)", "Alt 2 [Rekomendasi]", "Alt 3 (Pelebaran)"][i] || normLbl(p.skenario)}</td>
+          <td>${["ALT-0 (Without)", "ALT-1 (MRLL)", "ALT-2 [Rekomendasi]", "ALT-3 (Pelebaran)"][i] || normLbl(p.skenario)}</td>
           ${yrCols.map((y) => `<td class="${clsYr(y)}">${y === "2046" || y === activeYear ? `<strong>${mTip("dj", fmtId(p[`dj_${y}`], 3))}</strong>` : mTip("dj", fmtId(p[`dj_${y}`], 3))}</td>`).join("")}
           <td>${mTip("antrean", `${fmtId(p.q_len_2046_m, 1)} m`)}</td>
           <td><span class="badge-los ${losClass(p.los_2026)}">${p.los_2026}</span> &rarr; <span class="badge-los ${losClass(p.los_2046)}">${p.los_2046}</span></td>
@@ -286,10 +286,10 @@
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>DJ R. Saleh 2026 (Alt 0 &rarr; Alt 2*)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(rs0.dj_2026, 3)} &rarr; ${fmtId(rs2.dj_2026, 3)}`)}</strong></div>
-            <div class="dash-kpi"><span>DJ R. Saleh 2046 (Alt 0 &rarr; Alt 2*)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(rs0.dj_2046, 3)} (${rs0.los_2046}) &rarr; ${fmtId(rs2.dj_2046, 3)} (${rs2.los_2046})`)}</strong></div>
+            <div class="dash-kpi"><span>DJ R. Saleh 2026 (ALT-0 &rarr; ALT-2*)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(rs0.dj_2026, 3)} &rarr; ${fmtId(rs2.dj_2026, 3)}`)}</strong></div>
+            <div class="dash-kpi"><span>DJ R. Saleh 2046 (ALT-0 &rarr; ALT-2*)</span><strong style="color:var(--accent-green)">${mTip("dj", `${fmtId(rs0.dj_2046, 3)} (${rs0.los_2046}) &rarr; ${fmtId(rs2.dj_2046, 3)} (${rs2.los_2046})`)}</strong></div>
             <div class="dash-kpi"><span>Antrean R. Saleh 2046 (Batas 261,99 m)</span><strong style="color:var(--accent-green)">${mTip("antrean", `${fmtId(rs0.q_len_2046_m, 1)} m &rarr; ${fmtId(rs2.q_len_2046_m, 1)} m`)}</strong></div>
-            <div class="dash-kpi"><span>DJ Simpang KSU 2026 &rarr; 2046 (Alt 2*)</span><strong>${mTip("dj", `${fmtId(ksu2.dj_2026, 3)} (${ksu2.los_2026}) &rarr; ${fmtId(ksu2.dj_2046, 3)} (${ksu2.los_2046})`)}</strong></div>
+            <div class="dash-kpi"><span>DJ Simpang KSU 2026 &rarr; 2046 (ALT-2*)</span><strong>${mTip("dj", `${fmtId(ksu2.dj_2026, 3)} (${ksu2.los_2026}) &rarr; ${fmtId(ksu2.dj_2046, 3)} (${ksu2.los_2046})`)}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
@@ -356,7 +356,7 @@
               <canvas id="chartHourly24" class="dash-canvas"></canvas>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Hambatan Samping">
                 <table class="dash-table">
-                  <thead><tr><th>Komponen Hambatan</th><th>Eksisting</th><th>Terkelola</th><th>Mitigasi Alt 2</th></tr></thead>
+                  <thead><tr><th>Komponen Hambatan</th><th>Eksisting</th><th>Terkelola</th><th>Mitigasi ALT-2</th></tr></thead>
                   <tbody>
                     ${hamb.map((h) => `
                       <tr>
@@ -410,9 +410,9 @@
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Investasi Alt 2 (0 m&sup2; Lahan)</span><strong>${mTip("rab_investasi", fmtRpM(alt2.investasi))}</strong></div>
-            <div class="dash-kpi"><span>NPV Alt 2 (20 Thn, SDR 10%)</span><strong style="color:var(--accent-green)">${mTip("ekonomi_npv", fmtRpM(alt2.npv))}</strong></div>
-            <div class="dash-kpi"><span>BCR &amp; IRR Alt 2 Rekomendasi</span><strong style="color:var(--accent-green)">${mTip("ekonomi_bcr", `BCR ${fmtId(alt2.bcr, 2)} | IRR ${fmtId(alt2.irr_pct, 1)}%`)}</strong></div>
+            <div class="dash-kpi"><span>Investasi ALT-2 (0 m&sup2; Lahan)</span><strong>${mTip("rab_investasi", fmtRpM(alt2.investasi))}</strong></div>
+            <div class="dash-kpi"><span>NPV ALT-2 (20 Thn, SDR 10%)</span><strong style="color:var(--accent-green)">${mTip("ekonomi_npv", fmtRpM(alt2.npv))}</strong></div>
+            <div class="dash-kpi"><span>BCR &amp; IRR ALT-2 Rekomendasi</span><strong style="color:var(--accent-green)">${mTip("ekonomi_bcr", `BCR ${fmtId(alt2.bcr, 2)} | IRR ${fmtId(alt2.irr_pct, 1)}%`)}</strong></div>
             <div class="dash-kpi"><span>Ketahanan 6 Uji Sensitivitas</span><strong style="color:var(--accent-green)">${mTip("sensitivitas", `6/6 Layak (Min BCR ${fmtId(minBcr, 2)})`)}</strong></div>
           </div>
           <div class="dash-grid-2">
@@ -450,11 +450,11 @@
               </div>
             </div>
             <div class="dash-card">
-              <h3>Uji Sensitivitas Alt 2 (Horizon 20 Tahun)</h3>
+              <h3>Uji Sensitivitas ALT-2 (Horizon 20 Tahun)</h3>
               <canvas id="chartSensitivitas" class="dash-canvas"></canvas>
-              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Sensitivitas Alt 2">
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Sensitivitas ALT-2">
                 <table class="dash-table">
-                  <thead><tr><th>Skenario Sensitivitas Alt 2</th><th>PV Biaya</th><th>PV Manfaat</th><th>NPV</th><th>BCR</th></tr></thead>
+                  <thead><tr><th>Skenario Sensitivitas ALT-2</th><th>PV Biaya</th><th>PV Manfaat</th><th>NPV</th><th>BCR</th></tr></thead>
                   <tbody>
                     ${sens.map((s, i) => `
                       <tr class="${i === 0 ? "row-best" : ""}">
@@ -471,7 +471,7 @@
       drawHorizontalBars(
         document.getElementById("chartEkonomiBcr"),
         ek.map((e, i) => ({
-          label: ["Alt 1 (MRLL)", "Alt 2 [Rekomendasi]", "Alt 3 (+Lahan 1.450 m2)"][i] || normLbl(e.alternatif),
+          label: ["ALT-1 (MRLL)", "ALT-2 [Rekomendasi]", "ALT-3 (+Lahan 1.450 m2)"][i] || normLbl(e.alternatif),
           val: e.bcr, dec: 2, color: ["#f59e0b", "#0d9488", "#dc2626"][i] || "#0284c7",
         })),
         4.5, "", 1, { val: 1.0, label: "Batas Layak BCR = 1,0" }
@@ -488,10 +488,10 @@
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Peringkat #1 - Alt 2 [Rekomendasi]</span><strong style="color:var(--accent-green)">${mTip("mca_skor", `${fmtId(mt.alt2, 2)} / 5,00`)}</strong></div>
-            <div class="dash-kpi"><span>Peringkat #2 - Alt 3 (Pelebaran)</span><strong>${mTip("mca_skor", `${fmtId(mt.alt3, 2)} / 5,00`)}</strong></div>
-            <div class="dash-kpi"><span>Peringkat #3 - Alt 1 (MRLL)</span><strong>${mTip("mca_skor", `${fmtId(mt.alt1, 2)} / 5,00`)}</strong></div>
-            <div class="dash-kpi"><span>Skor Baseline Alt 0</span><strong>${mTip("mca_skor", `${fmtId(mt.alt0 ?? 2.45, 2)} / 5,00`)}</strong></div>
+            <div class="dash-kpi"><span>Peringkat #1 - ALT-2 [Rekomendasi]</span><strong style="color:var(--accent-green)">${mTip("mca_skor", `${fmtId(mt.alt2, 2)} / 5,00`)}</strong></div>
+            <div class="dash-kpi"><span>Peringkat #2 - ALT-3 (Pelebaran)</span><strong>${mTip("mca_skor", `${fmtId(mt.alt3, 2)} / 5,00`)}</strong></div>
+            <div class="dash-kpi"><span>Peringkat #3 - ALT-1 (MRLL)</span><strong>${mTip("mca_skor", `${fmtId(mt.alt1, 2)} / 5,00`)}</strong></div>
+            <div class="dash-kpi"><span>Skor Baseline ALT-0</span><strong>${mTip("mca_skor", `${fmtId(mt.alt0 ?? 2.45, 2)} / 5,00`)}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card">
@@ -499,10 +499,10 @@
               <canvas id="chartMca" class="dash-canvas"></canvas>
             </div>
             <div class="dash-card">
-              <h3>Matriks Skor Terbobot MCA Bina Marga (Alt 1 - Alt 3)</h3>
+              <h3>Matriks Skor Terbobot MCA Bina Marga (ALT-1 - ALT-3)</h3>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel MCA 7 Kriteria">
                 <table class="dash-table">
-                  <thead><tr><th>Kriteria Evaluasi</th><th>Bobot</th><th>Alt 1</th><th>Alt 2</th><th>Alt 3</th></tr></thead>
+                  <thead><tr><th>Kriteria Evaluasi</th><th>Bobot</th><th>ALT-1</th><th>ALT-2</th><th>ALT-3</th></tr></thead>
                   <tbody>
                     ${mca.map((k) => `
                       <tr>

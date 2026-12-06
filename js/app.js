@@ -11,7 +11,7 @@
   const THEME_STORAGE_KEY = "sim3d-k2-color-scheme";
 
   const CFG = {
-    scenario: "alt2",
+    scenario: "alt0",
     lighting: "day",
     lightingManualOverride: false,
     weatherMode: "clear",
@@ -19,11 +19,11 @@
     period: "sore",
     speedMul: 1.0,
     volScale: 1.0,
-    frictionPct: 25,
-    cycleLen: 80,
-    greenMain: 42,
-    pelicanSec: 5,
-    offsetSec: 22,
+    frictionPct: 75,
+    cycleLen: 0,
+    greenMain: 0,
+    pelicanSec: 0,
+    offsetSec: 0,
     paused: false,
     showSatellite: true,
     autoZoomScenario: true,
@@ -56,6 +56,7 @@
   let hovercardHideTimer = null;
   let activeHoverTrigger = null;
   let lastHudUpdate = -1;
+  let lastSsotLiveRefresh = -1;
   let lastCycle24Hour = 17;
   let telemetryHistory = [];
   let cameraDirty = true;
@@ -109,33 +110,55 @@
     CFG.pelicanSec = p.pedProtect;
     CFG.offsetSec = p.offsetSec;
 
+    const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
+    const secEl = document.getElementById("tourTargetApill");
+    if (secEl) secEl.classList.toggle("apill-disabled-state", !apillOn);
+
+    const noticeEl = document.getElementById("apillModeNotice");
+    if (noticeEl) {
+      noticeEl.classList.toggle("is-marshal", !apillOn);
+      noticeEl.textContent = !apillOn
+        ? `Mode Tak Bersinyal (${CFG.scenario === "alt0" ? "ALT-0: 3 Juru Parkir" : "ALT-1: 2 Juru Parkir"}) - pengaturan sinyal APILL hanya aktif pada ALT-2 & ALT-3.`
+        : `APILL ATCS Green Wave aktif (S=${CFG.cycleLen}d, F1 Mayor ${CFG.greenMain}d, Offset ${CFG.offsetSec}d, Pelican ${CFG.pelicanSec}d).`;
+    }
+
     const rngCycle = document.getElementById("rngCycle");
     const lblCycle = document.getElementById("lblCycle");
     const rngGreenMain = document.getElementById("rngGreenMain");
     const lblGreenMain = document.getElementById("lblGreenMain");
     const rngPelican = document.getElementById("rngPelican");
     const lblPelican = document.getElementById("lblPelican");
+    const btnResetApill = document.getElementById("btnResetApill");
 
-    if (rngCycle) rngCycle.value = String(CFG.cycleLen);
-    if (lblCycle) lblCycle.textContent = `${CFG.cycleLen} det`;
+    if (rngCycle) {
+      rngCycle.disabled = !apillOn;
+      rngCycle.value = String(apillOn ? CFG.cycleLen : 80);
+    }
+    if (lblCycle) lblCycle.textContent = apillOn ? `${CFG.cycleLen} det` : "Nonaktif";
     if (rngGreenMain) {
+      rngGreenMain.disabled = !apillOn;
       rngGreenMain.min = String(p.minGreenMain || 24);
       rngGreenMain.max = String(p.maxGreenMain || 60);
-      rngGreenMain.value = String(CFG.greenMain);
+      rngGreenMain.value = String(apillOn ? CFG.greenMain : 42);
     }
-    if (lblGreenMain) lblGreenMain.textContent = `${CFG.greenMain} det`;
-    if (rngPelican) rngPelican.value = String(CFG.pelicanSec);
-    if (lblPelican) lblPelican.textContent = `${CFG.pelicanSec} det`;
+    if (lblGreenMain) lblGreenMain.textContent = apillOn ? `${CFG.greenMain} det` : "Nonaktif";
+    if (rngPelican) {
+      rngPelican.disabled = !apillOn;
+      rngPelican.value = String(apillOn ? CFG.pelicanSec : 5);
+    }
+    if (lblPelican) lblPelican.textContent = apillOn ? `${CFG.pelicanSec} det` : "Nonaktif";
+    if (btnResetApill) btnResetApill.disabled = !apillOn;
     return p;
   }
 
   function updatePhaseBreakdown() {
     const p = syncApillControlBounds();
     const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
+    const altCode = window.SIM3D.SSOT?.formatAltCode?.(CFG.scenario) || CFG.scenario.toUpperCase();
     const barEl = document.getElementById("phaseVisualBar");
     if (barEl) {
       if (!apillOn) {
-        barEl.innerHTML = `<span class="phase-seg seg-lost" style="width:100%" title="Simpang Tak Bersinyal (Prioritas Mayor Jl. Tole Iskandar)">Tak Bersinyal (Prioritas Tole Iskandar)</span>`;
+        barEl.innerHTML = `<span class="phase-seg seg-lost" style="width:100%" title="Simpang Tak Bersinyal dengan Pengaturan Juru Parkir">Tak Bersinyal (${CFG.scenario === "alt0" ? "3 Juru Parkir" : "2 Juru Parkir"})</span>`;
       } else {
         const total = Math.max(1, p.cycleLen);
         const segs = [
@@ -155,7 +178,7 @@
     const el = document.getElementById("phaseBreakdown");
     if (!el) return;
     if (!apillOn) {
-      el.innerHTML = `<div class="pb-head"><strong>Mode Tak Bersinyal (Alt ${CFG.scenario === "alt0" ? "0" : "1"})</strong></div><div class="pb-detail">Prioritas arus menerus Jl. Tole Iskandar; kaki KSU &amp; Raden Saleh menunggu celah aman.</div>`;
+      el.innerHTML = `<div class="pb-head"><strong>Mode Tak Bersinyal (${altCode})</strong></div><div class="pb-detail">Prioritas arus Jl. Tole Iskandar; Juru Parkir mengatur giliran keluar Jl. KSU &amp; Jl. Raden Saleh secara natural.</div>`;
     } else {
       el.innerHTML = `<div class="pb-head"><strong>Siklus ${p.cycleLen}d (Green Wave)</strong> &middot; Offset ${p.offsetSec}d</div><div class="pb-detail">F1 Mayor ${p.gMain}d | F2 Minor ${p.gMinor}d | Lost ${p.lost}d | Pelican ${p.pedProtect}d</div>`;
     }
@@ -206,6 +229,41 @@
       }
       if (lbl) lbl.textContent = obj.state === "OFF" ? "OFF" : `${obj.rem}d`;
     };
+
+    if (!apillOn) {
+      const ms = engine.state.marshalState || {};
+      const setMarshalDot = (dotId, lblId, nodePhase, role) => {
+        const dot = document.getElementById(dotId);
+        const lbl = document.getElementById(lblId);
+        const st = nodePhase || "MAJOR_GO";
+        let cls = "marshal";
+        let txt = "JUKIR";
+        if (role === "main") {
+          if (st === "MAJOR_GO") { cls = "sig-green"; txt = "JALAN"; }
+          else if (st === "MINOR_GO") { cls = "sig-red"; txt = "TAHAN"; }
+          else { cls = "marshal"; txt = "JEDA"; }
+        } else {
+          if (st === "MINOR_GO") { cls = "sig-green"; txt = "JALAN"; }
+          else if (st === "MAJOR_GO") { cls = "sig-red"; txt = "TAHAN"; }
+          else { cls = "marshal"; txt = "JEDA"; }
+        }
+        if (dot) dot.className = `sig-dot ${cls}`;
+        if (lbl) lbl.textContent = txt;
+      };
+      setMarshalDot("dotKsuMain", "lblKsuMain", ms.ksu?.phase, "main");
+      setMarshalDot("dotKsuMinor", "lblKsuMinor", ms.ksu?.phase, "minor");
+      setMarshalDot("dotRsMain", "lblRsMain", ms.rs?.phase, "main");
+      setMarshalDot("dotRsMinor", "lblRsMinor", ms.rs?.phase, "minor");
+
+      const pedBadge = document.getElementById("pedPhaseBadge");
+      if (pedBadge) {
+        const yogyaPed = CFG.scenario === "alt0" && ms.yogya?.phase === "PED_CROSS";
+        pedBadge.hidden = !yogyaPed;
+        const pedLbl = document.getElementById("lblPedPhase");
+        if (pedLbl && yogyaPed) pedLbl.textContent = "JURU PARKIR YOGYA (PENYEBERANG)";
+      }
+      return;
+    }
 
     setDot("dotKsuMain", "lblKsuMain", sKsuMain);
     setDot("dotKsuMinor", "lblKsuMinor", sKsuMin);
@@ -350,6 +408,10 @@
     });
     if (telemetryHistory.length > 140) telemetryHistory.shift();
     drawLiveChart();
+    if (lastSsotLiveRefresh < 0 || engine.state.simTime - lastSsotLiveRefresh >= 1.2) {
+      lastSsotLiveRefresh = engine.state.simTime;
+      renderSSOTBox();
+    }
   }
 
   function drawLiveChart() {
@@ -376,7 +438,8 @@
       ctx.beginPath();
       hist.forEach((p, idx) => {
         const x = (idx / (hist.length - 1)) * (W - 10) + 5;
-        const y = H - 8 - Math.min(1, p.speed / 50) * (H - 24);
+        const spdVal = Number(p.kecepatan_kmj ?? p.speed ?? 0);
+        const y = H - 8 - Math.min(1, Math.max(0, spdVal / 50)) * (H - 24);
         if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
@@ -386,17 +449,21 @@
       ctx.beginPath();
       hist.forEach((p, idx) => {
         const x = (idx / (hist.length - 1)) * (W - 10) + 5;
-        const y = H - 8 - Math.min(1, Math.max(p.antrean_ksu_m, p.antrean_rs_m) / 260) * (H - 24);
+        const qVal = Math.max(Number(p.antrean_ksu_m || 0), Number(p.antrean_rs_m || 0));
+        const y = H - 8 - Math.min(1, Math.max(0, qVal / 260)) * (H - 24);
         if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
     }
 
+    const latest = hist[hist.length - 1];
+    const spdStr = latest ? `${Number(latest.kecepatan_kmj ?? 0).toFixed(1).replace(".", ",")} km/j` : "-";
+    const qStr = latest ? `${Math.round(Math.max(latest.antrean_rs_m || 0, latest.antrean_ksu_m || 0))} m` : "-";
     ctx.font = "700 10px Calibri, sans-serif";
     ctx.fillStyle = isDark ? "#2dd4bf" : "#0d9488";
-    ctx.fillText("Kecepatan (km/j)", 7, 13);
+    ctx.fillText(`Kecepatan: ${spdStr}`, 7, 13);
     ctx.fillStyle = isDark ? "#fbbf24" : "#b45309";
-    ctx.fillText("Puncak Antrean (m)", 118, 13);
+    ctx.fillText(`Antrean Max: ${qStr}`, 136, 13);
   }
 
   function renderSSOTBox() {
@@ -412,18 +479,29 @@
     const activeScIdx = Math.max(0, scKeys.indexOf(CFG.scenario));
     const alt2Ek = ssot.ekonomi?.[1];
     const mcaAlt2 = ssot.mca_totals?.alt2;
+    const dynAdj = window.SIM3D.SSOT.computeDynamicAdjustmentFactor?.(CFG.scenario, CFG.frictionPct, CFG.weatherMode, CFG) ?? 1.0;
+    const lt = engine?.state?.liveTelemetry;
+    const lastHist = telemetryHistory[telemetryHistory.length - 1];
+    const spdLive = lt?.speedKmh ?? lastHist?.kecepatan_kmj ?? null;
+    const dlyLive = lt?.rsWaitS ?? lastHist?.tundaan_rs_det ?? null;
+    const liveStrip = `
+      <div class="ssot-live-row">
+        <div class="ssot-live-pill"><span>Live Simulasi 3D</span><strong>${spdLive !== null ? `${Number(spdLive).toFixed(1).replace(".", ",")} km/j &middot; ${Number(dlyLive || 0).toFixed(1).replace(".", ",")} det` : "Siap"}</strong></div>
+        <div class="ssot-live-pill"><span>Koreksi HS &amp; Cuaca</span><strong>${dynAdj.toFixed(2).replace(".", ",")}x (HS ${CFG.frictionPct}%)</strong></div>
+      </div>`;
     const periodNote = `Beban ${snap.year} &middot; ${snap.periodLabel}: ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.corridorSmpHr).toLocaleString("id-ID")} smp/j)`;
 
     if (CFG.ssotMiniTab === "ruas") {
       const ruasRows = (ssot.kinerja_ruas_2026 || [])
         .map((r) => {
           const baseVc = Number(r.vc_ratio ?? r.vc ?? 0.802);
-          const vcDyn = Number((baseVc * snap.totalFactor).toFixed(3));
+          const vcDyn = Number((baseVc * snap.totalFactor * dynAdj).toFixed(3));
           const losDyn = vcDyn <= 0.45 ? "B" : vcDyn <= 0.7 ? "C" : vcDyn <= 0.85 ? "D" : vcDyn <= 1.0 ? "E" : "F";
           return `<tr><td>${String(r.segmen || "").replace("Jl. ", "")}</td><td>${baseVc.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${vcDyn.toFixed(3).replace(".", ",")}</td><td><strong>${losDyn}</strong></td></tr>`;
         })
         .join("");
       box.innerHTML = `
+        ${liveStrip}
         <table>
           <thead><tr><th>Segmen Ruas</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `V/C ${yrShort}`}</th><th>LOS</th></tr></thead>
           <tbody>${ruasRows}</tbody>
@@ -439,20 +517,24 @@
     const nodeProp = CFG.ssotMiniTab === "ksu" ? "ksu" : "rs";
     const rows = (srcArr || [])
       .map((p, idx) => {
-        const tag = ["Alt 0", "Alt 1", "Alt 2", "Alt 3"][idx] || `Alt ${idx}`;
+        const tag = window.SIM3D.SSOT.formatAltCode?.(scKeys[idx] || `alt${idx}`) || `ALT-${idx}`;
         const hl = idx === activeScIdx ? ' style="font-weight:800;color:var(--accent-green)"' : "";
         const met = window.SIM3D.SSOT.getScenarioMetricsForYear(scKeys[idx] || "alt2", yrKey, CFG.period, dynHr, CFG.volScale);
         const nm = met[nodeProp];
-        return `<tr${hl}><td>${tag}</td><td>${Number(p.dj_2026 || 0).toFixed(3).replace(".", ",")}</td><td class="col-active-year">${nm.djEff.toFixed(3).replace(".", ",")}</td><td>${nm.losEff}</td></tr>`;
+        const rowAdj = idx === activeScIdx ? dynAdj : 1.0;
+        const djShown = nm.djEff * rowAdj;
+        const losShown = djShown <= 0.45 ? "B" : djShown <= 0.7 ? "C" : djShown <= 0.85 ? "D" : djShown <= 1.0 ? "E" : "F";
+        return `<tr${hl}><td>${tag}</td><td>${Number(p.dj_2026 || 0).toFixed(3).replace(".", ",")}</td><td class="col-active-year">${djShown.toFixed(3).replace(".", ",")}</td><td>${rowAdj !== 1.0 ? losShown : nm.losEff}</td></tr>`;
       })
       .join("");
 
     box.innerHTML = `
+      ${liveStrip}
       <table>
         <thead><tr><th>Skenario</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `DJ ${yrShort}`}</th><th>LOS</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${alt2Ek ? `<div class="ssot-highlight-pill">${periodNote}<br/>Alt 2 (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "4,51"}</div>` : ""}`;
+      ${alt2Ek ? `<div class="ssot-highlight-pill">${periodNote}<br/>ALT-2 (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "4,51"}</div>` : ""}`;
     window.SIM3D.Glossary?.decorate?.(box);
   }
 
@@ -646,17 +728,18 @@
     activeHoverTrigger = anchorEl;
     const hw = window.SIM3D.HazardWeather;
     const rt = hw?.realtime;
-    const imp = hw ? hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario) : null;
-    const luasTxt = hz.luas_m2 > 0 ? ` · Luas ${Number(hz.luas_m2).toLocaleString("id-ID")} m2` : "";
+    const zm = hw?.getZoneActiveMetrics
+      ? hw.getZoneActiveMetrics(hz, CFG.weatherMode, CFG.scenario)
+      : { activeDepth: hz.kedalaman || "0 cm", areaTxt: hz.luas_m2 ? `${hz.luas_m2} m2` : "-", speedImpact: "Normal", statusText: hz.kedalaman || "-" };
     const rtLine = rt?.openMeteo?.ok
-      ? `Cuaca Live: ${rt.openMeteo.desc} (${rt.openMeteo.tempC.toFixed(1).replace(".", ",")}°C, hujan ${rt.openMeteo.rainMm.toFixed(1).replace(".", ",")} mm/j)`
-      : (rt?.bmkg?.ok ? `BMKG Live: ${rt.bmkg.desc}` : "Terhubung portal resmi BMKG/BPBD/InaRISK");
+      ? `Info BMKG/Open-Meteo Depok (Live): ${rt.openMeteo.desc} (${rt.openMeteo.tempC.toFixed(1).replace(".", ",")}°C, hujan ${rt.openMeteo.rainMm.toFixed(1).replace(".", ",")} mm/j)`
+      : (rt?.bmkg?.ok ? `BMKG Depok (Live): ${rt.bmkg.desc}` : "Terhubung portal resmi BMKG/BPBD/InaRISK");
 
     document.getElementById("hcTag").textContent = `KEBENCANAAN · ${hz.id}`;
-    document.getElementById("hcLoc").textContent = `${hz.kedalaman}${luasTxt}`;
+    document.getElementById("hcLoc").textContent = `${hz.luas_m2 > 0 ? `Luas ${zm.areaTxt} · ` : ""}${zm.activeDepth}`;
     document.getElementById("hcTitle").textContent = hz.nama;
     document.getElementById("hcDesc").textContent = `${hz.deskripsi} ${hz.mitigasi_detail || ""}. ${rtLine}.`;
-    document.getElementById("hcImpact").textContent = `Dampak Skenario: ${imp?.depthText || "Kondisi Normal"}`;
+    document.getElementById("hcImpact").textContent = `Status Simulasi: ${zm.statusText} (${zm.speedImpact})`;
 
     const refMap = {
       GEN_01: ["bpbd_depok", "inarisk_bnpb", "pupr28_2015"],
@@ -682,6 +765,7 @@
     if (!hw) return;
     const rt = hw.realtime;
     const imp = hw.getRainTrafficImpact(CFG.weatherMode, CFG.scenario);
+    const effWeather = hw.resolveEffectiveWeather ? hw.resolveEffectiveWeather(CFG.weatherMode) : CFG.weatherMode;
 
     const badge = document.getElementById("hazardWeatherBadge");
     if (badge) {
@@ -698,19 +782,31 @@
     const fEl = document.getElementById("hzFloodRepVal");
     if (fEl) fEl.textContent = `${rt.petaBencana?.count || 0} laporan (7 hari)`;
     const bEl = document.getElementById("hzBmkgVal");
-    if (bEl) bEl.textContent = rt.bmkg?.ok ? `${rt.bmkg.desc}` : "Kel. Sukmajaya (32.76.05.1001)";
+    if (bEl) bEl.textContent = rt.bmkg?.ok ? `${rt.bmkg.desc}` : "Kel. Sukmajaya (adm4 32.76.05.1001)";
     const iEl = document.getElementById("hzTrafficImpactVal");
-    if (iEl) iEl.textContent = `${Math.round(imp.speedFactor * 100)}% arus (${imp.hasDrainUpgrade ? "Drainase Alt 2-3" : "Eksisting"})`;
+    if (iEl) iEl.textContent = `${Math.round(imp.speedFactor * 100)}% arus (${imp.hasDrainUpgrade ? "Drainase ALT-2/3" : "Eksisting"})`;
 
     const listEl = document.getElementById("hazardZonesList");
     const hd = hw.hazardData;
     if (listEl && hd) {
       const items = [...(hd.zones || []), ...(hd.evacuation_anchor ? [hd.evacuation_anchor] : [])];
-      listEl.innerHTML = items.map((z) => `
-        <button type="button" class="hazard-zone-btn" data-hz-focus="${z.id}">
-          <strong>${z.id}: ${z.nama}</strong>
-          <small>${hw.describeFloodImpact(z.id, CFG.weatherMode, CFG.scenario)}</small>
-        </button>`).join("");
+      listEl.innerHTML = items.map((z) => {
+        const zm = hw.getZoneActiveMetrics
+          ? hw.getZoneActiveMetrics(z, CFG.weatherMode, CFG.scenario)
+          : { activeDepth: z.kedalaman || "-", areaTxt: z.luas_m2 ? `${z.luas_m2} m2` : "-", statusText: z.kedalaman || "-" };
+        const isDry = effWeather === "clear";
+        return `
+          <div class="hz-zone-wrap">
+            <button type="button" class="hazard-zone-btn" data-hz-focus="${z.id}">
+              <strong>${z.id}: ${z.nama}</strong>
+              <small>${zm.statusText}</small>
+            </button>
+            <div class="hz-meta-pills">
+              <span class="hz-pill">Luas: ${zm.areaTxt}</span>
+              <span class="hz-pill ${isDry ? "is-dry" : ""}">Tinggi: ${zm.activeDepth}</span>
+            </div>
+          </div>`;
+      }).join("");
       listEl.querySelectorAll(".hazard-zone-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const z = items.find((x) => x.id === btn.dataset.hzFocus);
@@ -720,6 +816,7 @@
           flyCameraTo([x + 24, 66, -y + 92], [x, 0, -y], 760);
         });
       });
+      window.SIM3D.Glossary?.decorate?.(listEl);
     }
   }
 
@@ -1150,12 +1247,12 @@
         refs: ["pm13", "pm96", "pdt19"],
       },
       {
-        id: `${sc}_sugutamu`, num: 5, label: "Jemb. Sugutamu", area: "Sisi Timur Koridor (~350 m SE RS)",
-        worldPos: pt(421, -168, 7.2), camPos: [365, 62, 235], camTgt: [422, 0, 168],
-        desc: "Jembatan Sungai Sugutamu dengan guard pipe putih-abu; normalisasi inlet tangkapan air menuju outfall timur mencegah genangan GEN_02.",
+        id: `${sc}_sugutamu`, num: 5, label: "Jemb. Sugutamu", area: "Jembatan Sungai Sugutamu (+380 m SE RS)",
+        worldPos: pt(477.47, -256.71, 7.2), camPos: [380, 78, 326], camTgt: [462, 0, 240],
+        desc: "Jembatan aktual Jl. Tole Iskandar di atas Sungai Sugutamu (43 titik koordinat akurat) dengan parapet kuning/hitam; normalisasi inlet mencegah genangan GEN_02 & luapan GEN_03.",
         impact: sc === "alt3"
-          ? `Alt 3 butuh pembebasan lahan 1.450 m2 (Rp15,23 M) -> Total ${invTxt}, BCR ${fmt(ek?.bcr, 2)} (Tidak Layak Ekonomi).`
-          : "Mitigasi drainase U-Ditch 30x40 HD & outfall Sungai Sugutamu (0 m2 lahan) | Skor MCA Alt 2 = 4,51 (#1).",
+          ? `ALT-3 butuh pembebasan lahan 1.450 m2 (Rp15,23 M) -> Total ${invTxt}, BCR ${fmt(ek?.bcr, 2)} (Tidak Layak Ekonomi).`
+          : "Mitigasi drainase U-Ditch 30x40 HD & outfall Sungai Sugutamu (0 m2 lahan) | Skor MCA ALT-2 = 4,51 (#1).",
         refs: ["pupr28_2015", "bpbd_depok", "inarisk_bnpb"],
       },
     ];
@@ -1163,15 +1260,15 @@
     if (sc === "alt0") {
       return {
         badge: "BASELINE KRITIS", tone: "tone-red",
-        title: "Alt 0: Eksisting 2/2-TT (Without Project)",
-        desc: `${ctxLine}. Kedua simpang tak bersinyal pada tipe jalan 2/2-TT (jarak 261,99 m) memicu risiko spillback pada proyeksi 2046.`,
+        title: "ALT-0: Eksisting 2/2-TT Tak Bersinyal",
+        desc: `${ctxLine}. Kedua simpang tak bersinyal pada tipe jalan 2/2-TT (jarak 261,99 m) diatur Juru Parkir dan berisiko spillback pada proyeksi 2046.`,
         kpis: commonKpis, defaultCam: { pos: [10, 175, 290], tgt: [10, 0, 10] }, hotspots: baseHotspots,
       };
     }
     if (sc === "alt1") {
       return {
         badge: "ALTERNATIF MRLL", tone: "tone-amber",
-        title: "Alt 1: MRLL + Larangan Parkir 25 m + Teluk Halte",
+        title: "ALT-1: MRLL & Teluk Halte (Tanpa APILL)",
         desc: `${ctxLine}. Penertiban parkir 25 m, 2 teluk halte Biskita, & rambu MRLL tanpa APILL; BCR ${fmt(ek?.bcr, 2)} namun konflik belok masih tersisa.`,
         kpis: commonKpis, defaultCam: { pos: [-18, 86, 132], tgt: [-18, 0, -4] }, hotspots: baseHotspots,
       };
@@ -1179,14 +1276,14 @@
     if (sc === "alt3") {
       return {
         badge: "TIDAK LAYAK EKONOMI", tone: "tone-blue",
-        title: "Alt 3: Pelebaran Mayor + Pembebasan Lahan (1.450 m2)",
+        title: "ALT-3: Pelebaran Mayor (+Lahan 1.450 m2)",
         desc: `${ctxLine}. Pelebaran kantong belok di kedua simpang memerlukan pembebasan lahan 1.450 m2 (Rp15,23 M) sehingga BCR ${fmt(ek?.bcr, 2)} (< 1,00).`,
         kpis: commonKpis, defaultCam: { pos: [132, 62, 108], tgt: [122, 0, 14] }, hotspots: baseHotspots,
       };
     }
     return {
       badge: "REKOMENDASI 2026-2046", tone: "tone-teal",
-      title: "Alt 2: Kanalisasi Rumija + APILL Green Wave (80d / 22d)",
+      title: "ALT-2: Kanalisasi + Green Wave (80d)",
       desc: `${ctxLine}. Rekomendasi optimal tanpa pembebasan lahan (0 m2): APILL ATCS Green Wave S=80d offset 22d, RHK, YBJ, 2 teluk halte, & Pelican Yogya Depok.`,
       kpis: commonKpis, defaultCam: { pos: [10, 168, 275], tgt: [10, 0, 8] }, hotspots: baseHotspots,
     };
@@ -1195,6 +1292,7 @@
   function renderPublicNarrative(sc) {
     const box = document.getElementById("scNarrativeBox");
     if (!box || !window.SIM3D.SSOT?.getComparisonVsAlt0) return;
+    const altCode = window.SIM3D.SSOT.formatAltCode?.(sc) || sc.toUpperCase();
     const dynHr = engine?.state?.dynamicHour ?? 17;
     const cmp = window.SIM3D.SSOT.getComparisonVsAlt0(sc, CFG.year, CFG.period, dynHr, CFG.volScale);
     const snap = cmp.snapshot;
@@ -1208,21 +1306,21 @@
       `<span role="button" tabindex="0" class="nar-loc-link" data-loc-focus="${locId}" title="Klik untuk mengarahkan peta 3D ke ${label}">${label}</span>`;
 
     const flowState = (dj, los) => {
+      if (dj > 1.0) return "melampaui daya tampung jalan dan memicu luapan antrean antar-simpang";
+      if (dj > 0.85) return "padat melampaui batas ideal kapasitas simpang (DJ > 0,85)";
       if (los === "A" || los === "B" || dj <= 0.6) return "lancar dengan antrean pendek";
       if (los === "C" || dj <= 0.78) return "mengalir stabil dan terkendali";
-      if (los === "D" || dj <= 0.85) return "ramai namun masih terkendali pada jam sibuk";
-      if (los === "E" || dj <= 1.0) return "mendekati titik jenuh dengan antrean memanjang";
-      return "melampaui daya tampung jalan dan memicu luapan antrean antar-simpang";
+      return "ramai namun masih terkendali pada jam sibuk";
     };
 
     const kondisiTxt =
       `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel}</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi koridor 2/2-TT antara ${locBtn("ksu", "Simpang KSU")} dan ${locBtn("rs", "Simpang Raden Saleh")} yang berjarak <strong>261,99&nbsp;m</strong>. Arus di Simpang Raden Saleh terpantau <strong>${flowState(cur.rs.djEff, cur.rs.losEff)}</strong>, melewati segmen komersial ${locBtn("link", "Yogya Depok")} hingga ${locBtn("sugutamu", "Jembatan Sugutamu")}.`;
 
     const solusiMap = {
-      alt0: "Skenario <strong>Tanpa Penanganan</strong> membiarkan Simpang KSU dan Raden Saleh beroperasi tak bersinyal dengan hambatan samping tinggi di tepi jalan 2/2-TT.",
-      alt1: "Skenario <strong>MRLL</strong> menertibkan parkir liar 25&nbsp;m, membangun 2 Teluk Halte Biskita, serta menambah rambu RPPJ tanpa pemasangan lampu lalu lintas APILL.",
-      alt2: "Skenario <strong>Rekomendasi (0&nbsp;m&sup2; Lahan)</strong> memasang APILL ATCS Green Wave (siklus 80&nbsp;det, offset 22&nbsp;det), RHK, YBJ, 2 Teluk Halte, Pelican Yogya Depok, serta drainase U-Ditch 30x40 HD.",
-      alt3: "Skenario <strong>Pelebaran Mayor</strong> melebarkan kantong belok di kedua simpang disertai pembebasan lahan komersial seluas 1.450&nbsp;m&sup2; (Rp15,23&nbsp;M) dan pemasangan APILL Green Wave.",
+      alt0: "Skenario <strong>ALT-0 Tanpa Penanganan</strong> membiarkan Simpang KSU, mulut Raden Saleh, dan penyeberangan Yogya Depok beroperasi tak bersinyal dengan pengaturan 3 Juru Parkir serta hambatan samping tinggi (75%).",
+      alt1: "Skenario <strong>ALT-1 MRLL</strong> menertibkan parkir liar 25&nbsp;m, membangun 2 Teluk Halte Biskita, serta menambah rambu RPPJ dengan pengaturan 2 Juru Parkir simpang tanpa APILL.",
+      alt2: "Skenario <strong>ALT-2 Rekomendasi (0&nbsp;m&sup2; Lahan)</strong> memasang APILL ATCS Green Wave (siklus 80&nbsp;det, offset 22&nbsp;det), RHK, YBJ, 2 Teluk Halte, Pelican Yogya Depok, serta drainase U-Ditch 30x40 HD.",
+      alt3: "Skenario <strong>ALT-3 Pelebaran Mayor</strong> melebarkan kantong belok di kedua simpang disertai pembebasan lahan komersial seluas 1.450&nbsp;m&sup2; (Rp15,23&nbsp;M) dan pemasangan APILL Green Wave.",
     };
 
     const dampakHtml = cmp.isBaseline
@@ -1254,10 +1352,10 @@
         </div>`;
 
     box.innerHTML = `
-      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel}</span><span class="nar-pill">${sc.toUpperCase()}</span></div>
+      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel}</span><span class="nar-pill">${altCode}</span></div>
       <div class="nar-block"><span class="nar-lbl">Kondisi Lalu Lintas Koridor</span><p class="nar-txt">${kondisiTxt}</p></div>
-      <div class="nar-block"><span class="nar-lbl">Penanganan Pada Skenario Ini</span><p class="nar-txt">${solusiMap[sc] || solusiMap.alt2}</p></div>
-      <div class="nar-block"><span class="nar-lbl">Dampak Dibandingkan Kondisi Eksisting (Alt 0)</span>${dampakHtml}<div class="nar-hover-hint">Arahkan kursor pada angka bergaris bawah untuk melihat rumus &amp; rujukan resminya.</div></div>`;
+      <div class="nar-block"><span class="nar-lbl">Penanganan Pada Skenario Ini</span><p class="nar-txt">${solusiMap[sc] || solusiMap.alt0}</p></div>
+      <div class="nar-block"><span class="nar-lbl">Dampak Dibandingkan Kondisi Eksisting (ALT-0)</span>${dampakHtml}<div class="nar-hover-hint">Arahkan kursor pada angka bergaris bawah untuk melihat rumus &amp; rujukan resminya.</div></div>`;
 
     box.querySelectorAll(".nar-loc-link").forEach((btn) => {
       const go = () => setCameraPreset(btn.dataset.locFocus || "iso");
@@ -1279,14 +1377,14 @@
     document.getElementById("scCardDesc").textContent = guide.desc;
 
     document.getElementById("scCardKpis").innerHTML = guide.kpis
-      .map((k) => `<div class="sc-kpi"><span>${k.lbl}</span><strong>${k.val}</strong></div>`)
+      .map((k) => `<div class="sc-kpi-pill"><span>${k.lbl}</span><strong>${k.val}</strong></div>`)
       .join("");
 
     const chipsEl = document.getElementById("scCardChips");
     chipsEl.innerHTML = guide.hotspots
-      .map((h) => `<button type="button" class="sc-chip" data-hs-id="${h.id}"><span class="sc-chip-num">${h.num}</span>${h.label}</button>`)
+      .map((h) => `<button type="button" class="sc-hotspot-chip" data-hs-id="${h.id}"><span class="sc-chip-num">${h.num}</span>${h.label}</button>`)
       .join("");
-    chipsEl.querySelectorAll(".sc-chip").forEach((btn) => {
+    chipsEl.querySelectorAll(".sc-hotspot-chip").forEach((btn) => {
       const hs = guide.hotspots.find((h) => h.id === btn.dataset.hsId);
       btn.addEventListener("pointerenter", () => showHotspotHovercard(hs, btn));
       btn.addEventListener("pointerleave", () => hideHotspotHovercard(false));
@@ -1356,7 +1454,7 @@
     rs: { pos: [152, 52, 92], tgt: [126.7, 0, 13.0] },
     ksu: { pos: [-168, 54, 72], tgt: [-130.1, 0, -12.6] },
     link: { pos: [-32, 50, 74], tgt: [-32.0, 0, -7.8] },
-    sugutamu: { pos: [355, 68, 240], tgt: [418, 0, 165] },
+    sugutamu: { pos: [380, 82, 328], tgt: [462, 0, 242] },
   };
 
   function setCameraPreset(camKey) {
@@ -1384,15 +1482,21 @@
   }
 
   function applyScenarioSettings(sc, opts = {}) {
-    CFG.scenario = sc || "alt2";
+    CFG.scenario = sc || "alt0";
     const sel = document.getElementById("scenarioSelect");
     if (sel && sel.value !== CFG.scenario) sel.value = CFG.scenario;
 
-    const sig = window.SIM3D.SSOT.getScenarioSignalDesign(CFG.scenario);
-    CFG.cycleLen = sig.cycle_s;
-    CFG.greenMain = sig.major_green_s;
-    CFG.pelicanSec = sig.pedestrian_protect_s;
-    CFG.offsetSec = sig.offset_ksu_to_rs_s;
+    const defs = window.SIM3D.SSOT.getScenarioDefaults(CFG.scenario);
+    CFG.cycleLen = defs.cycle_s;
+    CFG.greenMain = defs.major_green_s;
+    CFG.pelicanSec = defs.pedestrian_protect_s;
+    CFG.offsetSec = defs.offset_ksu_to_rs_s;
+    CFG.frictionPct = defs.frictionPct;
+
+    const rngF = document.getElementById("rngFriction");
+    const lblF = document.getElementById("lblFriction");
+    if (rngF) rngF.value = String(CFG.frictionPct);
+    if (lblF) lblF.textContent = `${CFG.frictionPct}%`;
 
     const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
     if (worldRefs) {
@@ -1404,7 +1508,6 @@
       worldRefs.islandsGroup.visible = apillOn;
       worldRefs.wideningGroup.visible = CFG.scenario === "alt3";
       worldRefs.signalGroup.visible = apillOn;
-      worldRefs.pelicanGroup.visible = true;
       window.SIM3D.World.updateRoadMarkingStyle(worldRefs, CFG.scenario);
       window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls?.target, lights, scene, CFG.lighting);
     }
@@ -1583,6 +1686,24 @@
     document.getElementById("rngFriction")?.addEventListener("input", (e) => {
       CFG.frictionPct = Number(e.target.value) || 0;
       document.getElementById("lblFriction").textContent = `${CFG.frictionPct}%`;
+      renderSSOTBox();
+      renderScenarioSpotlight(CFG.scenario);
+    });
+    document.getElementById("btnResetFriction")?.addEventListener("click", () => {
+      const defs = window.SIM3D.SSOT.getScenarioDefaults(CFG.scenario);
+      CFG.volScale = defs.volScale ?? 1.0;
+      CFG.frictionPct = defs.frictionPct ?? 75;
+      const rV = document.getElementById("rngVolScale");
+      const lV = document.getElementById("lblVolScale");
+      const rF = document.getElementById("rngFriction");
+      const lF = document.getElementById("lblFriction");
+      if (rV) rV.value = String(CFG.volScale);
+      if (lV) lV.textContent = `${CFG.volScale.toFixed(2).replace(".", ",")}x`;
+      if (rF) rF.value = String(CFG.frictionPct);
+      if (lF) lF.textContent = `${CFG.frictionPct}%`;
+      applyTimeContext({ reseed: false });
+      const altCode = window.SIM3D.SSOT.formatAltCode?.(CFG.scenario) || CFG.scenario.toUpperCase();
+      showToast(`Arus & hambatan samping dikembalikan ke desain ${altCode} (HS ${CFG.frictionPct}%).`);
     });
 
     document.getElementById("chkSatellite")?.addEventListener("change", (e) => {
@@ -1630,7 +1751,9 @@
       CFG.offsetSec = sig.offset_ksu_to_rs_s;
       updatePhaseBreakdown();
       updateSignalVisuals();
-      showToast(`Pengaturan APILL dikembalikan ke desain SSOT ${CFG.scenario.toUpperCase()}.`);
+      renderSSOTBox();
+      const altCode = window.SIM3D.SSOT.formatAltCode?.(CFG.scenario) || CFG.scenario.toUpperCase();
+      showToast(`Pengaturan APILL dikembalikan ke desain SSOT ${altCode}.`);
     });
 
     // SSOT Benchmark Mini Tabs
@@ -1746,7 +1869,11 @@
     scene.add(ambientLight, hemiLight, sunLight);
     lights = { ambientLight, hemiLight, sunLight };
 
-    worldRefs = window.SIM3D.World.buildWorld(scene, window.SIM3D.SSOT.geometry);
+    worldRefs = window.SIM3D.World.buildWorld(
+      scene,
+      window.SIM3D.SSOT.geometry,
+      window.SIM3D.HazardWeather?.hazardData
+    );
     if (window.SIM3D.HazardWeather?.hazardData) {
       window.SIM3D.World.buildHazardLayer(worldRefs, window.SIM3D.HazardWeather.hazardData);
     }
@@ -1788,6 +1915,11 @@
     updateSignalVisuals();
     refreshDataStatusUI();
     applyTimeContext({ reseed: false });
+
+    ["tourTargetHud", "dataStatusBadge", "hazardLiveBox", "tourTargetFriction", "tourTargetTelemetry", "tourTargetApill"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) window.SIM3D.Glossary?.decorate?.(el);
+    });
 
     function animate(now) {
       requestAnimationFrame(animate);

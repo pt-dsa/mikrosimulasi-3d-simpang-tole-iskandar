@@ -1604,12 +1604,13 @@ abbr.abbr-term:focus-visible {
 .sc-collapse-btn { inline-size: 22px; padding: 2px 0; text-align: center; }
 
 .sc-card-body {
-  padding: 0.4rem 0.56rem 0.46rem;
+  padding: 0.42rem 0.58rem 0.48rem;
   display: flex;
   flex-direction: column;
-  gap: 0.32rem;
-  max-block-size: min(46dvh, 355px);
+  gap: 0.34rem;
+  max-block-size: min(50dvh, 410px);
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
 }
 
@@ -1749,12 +1750,14 @@ abbr.abbr-term:focus-visible {
 
 .sc-kpi-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.3rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.32rem;
 }
 
 .sc-kpi-pill {
-  padding: 0.25rem 0.32rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  padding: 0.28rem 0.4rem;
   border-radius: 7px;
   background: var(--bg-inset);
   border: 1px solid var(--divider);
@@ -1766,12 +1769,14 @@ abbr.abbr-term:focus-visible {
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
+  line-height: 1.2;
 }
 .sc-kpi-pill strong {
   display: block;
-  font-size: 0.73rem;
+  font-size: 0.72rem;
   font-weight: 800;
   color: var(--text-main);
+  line-height: 1.25;
 }
 
 .sc-chips-wrap {
@@ -2791,4 +2796,86 @@ abbr.abbr-term:focus-visible {
   .cctv-layout { grid-template-columns: 1fr; }
   .tc-form-row-2 { grid-template-columns: 1fr; }
   .tc-gol-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* v5.9 Controls, Hazard Pills & Realtime SSOT Strip */
+.apill-mode-banner {
+  padding: 0.34rem 0.5rem;
+  border-radius: 8px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  line-height: 1.38;
+  background: var(--bg-inset);
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
+}
+.apill-mode-banner.is-marshal {
+  border-left-color: #d97706;
+  background: light-dark(rgba(254, 243, 199, 0.75), rgba(120, 53, 15, 0.28));
+  color: light-dark(#92400e, #fde68a);
+}
+.apill-disabled-state .slider-row,
+.apill-disabled-state .btn-apill-reset {
+  opacity: 0.48;
+  pointer-events: none;
+}
+.apill-disabled-state .phase-bar {
+  opacity: 0.58;
+}
+.hz-zone-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.hz-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-inline: 2px;
+}
+.hz-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.58rem;
+  font-weight: 700;
+  background: light-dark(#fff7ed, rgba(217, 119, 6, 0.2));
+  color: light-dark(#9a3412, #fdba74);
+  border: 1px solid light-dark(rgba(234, 88, 12, 0.25), rgba(251, 146, 60, 0.3));
+}
+.hz-pill.is-dry {
+  background: var(--bg-inset);
+  color: var(--text-muted);
+  border-color: var(--divider);
+}
+.ssot-live-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.26rem;
+  margin-bottom: 0.35rem;
+  padding: 0.3rem 0.36rem;
+  border-radius: 8px;
+  background: light-dark(rgba(2, 132, 199, 0.08), rgba(56, 189, 248, 0.12));
+  border: 1px solid light-dark(rgba(2, 132, 199, 0.22), rgba(56, 189, 248, 0.28));
+}
+.ssot-live-pill {
+  min-inline-size: 0;
+  font-size: 0.65rem;
+  line-height: 1.25;
+}
+.ssot-live-pill span {
+  display: block;
+  font-size: 0.56rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.ssot-live-pill strong {
+  font-weight: 800;
+  color: var(--accent-strong);
+}
+.sig-dot.marshal {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
 }
