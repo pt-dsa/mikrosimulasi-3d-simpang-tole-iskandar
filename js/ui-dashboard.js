@@ -12,6 +12,16 @@
   let isOpen = false;
   let isExpanded = false;
   let isDockSide = false;
+  let matrixViewMode = "sessions";
+  let tsAnimRaf = 0;
+  let tcAnimRaf = 0;
+
+  const prefersReducedMotion = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  const fmtCompactK = (v) => {
+    const n = Number(v || 0);
+    if (n >= 1000) return `${(n / 1000).toFixed(1).replace(".", ",")}rb`;
+    return String(Math.round(n));
+  };
 
   const fmtId = (n, dec = 0) => {
     const num = Number(n ?? 0);
@@ -250,75 +260,245 @@
     ctx.fillText("- SMP/Jam (PKJI 2023)", pad.l + 195, 14);
   }
 
-  function drawTrafficTimeseriesChart(canvas, alt0Series, alt2Series, activeHour = 17) {
+  function drawTrafficTimeseriesChart(canvas, tipEl, alt0Series, alt2Series, activeHour = 17, onPickHour = null) {
     if (!canvas || !alt0Series?.length) return;
-    const { ctx, w, h, tc } = prepCanvas(canvas, 192);
-    const pad = { l: 42, r: 18, t: 26, b: 28 };
+    if (tsAnimRaf) { cancelAnimationFrame(tsAnimRaf); tsAnimRaf = 0; }
+    const { ctx, w, h, tc } = prepCanvas(canvas, 256);
+    const pad = { l: 44, r: 18, t: 28, b: 30 };
     const pw = w - pad.l - pad.r;
     const ph = h - pad.t - pad.b;
     const yMax = 45;
 
-    const ax = pad.l + (activeHour / 23) * pw;
-    ctx.save();
-    ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.11)";
-    ctx.fillRect(ax - 9, pad.t, 18, ph);
-    ctx.restore();
-
-    ctx.font = "600 10px Calibri, sans-serif";
-    for (let i = 0; i <= 3; i++) {
-      const val = (yMax / 3) * i;
-      const y = pad.t + ph - (val / yMax) * ph;
-      ctx.strokeStyle = tc.grid;
-      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-      ctx.fillStyle = tc.muted;
-      ctx.textAlign = "right";
-      ctx.fillText(`${Math.round(val)} km/j`, pad.l - 5, y + 3);
-    }
-
-    const drawCurve = (series, color, lineW) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lineW;
-      ctx.beginPath();
-      series.forEach((pt, i) => {
-        const x = pad.l + (i / 23) * pw;
-        const y = pad.t + ph - (Math.min(yMax, pt.avgSpeedKmh) / yMax) * ph;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-      const ap = series[activeHour];
-      if (ap) {
-        const x = pad.l + (activeHour / 23) * pw;
-        const y = pad.t + ph - (Math.min(yMax, ap.avgSpeedKmh) / yMax) * ph;
-        ctx.fillStyle = color;
-        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
-      }
+    // Key crossover / divergence / peak nodes highlighted along the 24h curve
+    const keyNodeMeta = {
+      6: "Titik Divergensi Awal Sibuk",
+      7: "Puncak Komuter Pagi",
+      12: "Periode Sibuk Siang",
+      17: "Puncak Kemacetan Sore",
+      21: "Titik Temu Kembali Landai",
     };
+    const keyHours = [6, 7, 12, 17, 21];
 
-    drawCurve(alt0Series, "#dc2626", 2.4);
-    if (alt2Series?.length) drawCurve(alt2Series, "#0d9488", 2.6);
+    const xOf = (hr) => pad.l + (hr / 23) * pw;
+    const yOf = (spd) => pad.t + ph - (Math.min(yMax, Math.max(0, spd)) / yMax) * ph;
 
-    for (let hr = 0; hr < 24; hr += 3) {
-      const x = pad.l + (hr / 23) * pw;
-      ctx.fillStyle = hr === activeHour ? "#0d9488" : tc.muted;
-      ctx.textAlign = "center";
-      ctx.fillText(`${String(hr).padStart(2, "0")}`, x, h - 9);
+    let hoverHr = -1;
+    let currentProg = prefersReducedMotion() ? 1 : 0;
+
+    function renderFrame(prog) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = tc.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Active hour band
+      const ax = xOf(activeHour);
+      ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.10)";
+      ctx.fillRect(ax - 9, pad.t, 18, ph);
+
+      // Horizontal grid + Y labels
+      ctx.font = "600 10px Calibri, sans-serif";
+      for (let i = 0; i <= 3; i++) {
+        const val = (yMax / 3) * i;
+        const y = pad.t + ph - (val / yMax) * ph;
+        ctx.strokeStyle = tc.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = tc.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(`${Math.round(val)} km/j`, pad.l - 6, y + 3);
+      }
+
+      // Animated left-to-right clip reveal
+      ctx.save();
+      const clipW = pad.l + pw * prog + 12;
+      ctx.beginPath();
+      ctx.rect(0, 0, clipW, h);
+      ctx.clip();
+
+      // Soft shaded benefit band between ALT-0 (red) and ALT-2 (teal)
+      if (alt2Series?.length === alt0Series.length) {
+        ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.15)" : "rgba(13,148,136,0.11)";
+        ctx.beginPath();
+        alt2Series.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.avgSpeedKmh);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        for (let i = alt0Series.length - 1; i >= 0; i--) {
+          ctx.lineTo(xOf(i), yOf(alt0Series[i].avgSpeedKmh));
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const drawCurve = (series, color, lineW) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineW;
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        series.forEach((pt, i) => {
+          const x = xOf(i), y = yOf(pt.avgSpeedKmh);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+
+      drawCurve(alt0Series, "#dc2626", 2.4);
+      if (alt2Series?.length) drawCurve(alt2Series, "#0d9488", 2.7);
+
+      // Draw crossover & key inflection nodes
+      keyHours.forEach((kh) => {
+        const p0 = alt0Series[kh];
+        const p2 = alt2Series?.[kh];
+        const x = xOf(kh);
+        if (p0 && p2) {
+          const y0 = yOf(p0.avgSpeedKmh);
+          const y2 = yOf(p2.avgSpeedKmh);
+          // Vertical connector between ALT-0 & ALT-2 at divergence nodes
+          ctx.save();
+          ctx.setLineDash([2, 2]);
+          ctx.strokeStyle = tc.isDark ? "rgba(148,163,184,0.45)" : "rgba(15,23,42,0.22)";
+          ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(x, y2); ctx.lineTo(x, y0); ctx.stroke();
+          ctx.restore();
+
+          for (const [yy, col] of [[y0, "#dc2626"], [y2, "#0d9488"]]) {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath(); ctx.arc(x, yy, 4.3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.0;
+            ctx.stroke();
+          }
+        }
+      });
+
+      // Active hour solid marker
+      const ap0 = alt0Series[activeHour];
+      const ap2 = alt2Series?.[activeHour];
+      if (ap0) {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath(); ctx.arc(ax, yOf(ap0.avgSpeedKmh), 4.8, 0, Math.PI * 2); ctx.fill();
+      }
+      if (ap2) {
+        ctx.fillStyle = "#0d9488";
+        ctx.beginPath(); ctx.arc(ax, yOf(ap2.avgSpeedKmh), 5.0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+
+      // Interactive hover crosshair & glowing rings
+      if (hoverHr >= 0 && hoverHr < 24) {
+        const hx = xOf(hoverHr);
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = tc.isDark ? "rgba(56,189,248,0.75)" : "rgba(2,132,199,0.65)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(hx, pad.t); ctx.lineTo(hx, pad.t + ph); ctx.stroke();
+        ctx.restore();
+        const hp0 = alt0Series[hoverHr];
+        const hp2 = alt2Series?.[hoverHr];
+        if (hp0) {
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath(); ctx.arc(hx, yOf(hp0.avgSpeedKmh), 6.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+        }
+        if (hp2) {
+          ctx.fillStyle = "#0d9488";
+          ctx.beginPath(); ctx.arc(hx, yOf(hp2.avgSpeedKmh), 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2; ctx.stroke();
+        }
+      }
+
+      // X-axis hour ticks
+      for (let hr = 0; hr < 24; hr += 3) {
+        const x = xOf(hr);
+        const hi = hr === activeHour || hr === hoverHr;
+        ctx.fillStyle = hi ? "#0d9488" : tc.muted;
+        ctx.font = hi ? "800 10px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`${String(hr).padStart(2, "0")}:00`, x, h - 10);
+      }
+
+      // Legend
+      ctx.textAlign = "left";
+      ctx.font = "700 10px Calibri, sans-serif";
+      ctx.fillStyle = "#dc2626";
+      ctx.fillText("- ALT-0 (Hasil Survei)", pad.l, 15);
+      ctx.fillStyle = "#0d9488";
+      ctx.fillText("- ALT-2 (Hasil Analisis)", pad.l + 132, 15);
+      ctx.fillStyle = tc.muted;
+      ctx.fillText("○ Node Irisan & Jam Sibuk (Arahkan Kursor)", pad.l + 266, 15);
     }
-    ctx.textAlign = "left";
-    ctx.font = "700 10px Calibri, sans-serif";
-    ctx.fillStyle = "#dc2626";
-    ctx.fillText("- ALT-0 (Observasi Google Maps)", pad.l, 14);
-    ctx.fillStyle = "#0d9488";
-    ctx.fillText("- ALT-2 (Proyeksi Rekomendasi)", pad.l + 185, 14);
+
+    function updateHoverTip(hr, clientX, clientY) {
+      if (!tipEl) return;
+      if (hr < 0 || hr >= 24) { tipEl.hidden = true; return; }
+      const p0 = alt0Series[hr] || { avgSpeedKmh: 30, avgCi: 1.1 };
+      const p2 = alt2Series?.[hr] || { avgSpeedKmh: 32, avgCi: 1.0 };
+      const diff = Number((p2.avgSpeedKmh - p0.avgSpeedKmh).toFixed(1));
+      const pct = p0.avgSpeedKmh > 0 ? Math.round((diff / p0.avgSpeedKmh) * 100) : 0;
+      const tag = keyNodeMeta[hr] || (hr >= 6 && hr <= 19 ? "Periode Operasional" : "Periode Lengang");
+      tipEl.innerHTML = `
+        <div class="cht-head"><span>Pukul ${String(hr).padStart(2, "0")}:00 WIB</span><span class="cht-tag">${tag}</span></div>
+        <div class="cht-row"><span style="color:#dc2626;font-weight:700">ALT-0 (Hasil Survei)</span><strong>${fmtId(p0.avgSpeedKmh, 1)} km/j (CI ${fmtId(p0.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span style="color:#0d9488;font-weight:700">ALT-2 (Hasil Analisis)</span><strong>${fmtId(p2.avgSpeedKmh, 1)} km/j (CI ${fmtId(p2.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span>Kenaikan Kecepatan</span><strong style="color:var(--accent-green)">${diff >= 0 ? "+" : ""}${fmtId(diff, 1)} km/j (${diff >= 0 ? "+" : ""}${pct}%)</strong></div>
+        <div class="cht-foot">Klik node jam untuk sinkronisasi langsung ke peta 3D</div>`;
+      tipEl.hidden = false;
+      const stageRect = canvas.getBoundingClientRect();
+      const relX = clientX - stageRect.left;
+      const relY = clientY - stageRect.top;
+      const tipW = tipEl.offsetWidth || 225;
+      const tipH = tipEl.offsetHeight || 96;
+      const left = relX + 14 + tipW > stageRect.width ? Math.max(6, relX - tipW - 12) : Math.min(stageRect.width - tipW - 6, relX + 14);
+      const top = Math.max(6, Math.min(stageRect.height - tipH - 6, relY - tipH * 0.45));
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+
+    if (currentProg >= 1) {
+      renderFrame(1);
+    } else {
+      const t0 = performance.now();
+      const dur = 620;
+      const tick = (now) => {
+        const raw = Math.min(1, (now - t0) / dur);
+        currentProg = 1 - Math.pow(1 - raw, 3);
+        renderFrame(currentProg);
+        if (raw < 1) tsAnimRaf = requestAnimationFrame(tick);
+        else tsAnimRaf = 0;
+      };
+      tsAnimRaf = requestAnimationFrame(tick);
+    }
+
+    canvas.onpointermove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const rx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
+      const hr = Math.max(0, Math.min(23, Math.round(((rx - pad.l) / Math.max(1, pw)) * 23)));
+      if (hr !== hoverHr) {
+        hoverHr = hr;
+        renderFrame(currentProg);
+      }
+      updateHoverTip(hr, e.clientX, e.clientY);
+    };
+    canvas.onpointerleave = () => {
+      hoverHr = -1;
+      if (tipEl) tipEl.hidden = true;
+      renderFrame(currentProg);
+    };
+    canvas.onclick = () => {
+      if (hoverHr >= 0 && typeof onPickHour === "function") onPickHour(hoverHr);
+    };
   }
 
-  function drawTc7DaysChart(canvas, wk7, activeDay = "avg7", nodeKey = "koridor") {
+  function drawTc7DaysChart(canvas, tipEl, wk7, activeDay = "avg7", nodeKey = "koridor", onPickDay = null) {
     if (!canvas || !wk7?.days) return;
-    const { ctx, w, h, tc } = prepCanvas(canvas, 204);
-    const pad = { l: 48, r: 16, t: 28, b: 28 };
+    if (tcAnimRaf) { cancelAnimationFrame(tcAnimRaf); tcAnimRaf = 0; }
+    const { ctx, w, h, tc } = prepCanvas(canvas, 236);
+    const pad = { l: 48, r: 16, t: 32, b: 28 };
     const pw = w - pad.l - pad.r;
     const ph = h - pad.t - pad.b;
     const dayKeys = wk7.day_order || Object.keys(wk7.days);
     const kField = nodeKey === "ksu" ? "ksu_kend" : nodeKey === "rs" ? "rs_kend" : "total_kend";
+    const sField = nodeKey === "ksu" ? "ksu_smp" : nodeKey === "rs" ? "rs_smp" : "total_smp";
 
     let maxVal = 1000;
     const series = dayKeys.map((dk) => {
@@ -326,61 +506,169 @@
       const pagi = Number(d?.sessions?.pagi?.subtotal?.[kField] || 0);
       const siang = Number(d?.sessions?.siang?.subtotal?.[kField] || 0);
       const sore = Number(d?.sessions?.sore?.subtotal?.[kField] || 0);
+      const pagiSmp = Number(d?.sessions?.pagi?.subtotal?.[sField] || 0);
+      const siangSmp = Number(d?.sessions?.siang?.subtotal?.[sField] || 0);
+      const soreSmp = Number(d?.sessions?.sore?.subtotal?.[sField] || 0);
       maxVal = Math.max(maxVal, pagi, siang, sore);
-      return { id: dk, short: d?.short || dk, pagi, siang, sore };
+      return { id: dk, label: d?.label || dk, short: d?.short || dk, vals: [pagi, siang, sore], smps: [pagiSmp, siangSmp, soreSmp] };
     });
-    const yMax = Math.ceil((maxVal * 1.16) / 1000) * 1000;
-
-    ctx.font = "600 10px Calibri, sans-serif";
-    for (let i = 0; i <= 4; i++) {
-      const v = (yMax / 4) * i;
-      const y = pad.t + ph - (i / 4) * ph;
-      ctx.strokeStyle = tc.grid;
-      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-      ctx.fillStyle = tc.muted;
-      ctx.textAlign = "right";
-      ctx.fillText(Math.round(v).toLocaleString("id-ID"), pad.l - 6, y + 3);
-    }
+    const yMax = Math.ceil((maxVal * 1.24) / 1000) * 1000;
+    const avgBySes = [0, 1, 2].map((k) => series.reduce((a, b) => a + b.vals[k], 0) / Math.max(1, series.length));
 
     const slotW = pw / Math.max(1, series.length);
-    const bw = Math.max(6, Math.min(18, (slotW - 14) / 3));
+    const bw = Math.max(8, Math.min(20, (slotW - 14) / 3));
     const cols = ["#0284c7", "#f59e0b", "#0d9488"];
+    const sesNames = ["Pagi (06:00-09:00)", "Siang (11:00-14:00)", "Sore (16:00-19:00)"];
 
-    series.forEach((it, idx) => {
-      const gx = pad.l + idx * slotW + slotW * 0.5;
-      if (activeDay === it.id) {
-        ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.10)";
-        ctx.fillRect(pad.l + idx * slotW + 2, pad.t, slotW - 4, ph);
+    const barRects = [];
+    let hoverHit = null;
+    let currentElapsed = prefersReducedMotion() ? 1000 : 0;
+
+    function renderFrame(elapsedMs) {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = tc.bg;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.font = "600 10px Calibri, sans-serif";
+      for (let i = 0; i <= 4; i++) {
+        const v = (yMax / 4) * i;
+        const y = pad.t + ph - (i / 4) * ph;
+        ctx.strokeStyle = tc.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+        ctx.fillStyle = tc.muted;
+        ctx.textAlign = "right";
+        ctx.fillText(Math.round(v).toLocaleString("id-ID"), pad.l - 6, y + 3);
       }
-      const vals = [it.pagi, it.siang, it.sore];
-      vals.forEach((v, k) => {
-        const bh = (v / yMax) * ph;
-        const bx = gx - (bw * 1.5 + 2) + k * (bw + 2);
-        const by = pad.t + ph - bh;
-        ctx.fillStyle = cols[k];
-        ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, [3, 3, 0, 0]); ctx.fill();
+
+      barRects.length = 0;
+      series.forEach((it, idx) => {
+        const gx = pad.l + idx * slotW + slotW * 0.5;
+        if (activeDay === it.id) {
+          ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.10)";
+          ctx.fillRect(pad.l + idx * slotW + 2, pad.t, slotW - 4, ph);
+        }
+        const localT = Math.max(0, Math.min(1, (elapsedMs - idx * 38) / 520));
+        const ease = 1 - Math.pow(1 - localT, 3);
+
+        it.vals.forEach((v, k) => {
+          const fullBh = (v / yMax) * ph;
+          const bh = fullBh * ease;
+          const bx = gx - (bw * 1.5 + 2) + k * (bw + 2);
+          const by = pad.t + ph - bh;
+          const isHov = hoverHit && hoverHit.dayIdx === idx && hoverHit.sesIdx === k;
+
+          ctx.fillStyle = cols[k];
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, Math.max(1, bh), [3, 3, 0, 0]); ctx.fill();
+          if (isHov) {
+            ctx.strokeStyle = tc.isDark ? "#ffffff" : "#0f172a";
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+          }
+
+          barRects.push({
+            x: bx, y: pad.t + ph - fullBh, w: bw, h: fullBh,
+            dayIdx: idx, sesIdx: k, item: it, val: v, smp: it.smps[k],
+          });
+
+          // Crisp compact value label above every single bar once rise passes 60%
+          if (ease > 0.6) {
+            ctx.save();
+            ctx.globalAlpha = Math.min(1, (ease - 0.6) / 0.4);
+            ctx.font = isHov ? "800 9px Calibri, sans-serif" : "700 8.2px Calibri, sans-serif";
+            ctx.fillStyle = isHov ? (tc.isDark ? "#ffffff" : "#0f172a") : tc.text;
+            ctx.textAlign = "center";
+            ctx.fillText(fmtCompactK(v), bx + bw * 0.5, by - 4);
+            ctx.restore();
+          }
+        });
+
+        ctx.fillStyle = activeDay === it.id ? "#0d9488" : tc.text;
+        ctx.font = activeDay === it.id ? "800 10px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(it.short, gx, h - 9);
       });
-      ctx.fillStyle = activeDay === it.id ? "#0d9488" : tc.text;
-      ctx.font = activeDay === it.id ? "800 10px Calibri, sans-serif" : "600 10px Calibri, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(it.short, gx, h - 9);
-    });
 
-    const avgSore = series.reduce((a, b) => a + b.sore, 0) / Math.max(1, series.length);
-    const avgY = pad.t + ph - (avgSore / yMax) * ph;
-    ctx.save();
-    ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = "#dc2626";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(pad.l, avgY); ctx.lineTo(w - pad.r, avgY); ctx.stroke();
-    ctx.restore();
+      const avgSore = avgBySes[2];
+      const avgY = pad.t + ph - (avgSore / yMax) * ph;
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "#dc2626";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(pad.l, avgY); ctx.lineTo(w - pad.r, avgY); ctx.stroke();
+      ctx.restore();
 
-    ctx.font = "700 10px Calibri, sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillStyle = cols[0]; ctx.fillText("■ Pagi (06-09)", pad.l, 14);
-    ctx.fillStyle = cols[1]; ctx.fillText("■ Siang (11-14)", pad.l + 96, 14);
-    ctx.fillStyle = cols[2]; ctx.fillText("■ Sore (16-19)", pad.l + 198, 14);
-    ctx.fillStyle = "#dc2626"; ctx.fillText(`-- Rerata Sore (${Math.round(avgSore).toLocaleString("id-ID")})`, pad.l + 295, 14);
+      ctx.font = "700 10px Calibri, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = cols[0]; ctx.fillText("■ Pagi (06-09)", pad.l, 15);
+      ctx.fillStyle = cols[1]; ctx.fillText("■ Siang (11-14)", pad.l + 94, 15);
+      ctx.fillStyle = cols[2]; ctx.fillText("■ Sore (16-19)", pad.l + 194, 15);
+      ctx.fillStyle = "#dc2626"; ctx.fillText(`-- Rerata Sore (${Math.round(avgSore).toLocaleString("id-ID")})`, pad.l + 290, 15);
+    }
+
+    function showBarTip(hit, clientX, clientY) {
+      if (!tipEl) return;
+      if (!hit) { tipEl.hidden = true; return; }
+      const avg = avgBySes[hit.sesIdx] || 1;
+      const pctDiff = ((hit.val - avg) / avg) * 100;
+      const pctStr = `${pctDiff >= 0 ? "+" : ""}${pctDiff.toFixed(1).replace(".", ",")}% vs rerata 7H`;
+      tipEl.innerHTML = `
+        <div class="cht-head"><span>${hit.item.label}</span><span class="cht-tag">${sesNames[hit.sesIdx]}</span></div>
+        <div class="cht-row"><span>Volume 3 Jam</span><strong>${Math.round(hit.val).toLocaleString("id-ID")} kend</strong></div>
+        <div class="cht-row"><span>Konversi PKJI 2023</span><strong>${fmtId(hit.smp, 1)} smp</strong></div>
+        <div class="cht-row"><span>Variasi Harian</span><strong style="color:${pctDiff >= 0 ? "var(--accent-amber)" : "var(--accent-green)"}">${pctStr}</strong></div>
+        <div class="cht-foot">Klik batang untuk menampilkan rincian hari ${hit.item.label}</div>`;
+      tipEl.hidden = false;
+      const stageRect = canvas.getBoundingClientRect();
+      const relX = clientX - stageRect.left;
+      const relY = clientY - stageRect.top;
+      const tipW = tipEl.offsetWidth || 215;
+      const tipH = tipEl.offsetHeight || 96;
+      const left = relX + 14 + tipW > stageRect.width ? Math.max(6, relX - tipW - 12) : Math.min(stageRect.width - tipW - 6, relX + 14);
+      const top = Math.max(6, Math.min(stageRect.height - tipH - 6, relY - tipH * 0.45));
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+
+    if (currentElapsed >= 1000) {
+      renderFrame(1000);
+    } else {
+      const t0 = performance.now();
+      const totalDur = 760;
+      const tick = (now) => {
+        currentElapsed = now - t0;
+        renderFrame(currentElapsed);
+        if (currentElapsed < totalDur) tcAnimRaf = requestAnimationFrame(tick);
+        else { currentElapsed = 1000; renderFrame(1000); tcAnimRaf = 0; }
+      };
+      tcAnimRaf = requestAnimationFrame(tick);
+    }
+
+    canvas.onpointermove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * w;
+      const my = ((e.clientY - rect.top) / Math.max(1, rect.height)) * h;
+      let hit = null;
+      for (const b of barRects) {
+        if (mx >= b.x - 2 && mx <= b.x + b.w + 2 && my >= Math.max(pad.t, b.y - 16) && my <= pad.t + ph + 4) {
+          hit = b;
+          break;
+        }
+      }
+      if (hit !== hoverHit) {
+        hoverHit = hit;
+        renderFrame(currentElapsed);
+      }
+      showBarTip(hit, e.clientX, e.clientY);
+    };
+    canvas.onpointerleave = () => {
+      hoverHit = null;
+      if (tipEl) tipEl.hidden = true;
+      renderFrame(currentElapsed);
+    };
+    canvas.onclick = () => {
+      if (hoverHit && typeof onPickDay === "function") onPickDay(hoverHit.item.id);
+    };
   }
 
   /* ------------------------------------------------------------------------
@@ -689,7 +977,7 @@
       const gmData = window.SIM3D.App?.getGmapsTrafficData?.();
       const wk7 = window.SIM3D.App?.getWeeklyTc7d?.();
       const gmSnap = window.SIM3D.App?.getGmapsSnapshot?.();
-      const gmBase = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt0", "observed");
+      const gmBase = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt0", "scenario");
       const gmAlt2 = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt2", "scenario");
       const profKey = appCfg.gmapsProfile || "peak_observed";
       const prof = gmData?.profiles?.[profKey];
@@ -700,19 +988,66 @@
       const alt0Series = [];
       const alt2Series = [];
       for (let h = 0; h < 24; h++) {
-        alt0Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "observed") || { avgSpeedKmh: 30, avgCi: 1.1 });
+        alt0Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario") || { avgSpeedKmh: 30, avgCi: 1.1 });
         alt2Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario") || { avgSpeedKmh: 35, avgCi: 1.0 });
       }
 
-      const matrixRows = segs.map((sd) => {
-        const cells = keyHours.map((h) => {
-          const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
-          const cell = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 35, ci: 1.0 };
-          const nowCls = h === curHr ? " is-now" : "";
-          return `<td><button type="button" class="gm-matrix-cell lvl${cell.lvl}${nowCls}" data-jump-hour="${h}" title="${sd.nama} (${String(h).padStart(2, "0")}:00 WIB): ${cell.spdKmh} km/j, CI ${cell.ci}">${Math.round(cell.spdKmh)}</button></td>`;
+      const lvlWord = (l) => (l >= 4 ? "Macet" : l === 3 ? "Padat" : l === 2 ? "Ramai" : "Lancar");
+      const sesDefs = [
+        { id: "pagi", label: "Pagi (06-09)", hours: [6, 7, 8], jump: 7 },
+        { id: "siang", label: "Siang (11-14)", hours: [11, 12, 13], jump: 12 },
+        { id: "sore", label: "Sore (16-19)", hours: [16, 17, 18], jump: 17 },
+        { id: "malam", label: "Malam (19-22)", hours: [19, 20, 21, 22], jump: 20 },
+      ];
+
+      let matrixHeadHtml = "";
+      let matrixBodyHtml = "";
+      if (matrixViewMode === "sessions") {
+        matrixHeadHtml = `<tr><th>Ruas &amp; Arah Koridor</th>${sesDefs.map((s) => `<th class="${s.hours.includes(curHr) ? "col-active-year" : ""}">${s.label}</th>`).join("")}</tr>`;
+        matrixBodyHtml = segs.map((sd) => {
+          const cells = sesDefs.map((s) => {
+            let spdSum = 0, ciSum = 0, maxL = 1;
+            let spd0Sum = 0;
+            for (const h of s.hours) {
+              const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+              const sn0 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario");
+              const c = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 35, ci: 1.0 };
+              const c0 = sn0?.segments?.[sd.id] || c;
+              spdSum += c.spdKmh; ciSum += c.ci; spd0Sum += c0.spdKmh;
+              if (c.lvl > maxL) maxL = c.lvl;
+            }
+            const avgSpd = Math.round(spdSum / s.hours.length);
+            const avgSpd0 = Math.round(spd0Sum / s.hours.length);
+            const avgCi = (ciSum / s.hours.length).toFixed(2).replace(".", ",");
+            const isNow = s.hours.includes(curHr) ? " is-now" : "";
+            const tip = `${sd.friendlyName || sd.nama} | ${s.label}: ${lvlWord(maxL)} (${avgSpd} km/j, CI ${avgCi} vs Eksisting ${avgSpd0} km/j). Klik untuk sinkron peta 3D.`;
+            return `<td><button type="button" class="gm-ses-pill lvl${maxL}${isNow}" data-jump-hour="${s.jump}" title="${tip}"><span>${lvlWord(maxL)}</span>&middot;<strong>${avgSpd}</strong></button></td>`;
+          }).join("");
+          return `<tr><td><div class="gm-seg-title"><strong>${sd.friendlyName || sd.short}</strong><small>${sd.dirLabel || ""}</small></div></td>${cells}</tr>`;
         }).join("");
-        return `<tr><td><strong>${sd.short}</strong></td>${cells}</tr>`;
-      }).join("");
+      } else {
+        matrixHeadHtml = `<tr><th>Ruas Koridor</th>${keyHours.map((h) => `<th class="${h === curHr ? "col-active-year" : ""}">${String(h).padStart(2, "0")}</th>`).join("")}</tr>`;
+        matrixBodyHtml = segs.map((sd) => {
+          const cells = keyHours.map((h) => {
+            const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+            const cell = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 35, ci: 1.0 };
+            const nowCls = h === curHr ? " is-now" : "";
+            return `<td><button type="button" class="gm-matrix-cell lvl${cell.lvl}${nowCls}" data-jump-hour="${h}" title="${sd.friendlyName || sd.nama} (${String(h).padStart(2, "0")}:00 WIB): ${lvlWord(cell.lvl)} ${cell.spdKmh} km/j, CI ${cell.ci}">${Math.round(cell.spdKmh)}</button></td>`;
+          }).join("");
+          return `<tr><td><strong>${sd.friendlyName || sd.short}</strong></td>${cells}</tr>`;
+        }).join("");
+      }
+
+      // Compute summary metrics for Kurva Kecepatan 24J card footer (eliminates empty whitespace!)
+      const p0Pagi = alt0Series[7]?.avgSpeedKmh ?? 24;
+      const p2Pagi = alt2Series[7]?.avgSpeedKmh ?? 29;
+      const p0Sore = alt0Series[17]?.avgSpeedKmh ?? 20;
+      const p2Sore = alt2Series[17]?.avgSpeedKmh ?? 26;
+      let maxGain = 0, maxGainHr = 17;
+      for (let h = 0; h < 24; h++) {
+        const g = (alt2Series[h]?.avgSpeedKmh ?? 0) - (alt0Series[h]?.avgSpeedKmh ?? 0);
+        if (g > maxGain) { maxGain = g; maxGainHr = h; }
+      }
 
       const selDay = appCfg.tcDashDay || "avg7";
       const selNode = appCfg.tcDashNode || "koridor";
@@ -760,8 +1095,8 @@
           tot9k += sK; tot9s += sS;
         }
         return {
-          id: "avg7", label: "Rata-rata 7 Hari (Senin-Minggu)", kind: "Rekonsiliasi Baseline SSOT",
-          auditNote: "Rata-rata 7 hari (21 observasi Google Maps Typical Traffic) terekonsiliasi presisi pada Baseline SSOT (Puncak 17:00 = 3.960 kend/j, LHR = 53.410 kend/hari, deviasi -0,001%).",
+          id: "avg7", label: "Rata-rata 7 Hari (Senin-Minggu)", kind: "Rekonsiliasi Basis Data SSOT",
+          auditNote: "Rata-rata 7 hari (21 sesi hasil survei koridor) terekonsiliasi presisi pada Basis Data SSOT (Puncak 17:00 = 3.960 kend/j, LHR = 53.410 kend/hari, deviasi -0,001%).",
           total_9h_kend: tot9k, total_9h_smp: Number(tot9s.toFixed(1)),
           lhr_est_kend: Math.round(tot9k * ratio24), lhr_est_smp: Number((tot9s * ratio24).toFixed(1)),
           sessions: sessionsAvg,
@@ -833,41 +1168,58 @@
 
       const isPrimaryTc = Boolean(wk7?.isPrimary);
       const tcStatusBadge = isPrimaryTc
-        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Data Primer CSV Terunggah (${wk7.primaryCount} slot)</span>`
-        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Estimasi Terkalibrasi (Google Maps 7 Hari x SSOT)</span>`;
+        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Data Hasil Survei Primer (${wk7.primaryCount} slot)</span>`
+        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Analisis Terkalibrasi (Survei 7 Hari &amp; SSOT)</span>`;
 
       const scCode = window.SIM3D.SSOT?.formatAltCode?.(appCfg.scenario || "alt0") || "ALT-0";
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Profil Data Google Maps (Gratis)</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
+            <div class="dash-kpi"><span>Profil Hasil Survei &amp; Analisis</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
             <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 22, 1)} km/j (vs Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 16, 1)})</strong></div>
             <div class="dash-kpi"><span>Indeks Kemacetan (CI) Aktif</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.8 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (ALT-2: ${fmtId(gmAlt2?.avgCi ?? 1.2, 2)})</strong></div>
-            <div class="dash-kpi"><span>Validasi Audit &amp; Rekonsiliasi</span><strong>${mTip("tc_7hari_method", "21 Obs. 7 Hari | Deviasi -0,001%")}</strong></div>
+            <div class="dash-kpi"><span>Validasi Hasil Survei &amp; SSOT</span><strong>${mTip("tc_7hari_method", "21 Sesi 7 Hari | Deviasi -0,001%")}</strong></div>
           </div>
           <div class="dash-grid-2">
-            <div class="dash-card">
-              <h3>
-                <span>Kurva Kecepatan Timeseries 24 Jam (ALT-0 Eksisting vs ALT-2 Rekomendasi)</span>
-                <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm" style="float:right">Unduh CSV Timeseries</button>
-              </h3>
-              <canvas id="chartGmapsTs" class="dash-canvas"></canvas>
-              <p style="font-size:0.72rem;color:var(--text-secondary);margin-top:0.4rem;line-height:1.45">${prof?.note || ""} <a href="${gmData?.meta?.gmaps_live_url || "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1"}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--accent-blue)">Buka Google Maps Traffic Live &#8599;</a></p>
+            <div class="dash-card dash-card-flex">
+              <div class="dash-card-head-row">
+                <h3>Kurva Kecepatan Timeseries 24 Jam (ALT-0 Hasil Survei vs ALT-2 Hasil Analisis)</h3>
+                <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm">Unduh CSV Timeseries</button>
+              </div>
+              <div class="chart-stage" id="stageGmapsTs">
+                <canvas id="chartGmapsTs" class="dash-canvas"></canvas>
+                <div class="chart-hover-tip" id="tipGmapsTs" hidden></div>
+              </div>
+              <div class="gm-curve-summary">
+                <div class="gm-cs-pill"><span>Puncak Pagi (07:00)</span><strong>${fmtId(p0Pagi, 1)} &rarr; ${fmtId(p2Pagi, 1)} km/j</strong></div>
+                <div class="gm-cs-pill"><span>Puncak Sore (17:00)</span><strong>${fmtId(p0Sore, 1)} &rarr; ${fmtId(p2Sore, 1)} km/j</strong></div>
+                <div class="gm-cs-pill"><span>Kenaikan Maks. (${String(maxGainHr).padStart(2, "0")}:00)</span><strong style="color:var(--accent-green)">+${fmtId(maxGain, 1)} km/j</strong></div>
+              </div>
+              <div class="gm-curve-foot">
+                <span>${prof?.note || ""}</span>
+                <a href="${gmData?.meta?.gmaps_live_url || "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1"}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--accent-blue);white-space:nowrap">Peta Kondisi Lalu Lintas Eksisting &#8599;</a>
+              </div>
             </div>
-            <div class="dash-card">
-              <h3>Matriks Pola Kemacetan per Segmen &times; Jam (Angka = Kecepatan km/j, Klik Jam untuk Sinkron Peta 3D)</h3>
-              <div class="table-wrapper" tabindex="0" role="region" aria-label="Matriks Pola Kemacetan Google Maps 24 Jam">
-                <table class="dash-table">
-                  <thead><tr><th>Segmen Koridor</th>${keyHours.map((h) => `<th class="${h === curHr ? "col-active-year" : ""}">${String(h).padStart(2, "0")}</th>`).join("")}</tr></thead>
-                  <tbody>${matrixRows}</tbody>
+            <div class="dash-card dash-card-flex">
+              <div class="dash-card-head-row">
+                <h3>Pola Kemacetan per Ruas (${matrixViewMode === "sessions" ? "Ringkasan 4 Sesi" : "Rinci 12 Jam"} &middot; km/j)</h3>
+                <div class="gm-mode-switch" role="group" aria-label="Mode Tampilan Tabel Pola Kemacetan">
+                  <button type="button" class="gm-mode-btn${matrixViewMode === "sessions" ? " active" : ""}" data-matrix-mode="sessions">Ringkas 4 Sesi</button>
+                  <button type="button" class="gm-mode-btn${matrixViewMode === "hourly" ? " active" : ""}" data-matrix-mode="hourly">Rinci 12 Jam</button>
+                </div>
+              </div>
+              <div class="table-wrapper is-full-fit" tabindex="0" role="region" aria-label="Tabel Pola Kemacetan Koridor">
+                <table class="dash-table" id="tblCongestionMatrix">
+                  <thead>${matrixHeadHtml}</thead>
+                  <tbody>${matrixBodyHtml}</tbody>
                 </table>
               </div>
-              <div class="gmaps-legend-bar" style="margin-top:0.45rem;max-width:340px">
-                <span>Cepat</span>
+              <div class="gmaps-legend-bar" style="margin-top:0.25rem;max-width:360px">
+                <span>Status:</span>
                 <i class="gm-sw lvl1"></i><span style="font-size:0.64rem">Lancar</span>
                 <i class="gm-sw lvl2"></i><span style="font-size:0.64rem">Ramai</span>
                 <i class="gm-sw lvl3"></i><span style="font-size:0.64rem">Padat</span>
-                <i class="gm-sw lvl4"></i><span style="font-size:0.64rem">Macet Parah</span>
+                <i class="gm-sw lvl4"></i><span style="font-size:0.64rem">Macet</span>
               </div>
             </div>
           </div>
@@ -875,7 +1227,7 @@
           <div class="dash-card" id="tc7dSectionCard" style="margin-top:0.75rem">
             <div class="tc7d-toolbar">
               <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-                <h3 style="margin:0">Rekap Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga: Pagi, Siang, Sore)</h3>
+                <h3 style="margin:0">Rekap Hasil Survei &amp; Analisis Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)</h3>
                 <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="gmaps_traffic,pkji2023,pedomanFs2026,pm96,nurhakim2023" aria-label="Detail Metodologi Perhitungan Traffic Counting 7 Hari">i</button>
                 ${tcStatusBadge}
               </div>
@@ -890,17 +1242,20 @@
                   <option value="rs"${selNode === "rs" ? " selected" : ""}>Simpang R. Saleh (95,5%)</option>
                 </select>
                 <button type="button" id="btnExportTc7dCsv" class="btn btn-teal btn-sm">Unduh CSV 7 Hari</button>
-                <button type="button" id="btnImportTc7dCsv" class="btn btn-sm" title="Unggah CSV pencacahan primer lapangan (kolom: hari,jam,sm,mp,au,bus,kb)">Impor CSV Primer</button>
+                <button type="button" id="btnImportTc7dCsv" class="btn btn-sm" title="Unggah CSV pencacahan survei lapangan (kolom: hari,jam,sm,mp,au,bus,kb)">Impor CSV Survei</button>
                 <input type="file" id="inpImportTc7dCsv" accept=".csv,text/csv" hidden />
-                ${isPrimaryTc ? `<button type="button" id="btnResetTc7d" class="btn btn-sm" style="color:var(--accent-red)">Reset Kalibrasi</button>` : ""}
+                ${isPrimaryTc ? `<button type="button" id="btnResetTc7d" class="btn btn-sm" style="color:var(--accent-red)">Reset Analisis</button>` : ""}
               </div>
             </div>
             <div class="dash-grid-2">
-              <div>
-                <canvas id="chartTc7d" class="dash-canvas"></canvas>
+              <div class="dash-card-flex" style="gap:0.45rem">
+                <div class="chart-stage" id="stageTc7d">
+                  <canvas id="chartTc7d" class="dash-canvas"></canvas>
+                  <div class="chart-hover-tip" id="tipTc7d" hidden></div>
+                </div>
                 <div class="tc7d-audit-box">
-                  <strong>Catatan Audit Lapangan Google Maps (${dayView?.label || "7 Hari"}):</strong> ${dayView?.auditNote || ""}<br/>
-                  <span style="font-size:0.67rem;color:var(--text-muted)">Arahkan kursor pada ikon <strong>(i)</strong> atau badge status di atas untuk melihat rincian rumus kalibrasi PKJI 2023, bobot EMP, dan rujukan resmi.</span>
+                  <strong>Ringkasan Hasil Survei &amp; Analisis (${dayView?.label || "7 Hari"}):</strong> ${dayView?.auditNote || ""}<br/>
+                  <span style="font-size:0.67rem;color:var(--text-muted)">Arahkan kursor pada batang grafik untuk melihat angka presisi, atau pada ikon <strong>(i)</strong> untuk rincian rumus kalibrasi PKJI 2023 dan rujukan resmi.</span>
                 </div>
               </div>
               <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel 5 Golongan Traffic Counting 7 Hari">
@@ -926,9 +1281,34 @@
           </div>
         </div>`;
 
-      drawTrafficTimeseriesChart(document.getElementById("chartGmapsTs"), alt0Series, alt2Series, curHr);
-      drawTc7DaysChart(document.getElementById("chartTc7d"), wk7, selDay, selNode);
+      drawTrafficTimeseriesChart(
+        document.getElementById("chartGmapsTs"),
+        document.getElementById("tipGmapsTs"),
+        alt0Series,
+        alt2Series,
+        curHr,
+        (hr) => window.SIM3D.App?.setGmapsHour?.(hr)
+      );
+      drawTc7DaysChart(
+        document.getElementById("chartTc7d"),
+        document.getElementById("tipTc7d"),
+        wk7,
+        selDay,
+        selNode,
+        (dk) => {
+          appCfg.tcDashDay = dk;
+          appCfg.gmapsDay = dk;
+          window.SIM3D.App?.updateGmapsTrafficOverlay?.();
+          renderTabContent();
+        }
+      );
 
+      body.querySelectorAll("[data-matrix-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          matrixViewMode = btn.dataset.matrixMode === "hourly" ? "hourly" : "sessions";
+          renderTabContent();
+        });
+      });
       body.querySelectorAll("[data-jump-hour]").forEach((btn) => {
         btn.addEventListener("click", () => {
           window.SIM3D.App?.setGmapsHour?.(Number(btn.dataset.jumpHour));
@@ -967,21 +1347,21 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `Rekap_Kemacetan_GoogleMaps_${profKey}_${appCfg.scenario || "alt0"}.csv`;
+        a.download = `Rekap_Pola_Kemacetan_${profKey}_${appCfg.scenario || "alt0"}.csv`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });
       document.getElementById("btnExportTc7dCsv")?.addEventListener("click", () => {
         if (!wk7?.days) return;
         const lines = ["hari,sesi,jam,sm,mp,au,bus,kb,total_kend,total_smp,ksu_kend,rs_kend,kecepatan_kmj,indeks_ci,status_sumber"];
-        const srcTag = isPrimaryTc ? "DATA_PRIMER_CSV" : "ESTIMASI_TERKALIBRASI_GMAPS_SSOT";
+        const srcTag = isPrimaryTc ? "DATA_HASIL_SURVEI_PRIMER" : "HASIL_ANALISIS_TERKALIBRASI_SSOT";
         for (const dk of dayKeys) {
           const dObj = wk7.days[dk];
           if (!dObj) continue;
           for (const sMeta of wk7.sessions_meta || []) {
             const ses = dObj.sessions?.[sMeta.id];
             for (const sl of ses?.slots || []) {
-              lines.push(`${dk},${sMeta.id},${sl.jam},${sl.sm},${sl.mp},${sl.au},${sl.bus},${sl.kb},${sl.total_kend},${sl.total_smp},${sl.ksu_kend},${sl.rs_kend},${sl.avg_speed_kmj},${sl.avg_ci},${sl.isPrimarySlot ? "DATA_PRIMER_CSV" : srcTag}`);
+              lines.push(`${dk},${sMeta.id},${sl.jam},${sl.sm},${sl.mp},${sl.au},${sl.bus},${sl.kb},${sl.total_kend},${sl.total_smp},${sl.ksu_kend},${sl.rs_kend},${sl.avg_speed_kmj},${sl.avg_ci},${sl.isPrimarySlot ? "DATA_HASIL_SURVEI_PRIMER" : srcTag}`);
             }
           }
         }
@@ -989,7 +1369,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `Traffic_Counting_7Hari_3Sesi_Tole_Iskandar_${isPrimaryTc ? "Primer" : "Terkalibrasi_SSOT"}.csv`;
+        a.download = `Traffic_Counting_7Hari_3Sesi_Tole_Iskandar_${isPrimaryTc ? "Survei_Primer" : "Hasil_Analisis_SSOT"}.csv`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });

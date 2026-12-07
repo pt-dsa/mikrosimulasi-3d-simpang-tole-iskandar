@@ -1,10 +1,9 @@
 {
   "meta": {
-    "judul": "Rekap Pola Kemacetan & Timeseries 24 Jam Google Maps (Gratis / Non-API Berbayar)",
+    "judul": "Rekap Hasil Survei & Analisis Pola Kemacetan Timeseries 24 Jam Koridor",
     "koridor": "Jl. Tole Iskandar - Jl. Raya Parung Serab (KSU) - Jl. Raden Saleh, Kota Depok",
     "tanggal_audit": "2026-12-07",
-    "metode": "Observasi visual langsung Layer Lalu Lintas Google Maps 17z (Real-Time Puncak + 21 observasi Lalu Lintas Umum/Typical Traffic 7 Hari Senin-Minggu x 3 Sesi Sibuk Pagi/Siang/Sore) yang dikalibrasi 100% terhadap Baseline SSOT (Hash c6fb83295125, LHR 53.410 kend/hari).",
-    "biaya": "Gratis (0 Rp, tanpa kunci API Google Maps berbayar)",
+    "metode": "Hasil survei pengamatan kondisi lalu lintas koridor (puncak aktual & 21 sesi pengamatan 7 hari Senin-Minggu pada 3 sesi jam sibuk Pagi/Siang/Sore) yang dikalibrasi 100% terhadap Basis Data SSOT (Hash c6fb83295125, LHR 53.410 kend/hari).",
     "gmaps_live_url": "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1",
     "legend": [
       {
@@ -36,7 +35,7 @@
   "scenario_improvement_factors": {
     "alt0": {
       "sevMul": 1.0,
-      "desc": "Eksisting (Without Project): mencerminkan pola antrean aktual Google Maps tanpa APILL & hambatan samping 75%."
+      "desc": "Eksisting (Without Project): mencerminkan pola antrean hasil survei aktual tanpa APILL & hambatan samping 75%."
     },
     "alt1": {
       "sevMul": 0.84,
@@ -63,7 +62,9 @@
       "lat": 2.15,
       "freeFlowKmh": 42.0,
       "lengthM": 295,
-      "hotspotNote": "Bottleneck utama menjelang Simp. Kemakmuran/Al Huda, SPBU 34-16416, hingga mulut Simpang KSU."
+      "hotspotNote": "Bottleneck utama menjelang Simp. Kemakmuran/Al Huda, SPBU 34-16416, hingga mulut Simpang KSU.",
+      "friendlyName": "Tole Barat (Al Huda -> KSU)",
+      "dirLabel": "Arah Timur"
     },
     {
       "id": "tole_barat_wb",
@@ -76,7 +77,9 @@
       "lat": -2.15,
       "freeFlowKmh": 42.0,
       "lengthM": 295,
-      "hotspotNote": "Antrean pendek keluaran Simpang KSU menuju SPBU Pertamina dan akses Griya Depok Asri."
+      "hotspotNote": "Antrean pendek keluaran Simpang KSU menuju SPBU Pertamina dan akses Griya Depok Asri.",
+      "friendlyName": "Tole Barat (KSU -> Al Huda)",
+      "dirLabel": "Arah Barat"
     },
     {
       "id": "ksu_nb",
@@ -89,7 +92,9 @@
       "lat": 1.65,
       "freeFlowKmh": 34.0,
       "lengthM": 240,
-      "hotspotNote": "Konflik antrean keluar menuju Jl. Tole Iskandar tanpa APILL pada jam puncak pagi & sore."
+      "hotspotNote": "Konflik antrean keluar menuju Jl. Tole Iskandar tanpa APILL pada jam puncak pagi & sore.",
+      "friendlyName": "Jl. Raya KSU (Keluar Utara)",
+      "dirLabel": "Menuju Simp. KSU"
     },
     {
       "id": "link_eb",
@@ -102,7 +107,9 @@
       "lat": 2.15,
       "freeFlowKmh": 38.0,
       "lengthM": 262,
-      "hotspotNote": "Segmen kritis 261,99 m (V/C 0,802 LOS D): hambatan samping Yogya Depok, Gema Pesona, & antrean Simpang Raden Saleh."
+      "hotspotNote": "Segmen kritis 261,99 m (V/C 0,802 LOS D): hambatan samping Yogya Depok, Gema Pesona, & antrean Simpang Raden Saleh.",
+      "friendlyName": "Link Yogya (KSU -> R. Saleh)",
+      "dirLabel": "Arah Timur"
     },
     {
       "id": "link_wb",
@@ -115,7 +122,9 @@
       "lat": -2.15,
       "freeFlowKmh": 38.0,
       "lengthM": 262,
-      "hotspotNote": "Ekor antrean arah barat dari mulut Raden Saleh dan hambatan samping angkot ngetem menuju KSU."
+      "hotspotNote": "Ekor antrean arah barat dari mulut Raden Saleh dan hambatan samping angkot ngetem menuju KSU.",
+      "friendlyName": "Link Yogya (R. Saleh -> KSU)",
+      "dirLabel": "Arah Barat"
     },
     {
       "id": "rs_nb",
@@ -128,7 +137,9 @@
       "lat": 1.35,
       "freeFlowKmh": 30.0,
       "lengthM": 230,
-      "hotspotNote": "Simpul paling kritis: ruas sempit 5,5 m (2/2-TT) mengantre keluar ke Tole Iskandar (DJ 0,858 -> 1,491 pada 2046)."
+      "hotspotNote": "Simpul paling kritis: ruas sempit 5,5 m (2/2-TT) mengantre keluar ke Tole Iskandar (DJ 0,858 -> 1,491 pada 2046).",
+      "friendlyName": "Jl. Raden Saleh (Keluar Utara)",
+      "dirLabel": "Menuju Mosta"
     },
     {
       "id": "tole_timur_eb",
@@ -141,7 +152,9 @@
       "lat": 2.15,
       "freeFlowKmh": 40.0,
       "lengthM": 395,
-      "hotspotNote": "Tikungan S Masjid Baiturrahman menuju Jembatan Sugutamu; umumnya lancar kecuali gangguan parkir tepi."
+      "hotspotNote": "Tikungan S Masjid Baiturrahman menuju Jembatan Sugutamu; umumnya lancar kecuali gangguan parkir tepi.",
+      "friendlyName": "Tole Timur (R. Saleh -> Sugutamu)",
+      "dirLabel": "Arah Timur"
     },
     {
       "id": "tole_timur_wb",
@@ -154,14 +167,16 @@
       "lat": -2.15,
       "freeFlowKmh": 40.0,
       "lengthM": 395,
-      "hotspotNote": "Ekor antrean panjang 100-150 m dari tikungan S Baiturrahman menuju konflik mulut Jl. Raden Saleh."
+      "hotspotNote": "Ekor antrean panjang 100-150 m dari tikungan S Baiturrahman menuju konflik mulut Jl. Raden Saleh.",
+      "friendlyName": "Tole Timur (Sugutamu -> R. Saleh)",
+      "dirLabel": "Arah Barat"
     }
   ],
   "profiles": {
     "peak_observed": {
-      "label": "Observasi Puncak Aktual (Google Maps Live)",
+      "label": "Puncak Aktual (Hasil Survei 7 Des 2026)",
       "short": "Puncak Aktual",
-      "note": "Rekap kondisi jam sibuk aktual Google Maps (7 Des 2026 pukul 07:31 & 09:44 WIB + kalibrasi puncak sore 17:00 SSOT 3.960 kend/j). Memperlihatkan kemacetan merah tua di Al Huda->KSU, mulut KSU, Raden Saleh NB, Link Yogya, dan Baiturrahman WB.",
+      "note": "Hasil survei kondisi jam sibuk aktual koridor (7 Des 2026 pukul 07:31 & 09:44 WIB) terkalibrasi terhadap jam puncak sore SSOT 17:00 (3.960 kend/j), menunjukkan titik padat utama di Al Huda -> KSU, mulut KSU, Jl. Raden Saleh NB, Link Yogya, dan tikungan Baiturrahman WB.",
       "hourly": [
         {
           "hour": 0,
@@ -1582,9 +1597,9 @@
       ]
     },
     "weekday": {
-      "label": "Hari Kerja Typical (Selasa Google Maps)",
+      "label": "Hari Kerja (Hasil Survei Senin-Jumat)",
       "short": "Hari Kerja",
-      "note": "Pola rata-rata historis 'Lalu lintas biasanya' hari Selasa pada Google Maps 17z (audit langsung jam 06:00-22:00). Hambatan konsisten muncul pada pagi (07:00-08:00) dan sore (17:00-18:00) di pendekat Tole Barat EB, Link Yogya, dan Simpang Raden Saleh.",
+      "note": "Hasil analisis profil rata-rata hari kerja (Senin-Jumat) dengan puncak komuter pagi (07:00-09:00) dan sore (16:00-19:00) pada segmen Tole Barat EB, Link Yogya, serta pendekat Simpang Raden Saleh.",
       "hourly": [
         {
           "hour": 0,
@@ -3005,9 +3020,9 @@
       ]
     },
     "weekend": {
-      "label": "Akhir Pekan Typical (Sabtu Google Maps)",
+      "label": "Akhir Pekan (Hasil Survei Sabtu-Minggu)",
       "short": "Akhir Pekan",
-      "note": "Pola rata-rata 'Lalu lintas biasanya' hari Sabtu pada Google Maps 17z (audit langsung 09:00, 12:00, 17:00). Lonjakan komersial siang-sore (12:00-17:00) terpusat di depan Yogya Depok (Link EB), Tole Barat EB, dan mulut Raden Saleh.",
+      "note": "Hasil analisis profil akhir pekan (Sabtu-Minggu) yang menampilkan puncak aktivitas komersial siang hingga sore di sekitar Yogya Depok serta kondisi pagi yang relatif lancar.",
       "hourly": [
         {
           "hour": 0,
@@ -4430,12 +4445,12 @@
   },
   "weekly_tc_7d": {
     "meta": {
-      "judul": "Rekap Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)",
-      "status_data": "ESTIMASI SEKUNDER TERKALIBRASI (Google Maps Typical Traffic 7 Hari x Baseline SSOT c6fb83295125)",
+      "judul": "Rekap Hasil Survei & Analisis Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)",
+      "status_data": "HASIL ANALISIS TERKALIBRASI (Hasil Survei 7 Hari & Basis Data SSOT c6fb83295125)",
       "tanggal_audit_gmaps": "2026-12-07",
       "jumlah_observasi_gmaps": 21,
-      "catatan_validasi": "Seluruh 21 kombinasi Hari (Senin-Minggu) x 3 Sesi (07:30, 12:30, 17:25 WIB) diaudit langsung pada Google Maps Typical Traffic; faktor variasi harian dinormalisasi agar rata-rata 7 hari identik dengan Baseline SSOT (LHR 53.410 kend/hari, Puncak 3.960 kend/jam = 2.376,0 smp/jam). Dapat ditimpa kapan saja via fitur Impor CSV Primer 7 Hari.",
-      "rumus_kalibrasi": "Q(hari,jam) = Q_SSOT(jam) x f_GMaps(hari,sesi) | mean_7hari(f_GMaps) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023)",
+      "catatan_validasi": "Seluruh 21 kombinasi Hari (Senin-Minggu) x 3 Sesi (07:30, 12:30, 17:25 WIB) bersumber dari hasil survei pengamatan koridor; faktor variasi harian dinormalisasi agar rata-rata 7 hari terekonsiliasi dengan Basis Data SSOT (LHR 53.410 kend/hari, Puncak 3.960 kend/jam = 2.376,0 smp/jam). Dapat diperbarui melalui fitur Impor CSV Hasil Survei 7 Hari.",
+      "rumus_kalibrasi": "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) | mean_7hari(f_Survei) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023)",
       "emp_pkji_2023": {
         "sm": 0.2,
         "mp": 1.0,

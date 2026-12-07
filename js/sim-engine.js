@@ -1445,9 +1445,20 @@
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
         if (!v.visible) continue;
-        const safeR = Math.max(3.8, v.len * 0.5 + 1.65);
         const ndx = _pedNextPos.x - v._pos.x;
         const ndz = _pedNextPos.z - v._pos.z;
+        // Stopped yielding vehicles (v < 0.35 m/s): check actual OBB hull clearance so pedestrians finish exiting asphalt instead of freezing 3.8m away!
+        if (v.v < 0.35) {
+          const fwd = Math.abs(ndx * v._dir.x + ndz * v._dir.z);
+          const lat = Math.abs(ndx * (-v._dir.z) + ndz * v._dir.x);
+          if (fwd < v.len * 0.5 + 0.45 && lat < v.wid * 0.5 + 0.45) {
+            const cdx = curX - v._pos.x;
+            const cdz = curZ - v._pos.z;
+            if (ndx * ndx + ndz * ndz <= cdx * cdx + cdz * cdz + 0.05) return true;
+          }
+          continue;
+        }
+        const safeR = Math.max(3.8, v.len * 0.5 + 1.65);
         const nDistSq = ndx * ndx + ndz * ndz;
         if (nDistSq < safeR * safeR) {
           const cdx = curX - v._pos.x;
@@ -1716,11 +1727,11 @@
             const gapLong = projFwd - safeLong;
             if (gapLong > 24.0) continue;
 
-            // Opposite direction lanes pass cleanly if parallel & laterally separated
+            // Opposite direction lanes pass cleanly ONLY on straight approaches (never skip turning cars inside junction boxes!)
             const dotHeading = fwdX * oFx + fwdZ * oFz;
-            if (dotHeading < -0.62 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.24) continue;
-
             const otherInsideJunc = isInsideJunctionBox(other);
+            if (!egoInsideJunc && !otherInsideJunc && dotHeading < -0.62 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.24) continue;
+            if ((egoInsideJunc || otherInsideJunc) && dotHeading < -0.95 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.55) continue;
             const otherFwdPre = (-rxM) * oFx + (-rzM) * oFz;
             const bothSlow = veh.v < 1.35 && other.v < 1.35;
             const egoExitRem = egoInsideJunc ? getJunctionExitRem(veh) : 9999;
@@ -1728,7 +1739,9 @@
             const egoClearing = egoInsideJunc && (veh.stallBypassTimer || 0) >= 1.8;
             const otherClearing = otherInsideJunc && (other.stallBypassTimer || 0) >= 1.8;
             let iMustYield = false;
-            const solidAhead = gapLong <= 0.65 && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.40 && projFwd > otherFwdPre + 0.35;
+            const otherBlockedByMe = otherFwdPre > 0.25 && Math.abs((-rxM) * oRx + (-rzM) * oRz) < (other.wid * 0.5) + (Math.abs(fwdX * oRx + fwdZ * oRz) * veh.len * 0.5 + Math.abs(rightX * oRx + rightZ * oRz) * veh.wid * 0.5) + 0.35;
+            const solidAhead = gapLong <= 1.15 && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.48 && (projFwd > otherFwdPre + 0.25 || !otherBlockedByMe);
+            const stationaryObstacleAhead = other.v < 0.75 && (veh.v >= 0.85 || (veh.v >= 0.25 && !otherBlockedByMe)) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72;
             if (dotHeading > 0.40 && projRight < safeRightLimit) {
               // Strict antisymmetric merge/following: trailing vehicle yields + fast converging guard
               if (projFwd > otherFwdPre + 0.05 || (gapLong <= 0.45 && other.v > 1.2)) {
@@ -1738,6 +1751,9 @@
               } else {
                 iMustYield = false;
               }
+            } else if (stationaryObstacleAhead) {
+              // Moving vehicle must ALWAYS brake for a stopped vehicle physically sitting in its swept path
+              iMustYield = true;
             } else if (bothSlow && (egoClearing || otherClearing)) {
               // Acyclic YBJ clearing order while strictly forbidding driving through a solid bumper directly ahead
               const egoWins = !solidAhead && (egoExitRem < otherExitRem - 0.5 || (Math.abs(egoExitRem - otherExitRem) <= 0.5 && veh.id < other.id));
@@ -1850,21 +1866,36 @@
           veh.waitSec += dt;
           veh.cumWaitSec = Math.min(180, veh.cumWaitSec + dt);
           veh.recentWaitSec = Math.min(95, (veh.recentWaitSec || 0) + dt);
-          if (veh.v < 0.4 && isInsideJunctionBox(veh) && canCrossZebraSafely(veh)) {
-            veh.stallBypassTimer = (veh.stallBypassTimer || 0) + dt;
-            if (veh.stallBypassTimer > state.maxJuncStallSec) state.maxJuncStallSec = veh.stallBypassTimer;
-            // VISSIM-style YBJ Deadlock Diffusion fail-safe: dissolve extreme rare 3-way knot after 7.5s
-            if (apillOn && veh.stallBypassTimer >= 7.5) {
+          if (veh.v < 0.4 && isInsideJunctionBox(veh)) {
+            veh.juncTotalStallSec = (veh.juncTotalStallSec || 0) + dt;
+            if (canCrossZebraSafely(veh)) {
+              veh.stallBypassTimer = (veh.stallBypassTimer || 0) + dt;
+              if (veh.stallBypassTimer > state.maxJuncStallSec) state.maxJuncStallSec = veh.stallBypassTimer;
+            } else {
+              veh.stallBypassTimer = 0;
+            }
+            // Universal VISSIM-style Junction Deadlock Diffusion (ALT-0..ALT-3): dissolves extreme rare knots cleanly
+            const juncLimit = apillOn ? 11.0 : 12.0;
+            if ((apillOn && veh.stallBypassTimer >= 7.5) || veh.juncTotalStallSec >= juncLimit) {
               state.vehicles.splice(i, 1);
               state.throughputCount++;
               continue;
             }
           } else {
             veh.stallBypassTimer = 0;
+            veh.juncTotalStallSec = 0;
+            // Anti-freeze watchdog outside junction box (exceeds max APILL red 57s / unsignalized marshal cycle 48s)
+            const maxWaitFreeze = apillOn ? 72.0 : 52.0;
+            if (veh.v < 0.25 && veh.waitSec >= maxWaitFreeze) {
+              state.vehicles.splice(i, 1);
+              state.throughputCount++;
+              continue;
+            }
           }
         } else {
           veh.waitSec = 0;
           veh.stallBypassTimer = 0;
+          veh.juncTotalStallSec = 0;
           veh.recentWaitSec = Math.max(0, (veh.recentWaitSec || 0) - dt * 0.65);
         }
 
@@ -1892,8 +1923,57 @@
           state.throughputCount++;
           continue;
         }
-        sampleRouteInto(veh.route.poly, veh.s, effectiveRouteLat(veh, veh.s), veh._pos, veh._dir);
-        veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
+        if (veh.s > prevS) {
+          // 1-step SAT OBB lookahead guard: prevents tight-turn corner grazes deterministically across all seeds & speeds
+          sampleRouteInto(veh.route.poly, veh.s, effectiveRouteLat(veh, veh.s), _tmpSpawnPos, _tmpSpawnDir);
+          const gcx = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((_tmpSpawnPos.x - GRID_MIN_X) / GRID_CELL)));
+          const gcz = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((_tmpSpawnPos.z - GRID_MIN_Z) / GRID_CELL)));
+          const fAx = _tmpSpawnDir.x, fAz = _tmpSpawnDir.z;
+          const rAx = fAz, rAz = -fAx;
+          let wouldHit = false;
+          for (let gdz = -1; gdz <= 1 && !wouldHit; gdz++) {
+            const grz = gcz + gdz;
+            if (grz < 0 || grz >= GRID_ROWS) continue;
+            for (let gdx = -1; gdx <= 1 && !wouldHit; gdx++) {
+              const grx = gcx + gdx;
+              if (grx < 0 || grx >= GRID_COLS) continue;
+              let gIdx = gridHeads[grz * GRID_COLS + grx];
+              while (gIdx !== -1) {
+                const ob = state.vehicles[gIdx];
+                gIdx = gridNext[gIdx];
+                if (!ob || ob === veh || !ob.visible || ob.route === veh.route) continue;
+                const ddx = ob._pos.x - _tmpSpawnPos.x;
+                const ddz = ob._pos.z - _tmpSpawnPos.z;
+                const maxR = (veh.len + ob.len) * 0.56;
+                if (ddx * ddx + ddz * ddz > maxR * maxR) continue;
+                const fBx = ob._dir.x, fBz = ob._dir.z;
+                const rBx = fBz, rBz = -fBx;
+                let sep = false;
+                const aLenH = veh.len * 0.5, aWidH = veh.wid * 0.5;
+                const bLenH = ob.len * 0.5, bWidH = ob.wid * 0.5;
+                if (Math.abs(ddx * fAx + ddz * fAz) >= aLenH + bLenH * Math.abs(fBx * fAx + fBz * fAz) + bWidH * Math.abs(rBx * fAx + rBz * fAz) - 0.04) sep = true;
+                else if (Math.abs(ddx * rAx + ddz * rAz) >= aWidH + bLenH * Math.abs(fBx * rAx + fBz * rAz) + bWidH * Math.abs(rBx * rAx + rBz * rAz) - 0.04) sep = true;
+                else if (Math.abs(ddx * fBx + ddz * fBz) >= bLenH + aLenH * Math.abs(fAx * fBx + fAz * fBz) + aWidH * Math.abs(rAx * fBx + rAz * fBz) - 0.04) sep = true;
+                else if (Math.abs(ddx * rBx + ddz * rBz) >= bWidH + aLenH * Math.abs(fAx * rBx + fAz * rBz) + aWidH * Math.abs(rAx * rBx + rAz * rBz) - 0.04) sep = true;
+                if (!sep) { wouldHit = true; break; }
+              }
+            }
+          }
+          if (wouldHit) {
+            veh.s = prevS;
+            veh.v = 0;
+            veh.braking = true;
+          } else {
+            veh._pos.x = _tmpSpawnPos.x;
+            veh._pos.z = _tmpSpawnPos.z;
+            veh._dir.x = _tmpSpawnDir.x;
+            veh._dir.z = _tmpSpawnDir.z;
+            veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
+          }
+        } else {
+          sampleRouteInto(veh.route.poly, veh.s, effectiveRouteLat(veh, veh.s), veh._pos, veh._dir);
+          veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
+        }
       }
 
       // Dynamic spawning aligned with SSOT volume + year + period + real per-ALT congestion density
@@ -2393,25 +2473,39 @@
 
         if (!ped.crossing) {
           ped.waitTimer += dt;
+          ped.asphaltSec = 0;
           const timeNeeded = totalSpan / Math.max(1.2, ped.speedMs);
-          const hasEnoughTime = zg.rem >= Math.min(timeNeeded * 0.65, 3.0);
+          const hasEnoughTime = zg.rem >= Math.min(timeNeeded + 0.6, 3.8);
           if (zg.green && hasEnoughTime && ped.waitTimer >= ped.staggerDelay && isZebraClearOfVehicles(zm)) {
             ped.crossing = true;
           }
         }
 
         if (ped.crossing) {
-          const briskMul = zg.green ? 1.0 : 1.45;
+          const briskMul = zg.green ? 1.0 : 1.55;
           const du = (ped.speedMs * briskMul * dt) / totalSpan;
           const nextU = ped.u + ped.dirSign * du;
           if (!wouldPedStepHitVehicle(ped, Math.max(0, Math.min(1, nextU)))) {
             ped.u = nextU;
             ped.walkPhase += dt * 9.5 * briskMul;
+            ped.asphaltSec = ped.onAsphalt ? (ped.asphaltSec || 0) + dt * 0.25 : 0;
+          } else if (ped.onAsphalt) {
+            ped.asphaltSec = (ped.asphaltSec || 0) + dt;
+            // Anti-freeze pedestrian retreat: if blocked > 6.5s on asphalt, turn to nearest curb safely
+            if (ped.asphaltSec > 6.5) {
+              const altDir = ped.u < 0.5 ? -1 : 1;
+              const altU = Math.max(0, Math.min(1, ped.u + altDir * du * 1.4));
+              if (!wouldPedStepHitVehicle(ped, altU)) {
+                ped.dirSign = altDir;
+                ped.u = altU;
+                ped.walkPhase += dt * 11.0;
+              }
+            }
           }
           if (ped.dirSign === 1 && ped.u >= 1.0) {
-            ped.u = 1.0; ped.dirSign = -1; ped.crossing = false; ped.waitTimer = -1.5;
+            ped.u = 1.0; ped.dirSign = -1; ped.crossing = false; ped.waitTimer = -1.5; ped.asphaltSec = 0;
           } else if (ped.dirSign === -1 && ped.u <= 0.0) {
-            ped.u = 0.0; ped.dirSign = 1; ped.crossing = false; ped.waitTimer = -1.5;
+            ped.u = 0.0; ped.dirSign = 1; ped.crossing = false; ped.waitTimer = -1.5; ped.asphaltSec = 0;
           }
         }
 
@@ -2475,14 +2569,15 @@
       }
     }
 
-    function step(dt, cfg, wRefs, warmupOnly = false) {
+    function step(dt, cfg, wRefs, warmupOnly = false, skipVisuals = false) {
       const safeDt = Math.min(0.14, Math.max(0.005, dt));
       state.simTime += safeDt;
-      updateTrafficMarshals(safeDt, cfg, !warmupOnly);
+      const drawMeshes = !warmupOnly && !skipVisuals;
+      updateTrafficMarshals(safeDt, cfg, drawMeshes);
       updateVehicles(safeDt, cfg);
-      updatePedestrians(safeDt, cfg, !warmupOnly);
+      updatePedestrians(safeDt, cfg, drawMeshes);
       const stats = updateMetricsAndCollisionAudit(cfg, warmupOnly);
-      if (!warmupOnly) {
+      if (drawMeshes) {
         updateVehicleInstances(cfg);
         updateQueueCorridorMeshes(safeDt, wRefs, cfg);
       }

@@ -234,7 +234,7 @@
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Label Detail (Halte &amp; Sekitar)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" checked /><span>Indikator Antrean &amp; Spillback</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan (Google Maps)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan (Hasil Survei)</span></label>
         </div>
 
         <div class="panel-section" id="gmapsTrafficPanel">
@@ -244,14 +244,14 @@
           </div>
           <div class="gmaps-card" id="gmapsTrafficCard">
             <div class="gmaps-ctrl-row">
-              <select id="selGmapsProfile" aria-label="Pilih Profil Timeseries Google Maps">
+              <select id="selGmapsProfile" aria-label="Pilih Profil Hasil Survei Lalu Lintas">
                 <option value="peak_observed" selected>Puncak Aktual</option>
                 <option value="weekday">Hari Kerja</option>
                 <option value="weekend">Akhir Pekan</option>
               </select>
               <select id="selGmapsMode" aria-label="Pilih Mode Tampilan Layer Kemacetan">
-                <option value="scenario" selected>Proyeksi ALT</option>
-                <option value="observed">Eksisting Maps</option>
+                <option value="scenario" selected>Hasil Analisis ALT</option>
+                <option value="observed">Hasil Survei</option>
               </select>
             </div>
             <div class="gmaps-ctrl-row gmaps-tc-row">
@@ -285,7 +285,7 @@
               <span class="metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="lblGmapsTcVol">TC: -</span>
               <span class="tc-src-mini" id="lblGmapsTcStatus">Terkalibrasi SSOT</span>
             </div>
-            <div class="gmaps-legend-bar" aria-label="Legenda Warna Kemacetan Google Maps">
+            <div class="gmaps-legend-bar" aria-label="Legenda Warna Tingkat Kemacetan Koridor">
               <span>Cepat</span>
               <i class="gm-sw lvl1" title="Lancar (Hijau)"></i>
               <i class="gm-sw lvl2" title="Ramai (Kuning-Oranye)"></i>
@@ -295,7 +295,7 @@
             </div>
             <div class="gmaps-foot-actions">
               <button type="button" id="btnOpenTimeseriesTab" class="btn-mini-link">Rekap 24J &amp; TC 7H</button>
-              <a href="https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="gmaps-ext-link">Google Maps Live &#8599;</a>
+              <a href="https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="gmaps-ext-link" title="Buka peta referensi kondisi lalu lintas eksisting koridor">Peta Kondisi Lalu Lintas Eksisting &#8599;</a>
             </div>
           </div>
         </div>

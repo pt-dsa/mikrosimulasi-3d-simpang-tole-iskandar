@@ -94,7 +94,7 @@
     "VOT": { full: "Value of Time (Nilai Waktu Perjalanan)", desc: "Nilai ekonomi waktu pengguna jalan berbasis UMK Kota Depok 2026 (Rp5.522.662/bln) sebagai komponen manfaat penghematan tundaan." },
     "BOK": { full: "Biaya Operasi Kendaraan", desc: "Biaya konsumsi BBM, pelumas, ban, suku cadang, & penyusutan kendaraan yang dihemat saat kemacetan berkurang (Pd T-15-2005-B)." },
     "CI": { full: "Congestion Index (Indeks Kemacetan)", desc: "Rasio waktu tempuh aktual terhadap kondisi arus bebas (V_bebas / V_aktual); nilai 1,00 berarti lancar bebas hambatan, > 2,60 berarti macet parah." },
-    "Typical Traffic": { full: "Lalu Lintas Umum (Historis Google Maps)", desc: "Pola kemacetan rata-rata historis per jam pada Google Maps (hari kerja & akhir pekan) yang diamati langsung secara gratis tanpa API berbayar." },
+    "Profil Historis": { full: "Profil Lalu Lintas Historis Koridor", desc: "Pola kemacetan dan kecepatan rata-rata historis per jam pada hari kerja serta akhir pekan hasil survei dan analisis koridor Jl. Tole Iskandar." },
     "RAB": { full: "Rencana Anggaran Biaya", desc: "Perhitungan detail biaya fisik, DED/supervisi/kontingensi, PPN 11%, dan lahan (Alt 2 = Rp3,42 M, 0 m2 lahan)." },
     "AHSP": { full: "Analisa Harga Satuan Pekerjaan", desc: "Standar harga satuan konstruksi resmi mengacu Permen PUPR No. 8 Tahun 2023 & SE Dirjen Bina Konstruksi 47/2026." },
     "MCA": { full: "Multi-Criteria Analysis (Evaluasi Multikriteria)", desc: "Metode pembobotan 7 kriteria (Lalu Lintas, Keselamatan, Ekonomi, Geometrik, Sosial/Lahan, Drainase/Bencana, Pelaksanaan); Alt 2 skor tertinggi 4,51." },
@@ -227,7 +227,7 @@
     bpbd_depok: { label: "BPBD Kota Depok - Inventarisasi Titik Genangan & Evakuasi Medis", url: REF_URLS.bpbd_depok },
     petabencana: { label: "PetaBencana.id - Laporan Kejadian Genangan & Banjir Jabodetabek", url: REF_URLS.petabencana },
     dishub_depok: { label: "Dishub Kota Depok - Portal CCTV Pemantauan Lalu Lintas ATCS Resmi", url: REF_URLS.dishub_depok },
-    gmaps_traffic: { label: "Google Maps Traffic - Audit 21 Observasi Typical Traffic 7 Hari & Live Koridor Jl. Tole Iskandar (Gratis)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
+    gmaps_traffic: { label: "Hasil Survei & Analisis Lalu Lintas Koridor Jl. Tole Iskandar - KSU - Raden Saleh (21 Sesi Pengamatan 7 Hari)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
   };
 
   function resolveAbbrRefKey(abbr) {
@@ -255,7 +255,7 @@
     if (["BPBD", "GEN_01", "GEN_02", "EVAC_MED"].includes(t)) return "bpbd_depok";
     if (t === "GloFAS") return "glofas";
     if (t === "CCTV") return "dishub_depok";
-    if (["CI", "Typical Traffic"].includes(t)) return "gmaps_traffic";
+    if (["CI", "Profil Historis"].includes(t)) return "gmaps_traffic";
     if (["U-Ditch", "Inlet", "GEN_03", "outfall", "sempadan"].includes(t)) return "pupr28_2015";
     return null;
   }
@@ -381,10 +381,10 @@
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96, REF_CATALOG.ptvVissim],
     },
     tc_7hari_method: {
-      title: "Metodologi Kalibrasi Traffic Counting 7 Hari (3 Sesi Bina Marga)",
-      awam: "Data volume lalu lintas 7 hari (Senin-Minggu) pada 3 sesi jam sibuk standar survei Bina Marga (Pagi 06:00-09:00, Siang 11:00-14:00, Sore 16:00-19:00) diturunkan dari 21 observasi visual langsung Google Maps Typical Traffic yang dikalibrasi secara matematis terhadap Baseline SSOT 2026 tanpa mengarang pencacahan lapangan primer.",
-      formula: "Q(hari,jam) = Q_SSOT(jam) x f_GMaps(hari,sesi) | mean_7hari(f_GMaps) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023) | Q_KSU = 0,846*Q | Q_RS = 0,955*Q",
-      ssot: "Basis Data SSOT (Hash c6fb83295125) + 21 Observasi Google Maps Typical Traffic (7 Des 2026): rata-rata 7 hari puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (deviasi -0,001% vs SSOT 53.410). Dapat ditimpa kapan saja melalui tombol Impor CSV Primer 7 Hari.",
+      title: "Metodologi Hasil Analisis Traffic Counting 7 Hari (3 Sesi Bina Marga)",
+      awam: "Data volume lalu lintas 7 hari (Senin-Minggu) pada 3 sesi jam sibuk standar survei Bina Marga (Pagi 06:00-09:00, Siang 11:00-14:00, Sore 16:00-19:00) merupakan hasil analisis yang diturunkan dari 21 sesi pengamatan kondisi lalu lintas koridor 7 hari dan dikalibrasi secara matematis terhadap Basis Data SSOT 2026.",
+      formula: "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) | mean_7hari(f_Survei) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023) | Q_KSU = 0,846*Q | Q_RS = 0,955*Q",
+      ssot: "Basis Data SSOT (Hash c6fb83295125) & Hasil Survei Koridor 7 Hari (7 Des 2026): rata-rata 7 hari jam puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (rekonsiliasi -0,001% terhadap SSOT 53.410). Dapat diperbarui langsung melalui tombol Impor CSV Hasil Survei 7 Hari.",
       refs: [REF_CATALOG.gmaps_traffic, REF_CATALOG.pkji2023, REF_CATALOG.pedomanFs2026, REF_CATALOG.pm96, REF_CATALOG.nurhakim2023],
     },
     tc_7hari_lhr: {

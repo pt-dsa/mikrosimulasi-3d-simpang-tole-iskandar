@@ -665,10 +665,14 @@
     const params = store.activeBundle?.ssot?.parameters;
     let rate = 0.028;
     if (Array.isArray(params)) {
-      const p09 = params.find((p) => p.kode === "P09");
-      if (p09 && p09.nilai !== undefined) rate = Number(p09.nilai);
-    } else if (params?.P09?.nilai !== undefined) {
-      rate = Number(params.P09.nilai);
+      const pGrow = params.find((p) => p.kode === "P06" || /pertumbuhan/i.test(String(p.nama || "")));
+      if (pGrow && pGrow.nilai !== undefined) {
+        const v = Number(pGrow.nilai);
+        if (Number.isFinite(v) && v > 0 && v < 0.25) rate = v;
+      }
+    } else if (params?.P06?.nilai !== undefined) {
+      const v = Number(params.P06.nilai);
+      if (Number.isFinite(v) && v > 0 && v < 0.25) rate = v;
     }
     const yDiff = Math.max(0, Number(year || 2026) - 2026);
     return Math.pow(1 + rate, yDiff);

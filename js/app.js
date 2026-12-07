@@ -2316,10 +2316,11 @@
 
       if (!CFG.paused && !CFG.freezeRender) {
         const simDt = dtReal * CFG.speedMul;
-        const subSteps = simDt > 0.06 ? Math.min(4, Math.ceil(simDt / 0.045)) : 1;
+        // Preserve <= 0.038s physics fidelity even at 8x playback speed
+        const subSteps = simDt > 0.045 ? Math.min(12, Math.ceil(simDt / 0.038)) : 1;
         let stats = null;
         for (let s = 0; s < subSteps; s++) {
-          stats = engine.step(simDt / subSteps, CFG, worldRefs, false);
+          stats = engine.step(simDt / subSteps, CFG, worldRefs, false, s < subSteps - 1);
         }
         window.SIM3D.World.updateWeatherVisuals(worldRefs, dtReal, CFG.weatherMode, CFG.scenario, controls.target, lights, scene, CFG.lighting);
         updateSignalVisuals();

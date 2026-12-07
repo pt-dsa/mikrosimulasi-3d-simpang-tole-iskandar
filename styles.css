@@ -3131,6 +3131,186 @@ abbr.abbr-term:focus-visible {
   font-weight: 800;
   color: var(--accent-teal, #0d9488);
 }
+
+/* v6.2 Interactive Charts, Full-Fit Table, & Session Summary Matrix */
+.dash-card-flex {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.48rem;
+}
+.dash-card-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.dash-card-head-row h3 {
+  margin: 0;
+}
+.table-wrapper.is-full-fit {
+  max-block-size: none;
+  overflow-y: visible;
+  margin-top: 0.35rem;
+}
+.gm-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+.gm-mode-btn {
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.67rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.gm-mode-btn.active {
+  background: var(--accent-teal, #0d9488);
+  color: #ffffff;
+}
+.gm-seg-title {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.gm-seg-title strong {
+  font-size: 0.72rem;
+  color: var(--text-main);
+}
+.gm-seg-title small {
+  font-size: 0.63rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.gm-ses-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-inline-size: 86px;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 6px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.gm-ses-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+}
+.gm-ses-pill.is-now {
+  outline: 2px solid var(--text-main);
+  outline-offset: 1px;
+}
+.gm-ses-pill.lvl1 { background: #16a34a; }
+.gm-ses-pill.lvl2 { background: #d97706; }
+.gm-ses-pill.lvl3 { background: #dc2626; }
+.gm-ses-pill.lvl4 { background: #7f1d1d; }
+.gm-ses-pill strong {
+  font-weight: 800;
+}
+.chart-stage {
+  position: relative;
+  inline-size: 100%;
+}
+.chart-stage canvas {
+  cursor: crosshair;
+}
+.chart-hover-tip {
+  position: absolute;
+  z-index: 25;
+  pointer-events: none;
+  min-inline-size: 185px;
+  max-inline-size: 255px;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: var(--bg-surface, #ffffff);
+  border: 1px solid var(--accent-teal, #0d9488);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+  color: var(--text-main);
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+.chart-hover-tip .cht-head {
+  font-weight: 800;
+  color: var(--accent-strong);
+  margin-bottom: 3px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+.chart-hover-tip .cht-tag {
+  font-size: 0.60rem;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.14);
+  color: var(--accent-teal, #0d9488);
+  font-weight: 800;
+}
+.chart-hover-tip .cht-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-hover-tip .cht-foot {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px dashed var(--border-subtle);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+}
+.gm-curve-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.gm-cs-pill {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.34rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.gm-cs-pill span {
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.gm-cs-pill strong {
+  font-size: 0.74rem;
+  color: var(--accent-strong);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.gm-curve-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.70rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
 .gm-matrix-cell.lvl1 { background: #16a34a; }
 .gm-matrix-cell.lvl2 { background: #d97706; }
 .gm-matrix-cell.lvl3 { background: #dc2626; }
