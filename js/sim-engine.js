@@ -11,29 +11,16 @@
 
   window.SIM3D = window.SIM3D || {};
   const THREE = window.THREE;
+  const VM = window.SIM3D.VehicleModels;
 
   /* ------------------------------------------------------------------------
-     12 Indonesian Vehicle Variant Specs (Balanced GPU Budgets & Proportions)
+     15 Indonesian Sculpted Vehicle Variant Specs (Delegated to VehicleModels)
      ------------------------------------------------------------------------ */
-  const VEHICLE_SPECS = {
-    sm_compact: { group: "SM", label: "Beat/Vario", len: 1.92, wid: 0.72, h: 1.12, maxV: 12.6, acc: 3.4, dec: 6.2, poolCap: 150, hasRider: true, roofH: 1.54 },
-    sm_maxi:    { group: "SM", label: "NMAX/PCX",   len: 2.04, wid: 0.78, h: 1.16, maxV: 12.8, acc: 3.3, dec: 6.1, poolCap: 120, hasRider: true, roofH: 1.56 },
-    sm_retro:   { group: "SM", label: "Scoopy",     len: 1.88, wid: 0.70, h: 1.10, maxV: 12.0, acc: 3.2, dec: 6.0, poolCap: 90,  hasRider: true, roofH: 1.52 },
-    sm_bebek:   { group: "SM", label: "Supra",      len: 1.94, wid: 0.70, h: 1.10, maxV: 12.2, acc: 3.3, dec: 6.1, poolCap: 90,  hasRider: true, roofH: 1.52 },
-    mp_mpv:     { group: "MP", label: "Avanza/Innova", len: 4.46, wid: 1.78, h: 1.68, maxV: 11.2, acc: 2.4, dec: 5.2, poolCap: 130, roofH: 1.68 },
-    mp_suv:     { group: "MP", label: "Fortuner/HR-V", len: 4.62, wid: 1.84, h: 1.78, maxV: 11.2, acc: 2.4, dec: 5.1, poolCap: 85,  roofH: 1.78 },
-    mp_sedan:   { group: "MP", label: "Sedan",         len: 4.48, wid: 1.76, h: 1.46, maxV: 11.6, acc: 2.6, dec: 5.3, poolCap: 70,  roofH: 1.46 },
-    mp_boxy:    { group: "MP", label: "GranMax/Brio",  len: 4.02, wid: 1.68, h: 1.72, maxV: 10.8, acc: 2.3, dec: 5.0, poolCap: 75,  roofH: 1.72 },
-    au:         { group: "AU", label: "Angkot Biru",   len: 4.24, wid: 1.68, h: 1.92, maxV: 9.6,  acc: 2.0, dec: 4.8, poolCap: 48,  roofH: 1.92, hasCabinGlow: true },
-    bus:        { group: "BUS", label: "Biskita",      len: 8.60, wid: 2.28, h: 2.94, maxV: 9.0,  acc: 1.6, dec: 4.4, poolCap: 20,  roofH: 2.94, hasCabinGlow: true },
-    kb_box:     { group: "KB", label: "Truk Box",      len: 6.35, wid: 2.12, h: 2.86, maxV: 8.5,  acc: 1.5, dec: 4.2, poolCap: 24,  roofH: 2.86 },
-    kb_bak:     { group: "KB", label: "Truk Bak",      len: 6.50, wid: 2.14, h: 2.54, maxV: 8.4,  acc: 1.5, dec: 4.1, poolCap: 24,  roofH: 2.54 },
-  };
-
-  const VARIANT_KEYS = Object.keys(VEHICLE_SPECS);
+  const VEHICLE_SPECS = VM.VEHICLE_SPECS;
+  const VARIANT_KEYS = VM.VARIANT_KEYS;
 
   /* ------------------------------------------------------------------------
-     Shared Geometry Merge + Procedural Vehicle Mesh Factory (12 Draw Calls)
+     Shared Geometry Merge (Used by Articulated Juru Parkir Marshal Meshes)
      ------------------------------------------------------------------------ */
   function mergeColoredParts(parts) {
     let totalVerts = 0;
@@ -99,159 +86,23 @@
     return out;
   }
 
-  function makeWheelPart(x, y, z, r = 0.31, w = 0.19) {
-    return {
-      geo: new THREE.CylinderGeometry(r, r, w, 10),
-      x, y, z, rz: Math.PI / 2, color: 0x161a22,
-    };
-  }
-
-  function createMotoGeo(variant) {
-    const isMaxi = variant === "sm_maxi";
-    const isRetro = variant === "sm_retro";
-    const isBebek = variant === "sm_bebek";
-    const wR = isBebek ? 0.26 : 0.23;
-    const len = isMaxi ? 2.02 : 1.88;
-    const parts = [
-      makeWheelPart(0, wR, len * 0.34, wR, 0.11),
-      makeWheelPart(0, wR, -len * 0.34, wR, 0.12),
-      { geo: new THREE.BoxGeometry(0.32, 0.34, isMaxi ? 1.18 : 1.02), x: 0, y: 0.56, z: -0.06, color: 0xffffff },
-      { geo: new THREE.BoxGeometry(0.28, 0.12, 0.62), x: 0, y: 0.77, z: -0.18, color: 0x1e293b },
-      { geo: new THREE.BoxGeometry(isMaxi ? 0.38 : 0.32, isRetro ? 0.50 : 0.48, 0.34), x: 0, y: 0.72, z: 0.36, rx: -0.18, color: 0xffffff },
-      { geo: new THREE.BoxGeometry(0.62, 0.06, 0.08), x: 0, y: 0.99, z: 0.32, color: 0x0f172a },
-      { geo: new THREE.BoxGeometry(0.38, 0.52, 0.25), x: 0, y: 1.08, z: -0.08, rx: isMaxi ? 0.08 : 0.18, color: 0x1f2937 },
-      { geo: new THREE.BoxGeometry(0.26, 0.36, 0.12), x: 0, y: 1.06, z: -0.24, rx: 0.15, color: 0x111827 },
-      { geo: new THREE.SphereGeometry(0.16, 8, 7), x: 0, y: 1.46, z: -0.02, color: 0x334155 },
-      { geo: new THREE.BoxGeometry(0.22, 0.09, 0.08), x: 0, y: 1.47, z: 0.11, color: 0x0f172a },
-    ];
-    const merged = mergeColoredParts(parts);
-    parts.forEach((p) => p.geo.dispose());
-    return merged;
-  }
-
-  function createCarGeo(variant) {
-    const isSuv = variant === "mp_suv";
-    const isSedan = variant === "mp_sedan";
-    const isBoxy = variant === "mp_boxy";
-    const w = isSuv ? 1.84 : isBoxy ? 1.66 : 1.76;
-    const L = isSuv ? 4.62 : isBoxy ? 3.98 : isSedan ? 4.48 : 4.44;
-    const hBody = isSuv ? 0.78 : isBoxy ? 0.74 : 0.64;
-    const hCab = isSedan ? 0.54 : isSuv ? 0.74 : isBoxy ? 0.76 : 0.68;
-    const wR = isSuv ? 0.36 : isBoxy ? 0.28 : 0.31;
-    const zCab = isSedan ? -0.18 : -0.25;
-    const lCab = isSedan ? 2.15 : isBoxy ? 2.86 : 2.74;
-
-    const parts = [
-      makeWheelPart(-w * 0.47, wR, L * 0.31, wR, 0.20),
-      makeWheelPart(w * 0.47, wR, L * 0.31, wR, 0.20),
-      makeWheelPart(-w * 0.47, wR, -L * 0.31, wR, 0.20),
-      makeWheelPart(w * 0.47, wR, -L * 0.31, wR, 0.20),
-      { geo: new THREE.BoxGeometry(w, hBody, L), x: 0, y: wR + hBody * 0.44, z: 0, color: 0xffffff },
-      { geo: new THREE.BoxGeometry(w + 0.03, 0.16, 0.20), x: 0, y: wR + 0.16, z: L * 0.5 - 0.04, color: 0x1e293b },
-      { geo: new THREE.BoxGeometry(w + 0.03, 0.16, 0.20), x: 0, y: wR + 0.16, z: -L * 0.5 + 0.04, color: 0x1e293b },
-      { geo: new THREE.BoxGeometry(w * 0.88, hCab, lCab), x: 0, y: wR + hBody * 0.86 + hCab * 0.45, z: zCab, color: 0xf8fafc },
-      { geo: new THREE.BoxGeometry(w * 0.90, hCab * 0.66, lCab - 0.26), x: 0, y: wR + hBody * 0.86 + hCab * 0.45, z: zCab, color: 0x0f172a },
-      { geo: new THREE.BoxGeometry(w * 0.82, hCab * 0.64, lCab + 0.04), x: 0, y: wR + hBody * 0.86 + hCab * 0.45, z: zCab, color: 0x0f172a },
-    ];
-    const merged = mergeColoredParts(parts);
-    parts.forEach((p) => p.geo.dispose());
-    return merged;
-  }
-
-  function createAngkotGeo() {
-    const w = 1.68, L = 4.24, wR = 0.28;
-    const parts = [
-      makeWheelPart(-w * 0.47, wR, L * 0.31, wR, 0.18),
-      makeWheelPart(w * 0.47, wR, L * 0.31, wR, 0.18),
-      makeWheelPart(-w * 0.47, wR, -L * 0.31, wR, 0.18),
-      makeWheelPart(w * 0.47, wR, -L * 0.31, wR, 0.18),
-      { geo: new THREE.BoxGeometry(w, 0.72, L), x: 0, y: wR + 0.34, z: 0, color: 0x0284c7 },
-      { geo: new THREE.BoxGeometry(w + 0.02, 0.14, L - 0.2), x: 0, y: wR + 0.70, z: 0, color: 0xe0f2fe },
-      { geo: new THREE.BoxGeometry(w * 0.94, 0.78, L * 0.82), x: 0, y: wR + 1.12, z: -0.14, color: 0x0369a1 },
-      { geo: new THREE.BoxGeometry(w * 0.96, 0.52, L * 0.74), x: 0, y: wR + 1.14, z: -0.14, color: 0x0f172a },
-      { geo: new THREE.BoxGeometry(0.58, 0.20, 0.26), x: 0, y: wR + 1.62, z: L * 0.22, color: 0xfef08a },
-    ];
-    const merged = mergeColoredParts(parts);
-    parts.forEach((p) => p.geo.dispose());
-    return merged;
-  }
-
-  function createBiskitaGeo() {
-    const w = 2.28, L = 8.60, wR = 0.42;
-    const parts = [
-      makeWheelPart(-w * 0.46, wR, L * 0.32, wR, 0.26),
-      makeWheelPart(w * 0.46, wR, L * 0.32, wR, 0.26),
-      makeWheelPart(-w * 0.46, wR, -L * 0.30, wR, 0.26),
-      makeWheelPart(w * 0.46, wR, -L * 0.30, wR, 0.26),
-      { geo: new THREE.BoxGeometry(w, 1.02, L), x: 0, y: wR + 0.50, z: 0, color: 0xf8fafc },
-      { geo: new THREE.BoxGeometry(w + 0.03, 0.24, L + 0.02), x: 0, y: wR + 0.96, z: 0, color: 0x0284c7 },
-      { geo: new THREE.BoxGeometry(w, 1.38, L - 0.16), x: 0, y: wR + 1.68, z: -0.02, color: 0xf8fafc },
-      { geo: new THREE.BoxGeometry(w + 0.02, 0.86, L - 0.75), x: 0, y: wR + 1.68, z: 0.06, color: 0x0f172a },
-      { geo: new THREE.BoxGeometry(w * 0.88, 0.92, 0.14), x: 0, y: wR + 1.72, z: L * 0.49, color: 0x0f172a },
-      { geo: new THREE.BoxGeometry(w * 0.62, 0.28, 1.85), x: 0, y: wR + 2.52, z: 0.4, color: 0xe2e8f0 },
-      { geo: new THREE.BoxGeometry(1.15, 0.20, 0.10), x: 0, y: wR + 2.22, z: L * 0.495, color: 0x22d3ee },
-    ];
-    const merged = mergeColoredParts(parts);
-    parts.forEach((p) => p.geo.dispose());
-    return merged;
-  }
-
-  function createTruckGeo(variant) {
-    const isBox = variant === "kb_box";
-    const w = 2.12, L = isBox ? 6.35 : 6.50, wR = 0.40;
-    const parts = [
-      makeWheelPart(-w * 0.45, wR, L * 0.33, wR, 0.25),
-      makeWheelPart(w * 0.45, wR, L * 0.33, wR, 0.25),
-      makeWheelPart(-w * 0.45, wR, -L * 0.28, wR, 0.28),
-      makeWheelPart(w * 0.45, wR, -L * 0.28, wR, 0.28),
-      { geo: new THREE.BoxGeometry(w * 0.88, 0.32, L - 0.4), x: 0, y: wR + 0.16, z: 0, color: 0x1e293b },
-      { geo: new THREE.BoxGeometry(w * 0.90, 1.54, 1.76), x: 0, y: wR + 1.06, z: L * 0.5 - 0.94, color: isBox ? 0xf1f5f9 : 0xfacc15 },
-      { geo: new THREE.BoxGeometry(w * 0.84, 0.64, 0.16), x: 0, y: wR + 1.36, z: L * 0.5 - 0.05, color: 0x0f172a },
-    ];
-    if (isBox) {
-      parts.push(
-        { geo: new THREE.BoxGeometry(w, 2.02, L - 2.15), x: 0, y: wR + 1.34, z: -0.96, color: 0xe2e8f0 },
-        { geo: new THREE.BoxGeometry(w + 0.02, 0.20, L - 2.18), x: 0, y: wR + 2.24, z: -0.96, color: 0x0284c7 }
-      );
-    } else {
-      parts.push(
-        { geo: new THREE.BoxGeometry(w, 1.18, L - 2.18), x: 0, y: wR + 0.92, z: -0.98, color: 0x16a34a },
-        { geo: new THREE.BoxGeometry(w * 0.90, 0.36, L - 2.38), x: 0, y: wR + 1.36, z: -0.98, color: 0x78350f }
-      );
-    }
-    const merged = mergeColoredParts(parts);
-    parts.forEach((p) => p.geo.dispose());
-    return merged;
-  }
-
-  function buildVariantGeometry(variant) {
-    if (variant.startsWith("sm_")) return createMotoGeo(variant);
-    if (variant.startsWith("mp_")) return createCarGeo(variant);
-    if (variant === "au") return createAngkotGeo();
-    if (variant === "bus") return createBiskitaGeo();
-    return createTruckGeo(variant);
-  }
-
   /* ------------------------------------------------------------------------
-     Pooled 12 Vehicle InstancedMeshes + 5 Light Layer Pools
+     Pooled 15 Vehicle Body InstancedMeshes + 2 Spinning Wheel Pools + 6 Light Pools
      ------------------------------------------------------------------------ */
   let POOL = null;
 
   function initPool(vehicleGroup) {
     if (POOL && POOL.group === vehicleGroup) return POOL;
 
-    const vehTintedMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.42, metalness: 0.18,
-    });
-    const vehFixedMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, vertexColors: true, roughness: 0.44, metalness: 0.15,
-    });
+    const vehTintedMat = VM.createMaskedVehicleMaterial({ usePaintMask: true, roughness: 0.28, metalness: 0.34, envMapIntensity: 1.18 });
+    const vehFixedMat = VM.createMaskedVehicleMaterial({ usePaintMask: false, roughness: 0.30, metalness: 0.28, envMapIntensity: 1.10 });
+    const wheelMat = VM.createMaskedVehicleMaterial({ usePaintMask: false, roughness: 0.50, metalness: 0.36, envMapIntensity: 1.05 });
 
     const variants = {};
     for (const vKey of VARIANT_KEYS) {
       const spec = VEHICLE_SPECS[vKey];
       const useTinted = vKey.startsWith("sm_") || vKey.startsWith("mp_");
-      const geo = buildVariantGeometry(vKey);
+      const geo = VM.buildVariantGeometry(vKey);
       const im = new THREE.InstancedMesh(geo, useTinted ? vehTintedMat : vehFixedMat, spec.poolCap);
       im.count = 0;
       im.castShadow = true;
@@ -261,6 +112,20 @@
       vehicleGroup.add(im);
       variants[vKey] = { im, count: 0, cap: spec.poolCap };
     }
+
+    // 2 Shared Spinning Alloy Wheel Pools (+2 Draw Calls total for all spinning/steering wheels!)
+    const wheelCarGeo = VM.buildWheelGeometry(false);
+    const wheelMotoGeo = VM.buildWheelGeometry(true);
+    const wheelCar = new THREE.InstancedMesh(wheelCarGeo, wheelMat, 1400);
+    const wheelMoto = new THREE.InstancedMesh(wheelMotoGeo, wheelMat, 960);
+    [wheelCar, wheelMoto].forEach((wm) => {
+      wm.count = 0;
+      wm.castShadow = false;
+      wm.receiveShadow = false;
+      wm.frustumCulled = false;
+      wm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      vehicleGroup.add(wm);
+    });
 
     // Realistic Widening Headlight Beam Texture (128x128):
     // PlaneGeometry rotated -PI/2 around X maps Canvas y=0 -> z=0 (bumper, NARROW & BRIGHT)
@@ -338,8 +203,9 @@
     POOL = {
       group: vehicleGroup,
       variants,
+      wheels: { wheelCar, wheelMoto },
       lights: { headSpot, headBeam, tailBrake, amberSignal, amberHalo, interiorCab },
-      mats: { headBeamMat, interiorCabMat, amberHaloMat },
+      mats: { headBeamMat, interiorCabMat, amberHaloMat, vehTintedMat, vehFixedMat, wheelMat },
     };
     return POOL;
   }
@@ -955,11 +821,9 @@
     const routeById = {};
     routes.forEach((r) => { routeById[r.id] = r; });
 
-    const SM_KEYS = ["sm_compact", "sm_maxi", "sm_retro", "sm_bebek"];
-    const MP_KEYS = ["mp_mpv", "mp_suv", "mp_sedan", "mp_boxy"];
-    const KB_KEYS = ["kb_box", "kb_bak"];
-    const SM_COLORS = [0x1e293b, 0x0f172a, 0xdc2626, 0x2563eb, 0xf8fafc, 0x475569, 0x059669];
-    const MP_COLORS = [0xe2e8f0, 0x1e293b, 0x94a3b8, 0x334155, 0xb91c1c, 0x0369a1, 0xf8fafc];
+    const SM_KEYS = VM.SM_KEYS;
+    const MP_KEYS = VM.MP_KEYS;
+    const KB_KEYS = VM.KB_KEYS;
 
     const state = {
       simTime: 0,
@@ -981,6 +845,7 @@
       variantCounts: { SM: 0, MP: 0, AU: 0, BUS: 0, KB: 0 },
       perVariantCounts: {},
       lightMetrics: { headSpot: 0, headBeam: 0, tailBrake: 0, amberSignal: 0, amberHalo: 0, interiorCab: 0 },
+      dynamicsMetrics: { maxAbsRoll: 0, maxAbsPitch: 0, maxWheelSpin: 0, activeCarWheels: 0, activeMotoWheels: 0 },
       blinkerAudit: { checked: 0, wrongSide: 0 },
       maxJuncStallSec: 0,
       queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
@@ -1000,6 +865,9 @@
     const _pedPos = new THREE.Vector3();
     const _pedNextPos = new THREE.Vector3();
     const _dummy = new THREE.Object3D();
+    const _wBase = new THREE.Object3D();
+    const _wLocal = new THREE.Object3D();
+    const _wMat = new THREE.Matrix4();
     const _tmpCol = new THREE.Color();
     const _brakeHiCol = new THREE.Color(0xff2020);
     const _brakeLoCol = new THREE.Color(0x6e1010);
@@ -1056,8 +924,23 @@
       const cMp = cSm + Number(comp.mp ?? comp.MP ?? 0.36);
       const cAu = cMp + Number(comp.au ?? comp.AU ?? 0.06);
       const cBus = cAu + Number(comp.bus ?? comp.BUS ?? 0.003);
-      if (r < cSm) return SM_KEYS[Math.floor(Math.random() * SM_KEYS.length)];
-      if (r < cMp) return MP_KEYS[Math.floor(Math.random() * MP_KEYS.length)];
+      if (r < cSm) {
+        const u = Math.random();
+        if (u < 0.30) return "sm_compact";
+        if (u < 0.54) return "sm_maxi";
+        if (u < 0.70) return "sm_retro";
+        if (u < 0.85) return "sm_bebek";
+        return "sm_naked";
+      }
+      if (r < cMp) {
+        const u = Math.random();
+        if (u < 0.25) return "mp_mpv";
+        if (u < 0.42) return "mp_innova";
+        if (u < 0.60) return "mp_hatch";
+        if (u < 0.76) return "mp_suv";
+        if (u < 0.88) return "mp_sedan";
+        return "mp_pickup";
+      }
       if (r < cAu) return "au";
       if (r < cBus) return "bus";
       return KB_KEYS[Math.floor(Math.random() * KB_KEYS.length)];
@@ -1080,9 +963,9 @@
 
     function createVehicleData(route, variantKey, speedScale = 1.0, startS = 0) {
       const spec = VEHICLE_SPECS[variantKey] || VEHICLE_SPECS.mp_mpv;
-      let tintHex = 0xffffff;
-      if (variantKey.startsWith("sm_")) tintHex = SM_COLORS[Math.floor(Math.random() * SM_COLORS.length)];
-      else if (variantKey.startsWith("mp_")) tintHex = MP_COLORS[Math.floor(Math.random() * MP_COLORS.length)];
+      const tintHex = (variantKey.startsWith("sm_") || variantKey.startsWith("mp_"))
+        ? VM.pickColorForVariant(variantKey)
+        : 0xffffff;
 
       const maxLat = variantKey.startsWith("sm_") ? (route.maxSmLat ?? 0.55) : (route.maxMpLat ?? 0.14);
       const laneJitter = (Math.random() - 0.5) * 2.0 * maxLat;
@@ -1116,9 +999,19 @@
         _pos: new THREE.Vector3(),
         _dir: new THREE.Vector3(),
         _yaw: 0,
+        _renderYaw: 0,
+        _yawRate: 0,
+        _prevV: maxV * 0.55,
+        _accelSmooth: 0,
+        _pitch: 0,
+        _roll: 0,
+        _wheelSpin: Math.random() * Math.PI * 2,
+        _steerAngle: 0,
+        _heavePhase: Math.random() * Math.PI * 2,
       };
       sampleRouteInto(route.poly, v.s, effectiveRouteLat(v, v.s), v._pos, v._dir);
       v._yaw = Math.atan2(v._dir.x, v._dir.z);
+      v._renderYaw = v._yaw;
       return v;
     }
 
@@ -1974,6 +1867,42 @@
           sampleRouteInto(veh.route.poly, veh.s, effectiveRouteLat(veh, veh.s), veh._pos, veh._dir);
           veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
         }
+
+        // Dynamic visual kinematics: smooth steering yaw, suspension pitch, car roll / motorcycle lean, & wheel spin
+        const safeDt = Math.max(0.008, dt);
+        let dYaw = veh._yaw - veh._renderYaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        const yawAlpha = 1.0 - Math.exp(-13.5 * safeDt);
+        const stepYaw = dYaw * yawAlpha;
+        veh._renderYaw += stepYaw;
+        const instYawRate = Math.max(-2.6, Math.min(2.6, stepYaw / safeDt));
+        const rateAlpha = 1.0 - Math.exp(-8.5 * safeDt);
+        veh._yawRate += (instYawRate - veh._yawRate) * rateAlpha;
+
+        const instAccel = Math.max(-7.5, Math.min(5.0, (veh.v - (veh._prevV ?? veh.v)) / safeDt));
+        veh._prevV = veh.v;
+        veh._accelSmooth += (instAccel - veh._accelSmooth) * (1.0 - Math.exp(-9.0 * safeDt));
+
+        // Pitch: positive = nose-dive when braking, negative = rear squat on launch
+        const pitchScale = veh.spec.isMoto ? 0.0095 : veh.group === "BUS" || veh.group === "KB" ? 0.0055 : 0.0082;
+        const targetPitch = Math.max(-0.032, Math.min(0.048, -veh._accelSmooth * pitchScale));
+        veh._pitch += (targetPitch - veh._pitch) * (1.0 - Math.exp(-10.0 * safeDt));
+
+        // Roll: motorcycles lean INWARD into turns (-latAcc), cars roll gently OUTWARD (+latAcc)
+        const latAcc = veh.v * veh._yawRate;
+        const targetRoll = veh.spec.isMoto
+          ? Math.max(-0.34, Math.min(0.34, -latAcc * 0.068))
+          : Math.max(-0.055, Math.min(0.055, latAcc * 0.012));
+        veh._roll += (targetRoll - veh._roll) * (1.0 - Math.exp(-9.5 * safeDt));
+
+        // Front wheel steering angle & cumulative rolling spin angle
+        const targetSteer = Math.max(-0.46, Math.min(0.46, veh._yawRate * (veh.spec.isMoto ? 0.36 : 0.44)));
+        veh._steerAngle += (targetSteer - veh._steerAngle) * (1.0 - Math.exp(-12.0 * safeDt));
+        const wRad = veh.spec.wheels?.[0]?.r || 0.31;
+        const ds = Math.max(0, veh.s - prevS);
+        veh._wheelSpin = (veh._wheelSpin + ds / Math.max(0.18, wRad)) % (Math.PI * 200);
+        if (veh.v > 0.3) veh._heavePhase += safeDt * (6.0 + veh.v * 0.75);
       }
 
       // Dynamic spawning aligned with SSOT volume + year + period + real per-ALT congestion density
@@ -2291,8 +2220,11 @@
       if (pool.mats.amberHaloMat) pool.mats.amberHaloMat.opacity = isNight ? 0.82 : 0.64;
 
       let cSpot = 0, cBeam = 0, cTail = 0, cAmb = 0, cHalo = 0, cCab = 0;
+      let cCarW = 0, cMotoW = 0;
+      let maxAbsRoll = 0, maxAbsPitch = 0, maxWheelSpin = 0;
       let blinkChecked = 0, blinkWrong = 0;
       const lm = pool.lights;
+      const wm = pool.wheels;
 
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
@@ -2303,8 +2235,17 @@
         const idx = slot.count++;
         groupCounts[v.group] = (groupCounts[v.group] || 0) + 1;
 
-        _dummy.position.copy(v._pos);
-        _dummy.rotation.set(0, v._yaw, 0);
+        const rYaw = v._renderYaw ?? v._yaw;
+        const rPitch = v._pitch || 0;
+        const rRoll = v._roll || 0;
+        const heaveY = v.v > 0.4 ? Math.sin(v._heavePhase || 0) * (v.spec.isMoto ? 0.005 : 0.009) : 0;
+
+        if (Math.abs(rRoll) > maxAbsRoll) maxAbsRoll = Math.abs(rRoll);
+        if (Math.abs(rPitch) > maxAbsPitch) maxAbsPitch = Math.abs(rPitch);
+        if (v._wheelSpin > maxWheelSpin) maxWheelSpin = v._wheelSpin;
+
+        _dummy.position.set(v._pos.x, v._pos.y + heaveY, v._pos.z);
+        _dummy.rotation.set(rPitch, rYaw, rRoll, "YXZ");
         _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
         slot.im.setMatrixAt(idx, _dummy.matrix);
@@ -2312,32 +2253,62 @@
           slot.im.setColorAt(idx, v.tintColor);
         }
 
+        // Spinning & Steering Alloy Wheels (car wheels planted flat on road; moto wheels lean with bike!)
+        const wSpecs = v.spec.wheels || [];
+        if (wSpecs.length > 0 && wm) {
+          _wBase.position.copy(v._pos);
+          _wBase.rotation.set(0, rYaw, v.spec.isMoto ? rRoll : 0, "YXZ");
+          _wBase.scale.set(1, 1, 1);
+          _wBase.updateMatrix();
+
+          const targetPool = v.spec.isMoto ? wm.wheelMoto : wm.wheelCar;
+          const cap = targetPool.instanceMatrix.count;
+          for (let wi = 0; wi < wSpecs.length; wi++) {
+            const curC = v.spec.isMoto ? cMotoW : cCarW;
+            if (curC >= cap) break;
+            const ws = wSpecs[wi];
+            _wLocal.position.set(ws.x, ws.y, ws.z);
+            _wLocal.rotation.set(v._wheelSpin || 0, ws.steer ? (v._steerAngle || 0) : 0, 0, "YXZ");
+            _wLocal.scale.set(ws.w, ws.r, ws.r);
+            _wLocal.updateMatrix();
+            _wMat.multiplyMatrices(_wBase.matrix, _wLocal.matrix);
+            if (v.spec.isMoto) targetPool.setMatrixAt(cMotoW++, _wMat);
+            else targetPool.setMatrixAt(cCarW++, _wMat);
+          }
+        }
+
         // Exact vehicle basis in Three.js (+Y up, forward = +sinY, +cosY)
-        // TRUE RIGHT = F x U = (-cosY, 0, +sinY)  [Fixed inverted blinker bug!]
-        const sinY = Math.sin(v._yaw);
-        const cosY = Math.cos(v._yaw);
+        // TRUE RIGHT = F x U = (-cosY, 0, +sinY)  [Aligned with sculpted sockets]
+        const sinY = Math.sin(rYaw);
+        const cosY = Math.cos(rYaw);
         const rightX = -cosY, rightZ = sinY;
+        const lamp = v.spec.lamp || {};
         const halfL = v.len * 0.5;
-        const lampHalfW = v.group === "SM" ? 0.0 : v.wid * 0.37;
-        const lampY = v.group === "SM" ? 0.84 : v.group === "KB" ? 0.88 : 0.68;
+        const zFront = lamp.frontZ ?? (halfL + 0.02);
+        const zRear = lamp.rearZ ?? (-halfL - 0.02);
+        const lampHalfW = lamp.halfW ?? (v.group === "SM" ? 0.0 : v.wid * 0.36);
+        const headY = lamp.headY ?? (v.group === "SM" ? 0.86 : 0.72);
+        const tailY = lamp.tailY ?? headY;
+
+        _dummy.rotation.set(0, rYaw, 0);
 
         if (headOn && cSpot + 2 <= lm.headSpot.instanceMatrix.count) {
-          const zF = halfL + 0.03;
+          const zF = zFront + 0.03;
           if (v.group === "SM") {
-            _dummy.position.set(v._pos.x + sinY * zF, v._pos.y + lampY, v._pos.z + cosY * zF);
-            _dummy.scale.set(1.0, 1.0, 1.0);
+            _dummy.position.set(v._pos.x + sinY * zF, v._pos.y + headY, v._pos.z + cosY * zF);
+            _dummy.scale.set(0.92, 0.92, 1.0);
             _dummy.updateMatrix();
             lm.headSpot.setMatrixAt(cSpot++, _dummy.matrix);
           } else {
             for (const sgn of [-1, 1]) {
-              _dummy.position.set(v._pos.x + sinY * zF + rightX * lampHalfW * sgn, v._pos.y + lampY, v._pos.z + cosY * zF + rightZ * lampHalfW * sgn);
-              _dummy.scale.set(1.0, 0.9, 1.0);
+              _dummy.position.set(v._pos.x + sinY * zF + rightX * lampHalfW * sgn, v._pos.y + headY, v._pos.z + cosY * zF + rightZ * lampHalfW * sgn);
+              _dummy.scale.set(1.05, 0.85, 1.0);
               _dummy.updateMatrix();
               lm.headSpot.setMatrixAt(cSpot++, _dummy.matrix);
             }
           }
           if (beamOn && cBeam < lm.headBeam.instanceMatrix.count) {
-            _dummy.position.set(v._pos.x + sinY * (halfL + 0.05), 0.145, v._pos.z + cosY * (halfL + 0.05));
+            _dummy.position.set(v._pos.x + sinY * (zFront + 0.05), 0.145, v._pos.z + cosY * (zFront + 0.05));
             _dummy.scale.set(v.group === "SM" ? 0.62 : 1.12, 1, v.group === "SM" ? 0.78 : 1.05);
             _dummy.updateMatrix();
             lm.headBeam.setMatrixAt(cBeam++, _dummy.matrix);
@@ -2345,18 +2316,18 @@
         }
 
         if ((headOn || v.braking) && cTail + 2 <= lm.tailBrake.instanceMatrix.count) {
-          const zB = -halfL - 0.03;
+          const zB = zRear - 0.03;
           _tmpCol.copy(v.braking ? _brakeHiCol : _brakeLoCol);
           if (v.group === "SM") {
-            _dummy.position.set(v._pos.x + sinY * zB, v._pos.y + 0.72, v._pos.z + cosY * zB);
+            _dummy.position.set(v._pos.x + sinY * zB, v._pos.y + tailY, v._pos.z + cosY * zB);
             _dummy.scale.set(0.85, 0.85, 1);
             _dummy.updateMatrix();
             lm.tailBrake.setColorAt(cTail, _tmpCol);
             lm.tailBrake.setMatrixAt(cTail++, _dummy.matrix);
           } else {
             for (const sgn of [-1, 1]) {
-              _dummy.position.set(v._pos.x + sinY * zB + rightX * lampHalfW * sgn, v._pos.y + lampY, v._pos.z + cosY * zB + rightZ * lampHalfW * sgn);
-              _dummy.scale.set(1.05, 0.95, 1);
+              _dummy.position.set(v._pos.x + sinY * zB + rightX * lampHalfW * sgn, v._pos.y + tailY, v._pos.z + cosY * zB + rightZ * lampHalfW * sgn);
+              _dummy.scale.set(1.08, 0.90, 1);
               _dummy.updateMatrix();
               lm.tailBrake.setColorAt(cTail, _tmpCol);
               lm.tailBrake.setMatrixAt(cTail++, _dummy.matrix);
@@ -2368,25 +2339,25 @@
         if (blinkOn && (isTurning || v.inJuncWarned) && cAmb + 2 <= lm.amberSignal.instanceMatrix.count) {
           const sgn = v.inJuncWarned ? 0 : (v.route.turnDir || 1);
           const xSides = sgn === 0 ? [-1, 1] : [sgn];
-          const sideDist = v.group === "SM" ? 0.34 : Math.max(0.46, v.wid * 0.47);
-          const endDist = halfL + 0.05;
+          const sideDist = lamp.sideW ?? (v.group === "SM" ? 0.30 : Math.max(0.46, v.wid * 0.46));
           for (const side of xSides) {
             for (const end of [-1, 1]) {
               if (cAmb >= lm.amberSignal.instanceMatrix.count) break;
-              const bx = v._pos.x + sinY * (endDist * end) + rightX * sideDist * side;
-              const by = v._pos.y + lampY + 0.06;
-              const bz = v._pos.z + cosY * (endDist * end) + rightZ * sideDist * side;
+              const endZ = end > 0 ? zFront + 0.02 : zRear - 0.02;
+              const by = v._pos.y + (end > 0 ? headY : tailY) + 0.04;
+              const bx = v._pos.x + sinY * endZ + rightX * sideDist * side;
+              const bz = v._pos.z + cosY * endZ + rightZ * sideDist * side;
               if (isTurning && sgn !== 0) {
                 const dotRight = (bx - v._pos.x) * rightX + (bz - v._pos.z) * rightZ;
                 blinkChecked++;
                 if (dotRight * sgn <= 0) blinkWrong++;
               }
               _dummy.position.set(bx, by, bz);
-              _dummy.scale.set(v.group === "SM" ? 0.92 : 1.15, v.group === "SM" ? 0.92 : 1.10, 1.0);
+              _dummy.scale.set(v.group === "SM" ? 0.85 : 1.05, v.group === "SM" ? 0.85 : 1.0, 1.0);
               _dummy.updateMatrix();
               lm.amberSignal.setMatrixAt(cAmb++, _dummy.matrix);
               if (lm.amberHalo && cHalo < lm.amberHalo.instanceMatrix.count) {
-                _dummy.scale.set(v.group === "SM" ? 0.95 : 1.28, v.group === "SM" ? 0.95 : 1.28, v.group === "SM" ? 0.95 : 1.28);
+                _dummy.scale.set(v.group === "SM" ? 0.88 : 1.18, v.group === "SM" ? 0.88 : 1.18, v.group === "SM" ? 0.88 : 1.18);
                 _dummy.updateMatrix();
                 lm.amberHalo.setMatrixAt(cHalo++, _dummy.matrix);
               }
@@ -2415,6 +2386,13 @@
         }
       }
 
+      if (wm) {
+        wm.wheelCar.count = cCarW;
+        if (cCarW > 0) wm.wheelCar.instanceMatrix.needsUpdate = true;
+        wm.wheelMoto.count = cMotoW;
+        if (cMotoW > 0) wm.wheelMoto.instanceMatrix.needsUpdate = true;
+      }
+
       lm.headSpot.count = cSpot; if (cSpot > 0) lm.headSpot.instanceMatrix.needsUpdate = true;
       lm.headBeam.count = cBeam; if (cBeam > 0) lm.headBeam.instanceMatrix.needsUpdate = true;
       lm.tailBrake.count = cTail; if (cTail > 0) { lm.tailBrake.instanceMatrix.needsUpdate = true; if (lm.tailBrake.instanceColor) lm.tailBrake.instanceColor.needsUpdate = true; }
@@ -2425,6 +2403,13 @@
       state.variantCounts = groupCounts;
       state.perVariantCounts = perVar;
       state.lightMetrics = { headSpot: cSpot, headBeam: cBeam, tailBrake: cTail, amberSignal: cAmb, amberHalo: cHalo, interiorCab: cCab };
+      state.dynamicsMetrics = {
+        maxAbsRoll: Number(maxAbsRoll.toFixed(4)),
+        maxAbsPitch: Number(maxAbsPitch.toFixed(4)),
+        maxWheelSpin: Number(maxWheelSpin.toFixed(2)),
+        activeCarWheels: cCarW,
+        activeMotoWheels: cMotoW,
+      };
       if (blinkChecked > 0) {
         state.blinkerAudit.checked += blinkChecked;
         state.blinkerAudit.wrongSide += blinkWrong;
@@ -2647,12 +2632,22 @@
       return evalSignalState(state.simTime, cfg, node, leg);
     }
 
+    function setEnvironmentMap(envMap) {
+      if (!pool || !pool.mats) return;
+      [pool.mats.vehTintedMat, pool.mats.vehFixedMat, pool.mats.wheelMat].forEach((m) => {
+        if (!m) return;
+        m.envMap = envMap || null;
+        m.needsUpdate = true;
+      });
+    }
+
     return {
       state,
       step,
       reseedForContext,
       syncPedestrians,
       syncVehicleInstances: (c) => updateVehicleInstances(c || {}),
+      setEnvironmentMap,
       getSignalState,
       routes,
       marshalBases: MARSHAL_BASES,

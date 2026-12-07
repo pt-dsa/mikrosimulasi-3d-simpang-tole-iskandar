@@ -316,6 +316,9 @@
         const lSel = document.getElementById("lightSelect");
         if (lSel) lSel.value = CFG.lighting;
         window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+    if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+      engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+    }
       }
     }
 
@@ -1168,6 +1171,9 @@
     }
 
     window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+    if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+      engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+    }
     window.SIM3D.World.updateWeatherVisuals(worldRefs, 0.016, CFG.weatherMode, CFG.scenario, controls?.target, lights, scene, CFG.lighting);
     if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
     updateAllOverlays();
@@ -1940,6 +1946,9 @@
       CFG.lighting = e.target.value;
       CFG.lightingManualOverride = true;
       window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+    if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+      engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+    }
       if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
       renderer.shadowMap.needsUpdate = true;
       showToast(`Pencahayaan 3D: ${e.target.options[e.target.selectedIndex]?.text || CFG.lighting}.`);
@@ -2224,7 +2233,7 @@
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI * 0.485;
-    controls.minDistance = 24;
+    controls.minDistance = 16;
     controls.maxDistance = 680;
     controls.screenSpacePanning = false;
     controls.addEventListener("change", () => { cameraDirty = true; });
@@ -2261,6 +2270,9 @@
     worldRefs.hazardLayerGroup.visible = CFG.showDisasterLayer;
     window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
     window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
+    if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+      engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+    }
 
     applyScenarioSettings(CFG.scenario);
     applyTheme(getActiveTheme(), true);
