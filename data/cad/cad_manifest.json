@@ -1,0 +1,145 @@
+{
+  "meta": {
+    "version": "v6.3",
+    "ssot_hash": "c6fb83295125",
+    "crs": "WGS 84 / UTM Zone 48S (EPSG:32748)",
+    "paper_size": "A3 Landscape (420 x 297 mm)",
+    "dwg_format": "AutoCAD R2000 Binary (AC1015)",
+    "sheet_count": 7,
+    "cross_section_count": 8,
+    "detail_count": 6,
+    "layer_count": 27,
+    "bundle_rar_file": "Paket_CAD_A3_Semua_ALT0_sd_ALT3_UTM48S.rar",
+    "bundle_rar_url": "data/cad/Paket_CAD_A3_Semua_ALT0_sd_ALT3_UTM48S.rar",
+    "bundle_rar_bytes": 1055971,
+    "bundle_sha256_short": "cc37449a02eb"
+  },
+  "sheets": [
+    {
+      "layout": "01_SAMPUL_KEYPLAN",
+      "no": "01",
+      "title": "SAMPUL, DAFTAR GAMBAR, KEY PLAN 500 M, LEGENDA & TITIK KONTROL",
+      "scale": "1:5000 / NTS"
+    },
+    {
+      "layout": "02_DENAH_KORIDOR",
+      "no": "02",
+      "title": "DENAH SITUASI KORIDOR (STA 0+000 - 1+000) & 8 GARIS POTONG",
+      "scale": "1:2500"
+    },
+    {
+      "layout": "03_DETAIL_KSU_YOGYA",
+      "no": "03",
+      "title": "DETAIL SIMPANG KSU (TITIK 2) & SEGMEN YOGYA DEPOK / PELICAN",
+      "scale": "1:750"
+    },
+    {
+      "layout": "04_DETAIL_RS_SUGUTAMU",
+      "no": "04",
+      "title": "DETAIL SIMPANG R. SALEH (TITIK 1), BAITURRAHMAN & SUGUTAMU",
+      "scale": "1:650 / 1:900"
+    },
+    {
+      "layout": "05_POTONGAN_A_D",
+      "no": "05",
+      "title": "POTONGAN MELINTANG DETAIL A-A, B-B, C-C, DAN D-D",
+      "scale": "H 1:100 / V 1:50"
+    },
+    {
+      "layout": "06_POTONGAN_E_H",
+      "no": "06",
+      "title": "POTONGAN MELINTANG DETAIL E-E, F-F, G-G, DAN H-H",
+      "scale": "H 1:100 / V 1:50"
+    },
+    {
+      "layout": "07_DETAIL_STRUKTUR_APILL",
+      "no": "07",
+      "title": "6 DETAIL KONSTRUKSI, DIAGRAM FASE APILL & TABEL SSOT / RAB",
+      "scale": "1:20 - 1:100"
+    }
+  ],
+  "cross_sections": [
+    "A-A: Jl. Tole Iskandar Barat (8,8 m Beton/Hotmix)",
+    "B-B: Pendekat Simpang KSU (Kanalisasi & APILL)",
+    "C-C: Segmen Yogya Depok (Teluk Halte 3,0 m & U-Ditch)",
+    "D-D: Pendekat Simpang Raden Saleh / Mosta",
+    "E-E: Lengan Selatan Jl. Raden Saleh (5,5 m / Pelebaran ALT-3)",
+    "F-F: Tikungan S Masjid Baiturrahman (8,2 m)",
+    "G-G: Lengan Selatan Jl. Raya Parung Serab / KSU (7,0 m)",
+    "H-H: Jembatan & Alur Sungai Sugutamu (4,4 m + Sempadan 15 m)"
+  ],
+  "alternatives": {
+    "alt0": {
+      "key": "alt0",
+      "code": "ALT-0",
+      "short": "Eksisting",
+      "title_main": "GAMBAR KONDISI EKSISTING (ALT-0 - TANPA PENANGANAN)",
+      "subtitle": "Konfigurasi Aktual 2/2-TT Tak Bersinyal, Hambatan Samping Tinggi (Skor 748), & Titik Konflik",
+      "rar_file": "Paket_CAD_A3_ALT0_Eksisting_UTM48S.rar",
+      "rar_url": "data/cad/Paket_CAD_A3_ALT0_Eksisting_UTM48S.rar",
+      "rar_bytes": 258249,
+      "dwg_file": "CAD_A3_ALT0_Eksisting_Tole_Iskandar_UTM48S.dwg",
+      "dwg_bytes": 303905,
+      "dxf_bytes": 991289,
+      "magic": "AC1015",
+      "layer_count": 29,
+      "layout_count": 7,
+      "msp_entities": 3265,
+      "sha256_short": "48e56a43399f"
+    },
+    "alt1": {
+      "key": "alt1",
+      "code": "ALT-1",
+      "short": "MRLL",
+      "title_main": "GAMBAR KONSEP DESAIN AWAL / PRADESAIN (ALT-1 MRLL - TAHAP STUDI KELAYAKAN)",
+      "subtitle": "Manajemen & Rekayasa Lalu Lintas (MRLL), 2 Teluk Halte, Larangan Parkir 25 m, & Normalisasi Drainase 250 m",
+      "rar_file": "Paket_CAD_A3_ALT1_MRLL_UTM48S.rar",
+      "rar_url": "data/cad/Paket_CAD_A3_ALT1_MRLL_UTM48S.rar",
+      "rar_bytes": 259858,
+      "dwg_file": "CAD_A3_ALT1_MRLL_Tole_Iskandar_UTM48S.dwg",
+      "dwg_bytes": 305764,
+      "dxf_bytes": 997639,
+      "magic": "AC1015",
+      "layer_count": 29,
+      "layout_count": 7,
+      "msp_entities": 3289,
+      "sha256_short": "ed03266f314b"
+    },
+    "alt2": {
+      "key": "alt2",
+      "code": "ALT-2",
+      "short": "Rekomendasi",
+      "title_main": "GAMBAR KONSEP DESAIN AWAL / PRADESAIN (ALT-2 REKOMENDASI - TAHAP STUDI KELAYAKAN)",
+      "subtitle": "Kanalisasi + APILL ATCS Green Wave (S=80d, Offset=22d) + Pelican Yogya + 2 Teluk Halte + U-Ditch 30x40 HD (0 m2 Lahan)",
+      "rar_file": "Paket_CAD_A3_ALT2_Rekomendasi_UTM48S.rar",
+      "rar_url": "data/cad/Paket_CAD_A3_ALT2_Rekomendasi_UTM48S.rar",
+      "rar_bytes": 270220,
+      "dwg_file": "CAD_A3_ALT2_Rekomendasi_Tole_Iskandar_UTM48S.dwg",
+      "dwg_bytes": 317310,
+      "dxf_bytes": 1043919,
+      "magic": "AC1015",
+      "layer_count": 29,
+      "layout_count": 7,
+      "msp_entities": 3455,
+      "sha256_short": "68722ea1dfc7"
+    },
+    "alt3": {
+      "key": "alt3",
+      "code": "ALT-3",
+      "short": "Pelebaran",
+      "title_main": "GAMBAR KONSEP DESAIN AWAL / PRADESAIN (ALT-3 PELEBARAN MAYOR - TAHAP STUDI KELAYAKAN)",
+      "subtitle": "Pelebaran Kaki Simpang + Pembebasan Lahan 1.450 m2 (Rp15,23 M) + APILL ATCS + U-Ditch 640 m (BCR 0,81 Tidak Layak)",
+      "rar_file": "Paket_CAD_A3_ALT3_Pelebaran_UTM48S.rar",
+      "rar_url": "data/cad/Paket_CAD_A3_ALT3_Pelebaran_UTM48S.rar",
+      "rar_bytes": 272554,
+      "dwg_file": "CAD_A3_ALT3_Pelebaran_Tole_Iskandar_UTM48S.dwg",
+      "dwg_bytes": 319862,
+      "dxf_bytes": 1053905,
+      "magic": "AC1015",
+      "layer_count": 29,
+      "layout_count": 7,
+      "msp_entities": 3479,
+      "sha256_short": "406ca2175436"
+    }
+  }
+}

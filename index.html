@@ -768,12 +768,12 @@
     </div>
   </dialog>
 
-  <!-- Modal Dialog: Unified Download Center (CSV, PTV VISSIM, or Both) -->
+  <!-- Modal Dialog: Unified Download Center (CSV, PTV VISSIM, Both, & CAD A3 Landscape .DWG/.RAR) -->
   <dialog id="vissimDialog" class="neu-dialog" closedby="any" aria-labelledby="vissimDialogTitle">
     <div class="dialog-head">
       <div class="dialog-title-wrap">
-        <h1 id="vissimDialogTitle">Download Data &amp; Paket Simulasi</h1>
-        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV & PTV VISSIM" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, komposisi golongan, dan ringkasan kinerja SSOT 20 tahun), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau keduanya sekaligus dalam satu berkas ZIP." data-tip-refs="ptvVissim,pkji2023" aria-label="Info Menu Download">i</button>
+        <h1 id="vissimDialogTitle">Download Data, Simulasi &amp; Gambar CAD (.DWG)</h1>
+        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV, PTV VISSIM & Gambar CAD A3" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, komposisi golongan, dan ringkasan kinerja SSOT 20 tahun), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau Gambar Teknik CAD AutoCAD biner (.dwg AC1015 + .dxf + .prj UTM 48S) multi-layout A3 Landscape (7 lembar, 8 potongan melintang A-A s.d. H-H, 6 detail konstruksi) dalam arsip .RAR siap cetak." data-tip-refs="ptvVissim,pkji2023,pdgj2021" aria-label="Info Menu Download">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
@@ -782,7 +782,7 @@
 
     <div class="dialog-body">
       <p class="dialog-lead">
-        Pilih format unduhan sesuai kebutuhan analisis Anda berdasarkan parameter skenario, tahun, dan periode yang sedang aktif di simulasi 3D.
+        Pilih format unduhan sesuai kebutuhan analisis atau desain Anda berdasarkan skenario, tahun, dan periode yang sedang aktif di simulasi 3D.
       </p>
       <div class="vissim-summary-grid" id="vissimSummaryGrid"></div>
 
@@ -807,6 +807,20 @@
           <div class="dl-opt-body">
             <strong>Keduanya (Paket Lengkap CSV + PTV VISSIM .ZIP)</strong>
             <span>Satu paket terpadu berisi seluruh berkas Data CSV dan seluruh berkas siap-buka PTV VISSIM sekaligus.</span>
+          </div>
+        </label>
+        <label class="dl-opt-card" for="dlOptCadAlt">
+          <input type="radio" id="dlOptCadAlt" name="downloadFormat" value="cad_alt" />
+          <div class="dl-opt-body">
+            <strong id="lblDlOptCadAlt">Gambar Teknik CAD A3 Landscape - ALT Aktif (.DWG / .RAR)</strong>
+            <span>Berkas biner AutoCAD (.dwg AC1015) + .dxf + .prj UTM 48S siap cetak A3 Landscape (7 lembar, 29 layer bersimbologi, 8 potongan melintang A-A s.d. H-H, 6 detail konstruksi &amp; diagram APILL) dikemas .RAR.</span>
+          </div>
+        </label>
+        <label class="dl-opt-card" for="dlOptCadAll">
+          <input type="radio" id="dlOptCadAll" name="downloadFormat" value="cad_all" />
+          <div class="dl-opt-body">
+            <strong>Bundel Lengkap Gambar Teknik CAD A3 - Semua 4 ALT (.DWG / .RAR)</strong>
+            <span>Satu arsip .RAR berisi seluruh 4 alternatif sekaligus (ALT-0 Eksisting, ALT-1 MRLL, ALT-2 Rekomendasi, &amp; ALT-3 Pelebaran) lengkap .dwg biner, .dxf, .prj, dan panduan plot A3 Landscape.</span>
           </div>
         </label>
       </fieldset>

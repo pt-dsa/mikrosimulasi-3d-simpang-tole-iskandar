@@ -376,6 +376,113 @@
     }, 300);
   }
 
+  const CAD_FALLBACK_INFO = {
+    alt0: {
+      code: "ALT-0",
+      title_main: "GAMBAR KONDISI EKSISTING (ALT-0 - TANPA PENANGANAN)",
+      rar_file: "Paket_CAD_A3_ALT0_Eksisting_UTM48S.rar",
+      rar_url: "data/cad/Paket_CAD_A3_ALT0_Eksisting_UTM48S.rar",
+      dwg_file: "CAD_A3_ALT0_Eksisting_Tole_Iskandar_UTM48S.dwg",
+      rar_bytes: 258249,
+      layer_count: 29,
+      layout_count: 7,
+    },
+    alt1: {
+      code: "ALT-1",
+      title_main: "GAMBAR KONSEP DESAIN AWAL / PRADESAIN (ALT-1 MRLL - TAHAP STUDI KELAYAKAN)",
+      rar_file: "Paket_CAD_A3_ALT1_MRLL_UTM48S.rar",
+      rar_url: "data/cad/Paket_CAD_A3_ALT1_MRLL_UTM48S.rar",
+      dwg_file: "CAD_A3_ALT1_MRLL_Tole_Iskandar_UTM48S.dwg",
+      rar_bytes: 259858,
+      layer_count: 29,
+      layout_count: 7,
+    },
+    alt2: {
+      code: "ALT-2",
+      title_main: "GAMBAR KONSEP DESAIN AWAL / PRADESAIN (ALT-2 REKOMENDASI - TAHAP STUDI KELAYAKAN)",
+      rar_file: "Paket_CAD_A3_ALT2_Rekomendasi_UTM48S.rar",
+      rar_url: "data/cad/Paket_CAD_A3_ALT2_Rekomendasi_UTM48S.rar",
+      dwg_file: "CAD_A3_ALT2_Rekomendasi_Tole_Iskandar_UTM48S.dwg",
+      rar_bytes: 270220,
+      layer_count: 29,
+      layout_count: 7,
+    },
+    alt3: {
+      code: "ALT-3",
+      title_main: "GAMBAR KONSEP DESAIN AWAL / PRADESAIN (ALT-3 PELEBARAN MAYOR - TAHAP STUDI KELAYAKAN)",
+      rar_file: "Paket_CAD_A3_ALT3_Pelebaran_UTM48S.rar",
+      rar_url: "data/cad/Paket_CAD_A3_ALT3_Pelebaran_UTM48S.rar",
+      dwg_file: "CAD_A3_ALT3_Pelebaran_Tole_Iskandar_UTM48S.dwg",
+      rar_bytes: 272554,
+      layer_count: 29,
+      layout_count: 7,
+    },
+    bundle: {
+      rar_file: "Paket_CAD_A3_Semua_ALT0_sd_ALT3_UTM48S.rar",
+      rar_url: "data/cad/Paket_CAD_A3_Semua_ALT0_sd_ALT3_UTM48S.rar",
+      rar_bytes: 1055971,
+    },
+  };
+
+  let cadManifestCache = null;
+
+  async function loadCadManifest() {
+    if (cadManifestCache) return cadManifestCache;
+    try {
+      const res = await fetch("data/cad/cad_manifest.json", { cache: "no-store" });
+      if (res.ok) {
+        cadManifestCache = await res.json();
+        return cadManifestCache;
+      }
+    } catch (_e) { /* use fallback metadata */ }
+    return null;
+  }
+
+  function fmtSizeKb(bytes) {
+    const b = Number(bytes || 0);
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2).replace(".", ",")} MB`;
+    return `${Math.round(b / 1024)} KB`;
+  }
+
+  function getCadDownloadInfo(cfg, fmt = "cad_alt") {
+    const sc = (cfg?.scenario && CAD_FALLBACK_INFO[cfg.scenario]) ? cfg.scenario : "alt0";
+    const meta = cadManifestCache?.meta;
+    if (fmt === "cad_all") {
+      return {
+        isBundle: true,
+        rarFile: meta?.bundle_rar_file || CAD_FALLBACK_INFO.bundle.rar_file,
+        rarUrl: meta?.bundle_rar_url || CAD_FALLBACK_INFO.bundle.rar_url,
+        rarBytes: meta?.bundle_rar_bytes || CAD_FALLBACK_INFO.bundle.rar_bytes,
+        titleMain: "Bundel Lengkap 4 Alternatif (ALT-0 s.d. ALT-3) A3 Landscape",
+        dwgFile: "4 berkas .dwg biner (AC1015) + 4 .dxf + 4 .prj",
+        layerCount: meta?.layer_count || 29,
+        layoutCount: meta?.sheet_count || 7,
+      };
+    }
+    const item = cadManifestCache?.alternatives?.[sc] || CAD_FALLBACK_INFO[sc];
+    return {
+      isBundle: false,
+      scenario: sc,
+      code: item.code || sc.toUpperCase(),
+      rarFile: item.rar_file,
+      rarUrl: item.rar_url,
+      rarBytes: item.rar_bytes,
+      titleMain: item.title_main,
+      dwgFile: item.dwg_file,
+      layerCount: item.layer_count || 29,
+      layoutCount: item.layout_count || 7,
+    };
+  }
+
+  function triggerUrlDownload(url, fileName) {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { document.body.removeChild(a); }, 300);
+  }
+
   function getSelectedDownloadFormat() {
     const checked = document.querySelector('input[name="downloadFormat"]:checked');
     return checked ? checked.value : "both";
@@ -383,27 +490,52 @@
 
   function updateDownloadDialogPreview(cfg) {
     const fmt = getSelectedDownloadFormat();
+    const isCad = fmt === "cad_alt" || fmt === "cad_all";
     document.querySelectorAll(".dl-opt-card").forEach((lbl) => {
       const inp = lbl.querySelector("input");
       lbl.classList.toggle("is-selected", Boolean(inp?.checked));
     });
+    const altCode = window.SIM3D.SSOT?.formatAltCode?.(cfg?.scenario || "alt0") || String(cfg?.scenario || "alt0").toUpperCase();
+    const cadOptLbl = document.getElementById("lblDlOptCadAlt");
+    if (cadOptLbl) {
+      const tag = cfg?.scenario === "alt0" ? "Kondisi Eksisting" : cfg?.scenario === "alt2" ? "Rekomendasi" : "Pradesain";
+      cadOptLbl.textContent = `Gambar Teknik CAD A3 Landscape - ${altCode} (${tag}, .DWG / .RAR)`;
+    }
+
+    const cadInfo = getCadDownloadInfo(cfg, fmt === "cad_all" ? "cad_all" : "cad_alt");
     const grid = document.getElementById("vissimSummaryGrid");
     if (grid && cfg) {
       const p = window.SIM3D.Engine.computePhaseDurations(cfg);
       const demand = Math.round(window.SIM3D.SSOT.getEffectiveDemandRate(cfg.year, cfg.period, cfg.volScale));
       const apillOn = cfg.scenario === "alt2" || cfg.scenario === "alt3";
-      const altCode = window.SIM3D.SSOT?.formatAltCode?.(cfg.scenario || "alt0") || String(cfg.scenario || "alt0").toUpperCase();
+      const fmtLabel = fmt === "csv"
+        ? "Data CSV (4 Berkas)"
+        : fmt === "vissim"
+          ? "PTV VISSIM (5 Berkas)"
+          : fmt === "cad_alt"
+            ? `CAD ${altCode} A3 (${fmtSizeKb(cadInfo.rarBytes)} RAR)`
+            : fmt === "cad_all"
+              ? `CAD 4 ALT A3 (${fmtSizeKb(cadInfo.rarBytes)} RAR)`
+              : "Lengkap (7 Berkas ZIP)";
       grid.innerHTML = `
         <div class="vissim-stat"><span>Skenario &amp; Tahun</span><strong>${altCode} &middot; ${cfg.year}</strong></div>
         <div class="vissim-stat"><span>Arus Koridor Aktif</span><strong>${demand.toLocaleString("id-ID")} kend/jam</strong></div>
         <div class="vissim-stat"><span>Kontrol Simpang</span><strong>${apillOn ? `APILL S=${p.cycleLen}d (Offset ${p.offsetSec}d)` : "Tak Bersinyal (Juru Parkir)"}</strong></div>
-        <div class="vissim-stat"><span>Format Dipilih</span><strong>${fmt === "csv" ? "Data CSV (4 Berkas)" : fmt === "vissim" ? "PTV VISSIM (5 Berkas)" : "Lengkap (7 Berkas ZIP)"}</strong></div>`;
+        <div class="vissim-stat"><span>Format Dipilih</span><strong>${fmtLabel}</strong></div>`;
     }
     const listEl = document.getElementById("dlFilesList");
     const headEl = document.getElementById("dlFilesHeading");
     const inpxName = `simpang_tole_iskandar_${cfg?.scenario || "alt2"}_${cfg?.year || "2026"}.inpx`;
     if (headEl) {
-      headEl.textContent = fmt === "csv" ? "Isi Paket Data CSV (.ZIP)" : fmt === "vissim" ? "Isi Paket PTV VISSIM (.ZIP)" : "Isi Paket Lengkap CSV + VISSIM (.ZIP)";
+      headEl.textContent = fmt === "csv"
+        ? "Isi Paket Data CSV (.ZIP)"
+        : fmt === "vissim"
+          ? "Isi Paket PTV VISSIM (.ZIP)"
+          : fmt === "cad_alt"
+            ? `Isi Paket Gambar Teknik CAD A3 Landscape - ${altCode} (.RAR)`
+            : fmt === "cad_all"
+              ? "Isi Bundel Lengkap Gambar Teknik CAD A3 Landscape - Semua 4 ALT (.RAR)"
+              : "Isi Paket Lengkap CSV + VISSIM (.ZIP)";
     }
     if (listEl) {
       if (fmt === "csv") {
@@ -417,6 +549,20 @@
           <li><code id="vissimInpxFilename">${inpxName}</code> : Jaringan XML lengkap PTV VISSIM (261,99 m, ATCS Green Wave + Pelican, Wiedemann-74)</li>
           <li><code>vissim_hourly_profile.csv</code> &amp; <code>vissim_corridor_nodes.csv</code> : Arus &amp; titik pendekat</li>
           <li><code>vissim_network_spec.json</code> &amp; <code>README_IMPOR_VISSIM.txt</code> : Spesifikasi parameter &amp; panduan impor</li>`;
+      } else if (fmt === "cad_alt") {
+        listEl.innerHTML = `
+          <li><code>${cadInfo.dwgFile}</code> : Berkas biner AutoCAD R2000 (<code>AC1015</code>) 1:1 UTM Zone 48S (<code>EPSG:32748</code>), <strong>${cadInfo.layerCount} layer bersimbologi</strong> ISO 128/Bina Marga</li>
+          <li><strong>7 Layout Paper Space A3 Landscape (420x297 mm) siap cetak</strong> : 01 Sampul &amp; Key Plan, 02 Denah Koridor, 03 Detail KSU-Yogya, 04 Detail R. Saleh-Sugutamu, 05 Potongan A-D, 06 Potongan E-H, 07 Detail Konstruksi &amp; RAB</li>
+          <li><strong>8 Potongan Melintang Detail (A-A s.d. H-H)</strong> : Tole Barat, KSU, Yogya/Teluk Halte, R. Saleh, Jl. Raden Saleh 5,5 m, Tikungan Baiturrahman, Jl. KSU 7,0 m, &amp; Jembatan Sugutamu (sungai 4,4 m)</li>
+          <li><strong>6 Detail Konstruksi &amp; APILL</strong> : U-Ditch 30x40 HD, Bus Lay-By, Pelican + Tactile, RHK/YBJ, Tiang APILL/PJU, Diagram Fase Green Wave + Tabel SSOT/RAB</li>
+          <li><code>*.dxf</code> + <code>*.prj</code> + <code>README_PANDUAN_CETAK_A3_CAD.txt</code> : Berkas pendamping siap ArcMap 10.8 &amp; panduan plot A3 (${fmtSizeKb(cadInfo.rarBytes)} .RAR)</li>`;
+      } else if (fmt === "cad_all") {
+        listEl.innerHTML = `
+          <li><code>CAD_A3_ALT0_Eksisting_Tole_Iskandar_UTM48S.dwg</code> (+ .dxf &amp; .prj) : Gambar Kondisi Eksisting (7 Lembar A3, 8 Potongan)</li>
+          <li><code>CAD_A3_ALT1_MRLL_Tole_Iskandar_UTM48S.dwg</code> (+ .dxf &amp; .prj) : Pradesain ALT-1 MRLL &amp; 2 Teluk Halte (7 Lembar A3)</li>
+          <li><code>CAD_A3_ALT2_Rekomendasi_Tole_Iskandar_UTM48S.dwg</code> (+ .dxf &amp; .prj) : Pradesain ALT-2 Rekomendasi ATCS Green Wave &amp; U-Ditch (7 Lembar A3)</li>
+          <li><code>CAD_A3_ALT3_Pelebaran_Tole_Iskandar_UTM48S.dwg</code> (+ .dxf &amp; .prj) : Pradesain ALT-3 Pelebaran &amp; Lahan 1.450 m2 (7 Lembar A3)</li>
+          <li><code>README_PANDUAN_CETAK_A3_CAD.txt</code> : Panduan cetak A3 Landscape (420x297 mm) &amp; tabel 29 layer (Total arsip ${fmtSizeKb(cadInfo.rarBytes)} .RAR)</li>`;
       } else {
         listEl.innerHTML = `
           <li><code id="vissimInpxFilename">${inpxName}</code> : Jaringan XML lengkap PTV VISSIM</li>
@@ -433,15 +579,22 @@
         ? "Unduh Paket CSV (.ZIP)"
         : fmt === "vissim"
           ? "Unduh Paket VISSIM (.ZIP)"
-          : "Unduh Paket Keduanya (.ZIP)";
+          : fmt === "cad_alt"
+            ? `Unduh CAD ${altCode} A3 (.RAR)`
+            : fmt === "cad_all"
+              ? "Unduh Bundel CAD 4 ALT (.RAR)"
+              : "Unduh Paket Keduanya (.ZIP)";
     }
-    if (btnCsv) btnCsv.hidden = fmt === "vissim";
-    if (btnInpx) btnInpx.hidden = fmt === "csv";
+    if (btnCsv) btnCsv.hidden = fmt === "vissim" || isCad;
+    if (btnInpx) btnInpx.hidden = fmt === "csv" || isCad;
   }
 
   function openDialog(cfg) {
     const dlg = document.getElementById("vissimDialog");
     if (!dlg) return;
+    loadCadManifest().then(() => {
+      if (dlg.open) updateDownloadDialogPreview(window.SIM3D.App?.getConfig?.() || cfg);
+    });
     updateDownloadDialogPreview(cfg);
     document.querySelectorAll('input[name="downloadFormat"]').forEach((r) => {
       if (!r._boundPreview) {
@@ -482,10 +635,23 @@
     return { zipName: pkg.zipName, fileCount: pkg.files.length, sizeBytes: blob.size };
   }
 
+  function exportCadArchive(cfg, fmt = "cad_alt") {
+    const info = getCadDownloadInfo(cfg, fmt);
+    triggerUrlDownload(info.rarUrl, info.rarFile);
+    return {
+      format: fmt,
+      zipName: info.rarFile,
+      fileCount: info.isBundle ? 13 : 4,
+      sizeBytes: info.rarBytes,
+      rarUrl: info.rarUrl,
+    };
+  }
+
   function exportSelectedFormat(cfg, telemetryHistory) {
     const fmt = getSelectedDownloadFormat();
     if (fmt === "csv") return { format: "csv", ...exportCsvBundleZip(cfg, telemetryHistory) };
     if (fmt === "vissim") return { format: "vissim", ...exportZipPackage(cfg) };
+    if (fmt === "cad_alt" || fmt === "cad_all") return exportCadArchive(cfg, fmt);
     return { format: "both", ...exportCombinedZip(cfg, telemetryHistory) };
   }
 
@@ -500,6 +666,9 @@
     openDialog,
     updateDownloadDialogPreview,
     getSelectedDownloadFormat,
+    loadCadManifest,
+    getCadDownloadInfo,
+    exportCadArchive,
     buildInpxXml,
     buildTelemetryCsv,
     buildSsotSummaryCsv,
