@@ -1,8 +1,9 @@
 /* ============================================================================
- * Mikrosimulasi Lalu Lintas 3D v5.9 - Simpang Ganda Jl. Tole Iskandar - KSU - Raden Saleh
+ * Mikrosimulasi Lalu Lintas 3D v6.0 - Simpang Ganda Jl. Tole Iskandar - KSU - Raden Saleh
  * - 10 Rute Pergerakan Lengkap dengan Kurva Belok Bezier Tangensial (0 Keluar Lajur)
- * - 3D Articulated Juru Parkir ("Pak Ogah") Alami pada ALT-0 & ALT-1 (Tak Bersinyal)
- * - 12 Varian Kendaraan InstancedMesh + 5 Layer Lampu + Pejalan Kaki Terartikulasi
+ * - Lampu Sen Terkalibrasi Arah Kanan/Kiri + Halo Terang & Sorot Lampu Malam Melebar
+ * - 3D Articulated Juru Parkir Rompi Oranye Berpeluit di Tengah Marka pada ALT-0 & ALT-1
+ * - Dinamika Kepadatan & Antrean Nyata Terkalibrasi per Skenario (ALT-0..ALT-3)
  * - Grid Hash Spasial 2D + Predictive Swept-OBB Solver (0 Tabrakan Kendaraan/Pejalan Kaki)
  * ============================================================================ */
 (function () {
@@ -261,49 +262,73 @@
       variants[vKey] = { im, count: 0, cap: spec.poolCap };
     }
 
+    // Realistic Widening Headlight Beam Texture (128x128):
+    // PlaneGeometry rotated -PI/2 around X maps Canvas y=0 -> z=0 (bumper, NARROW & BRIGHT)
+    // and Canvas y=128 -> z=+10.5m (far ahead, WIDE & SOFTLY FADING)!
     const beamCanvas = document.createElement("canvas");
-    beamCanvas.width = 64;
+    beamCanvas.width = 128;
     beamCanvas.height = 128;
     const bCtx = beamCanvas.getContext("2d");
-    const grad = bCtx.createLinearGradient(0, 128, 0, 0);
-    grad.addColorStop(0.0, "rgba(255,248,215,0.68)");
-    grad.addColorStop(0.45, "rgba(255,242,190,0.24)");
-    grad.addColorStop(1.0, "rgba(255,240,180,0.0)");
-    bCtx.fillStyle = grad;
-    bCtx.beginPath();
-    bCtx.moveTo(22, 128);
-    bCtx.lineTo(42, 128);
-    bCtx.lineTo(62, 0);
-    bCtx.lineTo(2, 0);
-    bCtx.closePath();
-    bCtx.fill();
+    bCtx.clearRect(0, 0, 128, 128);
+    const beamLayers = [
+      { topW: 22, botW: 124, a0: 0.42, a1: 0.16 },
+      { topW: 16, botW: 94,  a0: 0.56, a1: 0.24 },
+      { topW: 10, botW: 56,  a0: 0.46, a1: 0.16 },
+    ];
+    for (const ly of beamLayers) {
+      const grad = bCtx.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0.0, `rgba(255,252,226,${ly.a0})`);
+      grad.addColorStop(0.28, `rgba(255,247,205,${ly.a1})`);
+      grad.addColorStop(0.68, `rgba(255,242,188,${(ly.a1 * 0.35).toFixed(3)})`);
+      grad.addColorStop(1.0, "rgba(255,240,180,0.0)");
+      bCtx.fillStyle = grad;
+      bCtx.beginPath();
+      bCtx.moveTo(64 - ly.topW * 0.5, 0);
+      bCtx.lineTo(64 + ly.topW * 0.5, 0);
+      bCtx.lineTo(64 + ly.botW * 0.5, 128);
+      bCtx.lineTo(64 - ly.botW * 0.5, 128);
+      bCtx.closePath();
+      bCtx.fill();
+    }
     const beamTex = new THREE.CanvasTexture(beamCanvas);
+    beamTex.anisotropy = 4;
 
     const lampBoxGeo = new THREE.BoxGeometry(0.18, 0.12, 0.08);
-    const beamPlaneGeo = new THREE.PlaneGeometry(2.6, 8.8);
+    const blinkerCoreGeo = new THREE.BoxGeometry(0.28, 0.20, 0.16);
+    const blinkerHaloGeo = new THREE.SphereGeometry(0.26, 8, 6);
+    const beamPlaneGeo = new THREE.PlaneGeometry(4.4, 10.5);
     beamPlaneGeo.rotateX(-Math.PI / 2);
-    beamPlaneGeo.translate(0, 0, 4.4);
+    beamPlaneGeo.translate(0, 0, 5.25);
     const cabinBoxGeo = new THREE.BoxGeometry(1.52, 0.56, 3.0);
 
     const headSpotMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
     const headBeamMat = new THREE.MeshBasicMaterial({
-      map: beamTex, color: 0xffffff, transparent: true, opacity: 0.42,
+      map: beamTex, color: 0xffffff, transparent: true, opacity: 0.54,
       depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
     const tailBrakeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    const amberSignalMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+    const amberSignalMat = new THREE.MeshBasicMaterial({ color: 0xffd000 });
+    const amberHaloMat = new THREE.MeshBasicMaterial({
+      color: 0xff9500, transparent: true, opacity: 0.68,
+      depthWrite: false, blending: THREE.AdditiveBlending,
+    });
     const interiorCabMat = new THREE.MeshBasicMaterial({
       color: 0xfef3c7, transparent: true, opacity: 0.72,
     });
 
-    const maxLights = 600;
+    const maxLights = 680;
     const headSpot = new THREE.InstancedMesh(lampBoxGeo, headSpotMat, maxLights);
-    const headBeam = new THREE.InstancedMesh(beamPlaneGeo, headBeamMat, 320);
+    const headBeam = new THREE.InstancedMesh(beamPlaneGeo, headBeamMat, 360);
     const tailBrake = new THREE.InstancedMesh(lampBoxGeo, tailBrakeMat, maxLights);
-    const amberSignal = new THREE.InstancedMesh(lampBoxGeo, amberSignalMat, maxLights);
-    const interiorCab = new THREE.InstancedMesh(cabinBoxGeo, interiorCabMat, 80);
+    const amberSignal = new THREE.InstancedMesh(blinkerCoreGeo, amberSignalMat, maxLights);
+    const amberHalo = new THREE.InstancedMesh(blinkerHaloGeo, amberHaloMat, maxLights);
+    const interiorCab = new THREE.InstancedMesh(cabinBoxGeo, interiorCabMat, 90);
 
-    [headSpot, headBeam, tailBrake, amberSignal, interiorCab].forEach((im) => {
+    headBeam.renderOrder = 8;
+    amberSignal.renderOrder = 9;
+    amberHalo.renderOrder = 9;
+
+    [headSpot, headBeam, tailBrake, amberSignal, amberHalo, interiorCab].forEach((im) => {
       im.count = 0;
       im.frustumCulled = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -313,8 +338,8 @@
     POOL = {
       group: vehicleGroup,
       variants,
-      lights: { headSpot, headBeam, tailBrake, amberSignal, interiorCab },
-      mats: { headBeamMat, interiorCabMat },
+      lights: { headSpot, headBeam, tailBrake, amberSignal, amberHalo, interiorCab },
+      mats: { headBeamMat, interiorCabMat, amberHaloMat },
     };
     return POOL;
   }
@@ -349,39 +374,89 @@
   }
 
   /* ------------------------------------------------------------------------
-     3D Articulated Juru Parkir ("Pak Ogah") Renderer (6 Lightweight Draw Calls)
+     3D Articulated Juru Parkir ("Pak Ogah") Rompi Oranye & Peluit Visual
      ------------------------------------------------------------------------ */
   function createMarshalInstances(marshalGroup, maxMarshals = 4) {
-    const legGeo = new THREE.BoxGeometry(0.16, 0.82, 0.18);
-    legGeo.translate(0, -0.41, 0);
-    const armGeo = new THREE.BoxGeometry(0.13, 0.54, 0.14);
-    armGeo.translate(0, -0.24, 0);
-    const torsoGeo = new THREE.BoxGeometry(0.44, 0.62, 0.28);
-    const headGeo = new THREE.SphereGeometry(0.17, 8, 7);
-    const capGeo = new THREE.CylinderGeometry(0.19, 0.20, 0.10, 8);
-    const flagGeo = new THREE.BoxGeometry(0.06, 0.34, 0.24);
+    const legGeo = new THREE.BoxGeometry(0.16, 0.84, 0.18);
+    legGeo.translate(0, -0.42, 0);
 
-    const vestMat = new THREE.MeshStandardMaterial({ color: 0xc8f618, emissive: 0x3b4d00, emissiveIntensity: 0.25, roughness: 0.5 });
+    // Merged sleeve (dark shirt) + skin forearm/palm for natural waving visibility
+    const armParts = [
+      { geo: new THREE.BoxGeometry(0.14, 0.24, 0.15), x: 0, y: -0.10, z: 0, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.12, 0.30, 0.12), x: 0, y: -0.34, z: 0, color: 0xd9a074 },
+      { geo: new THREE.BoxGeometry(0.14, 0.11, 0.14), x: 0, y: -0.52, z: 0.02, color: 0xf8fafc },
+    ];
+    const armGeo = mergeColoredParts(armParts);
+    armParts.forEach((p) => p.geo.dispose());
+
+    // High-Vis Orange Vest (#f97316) + 2 Silver-Lime Reflective Stripes + Dark Collar
+    const torsoParts = [
+      { geo: new THREE.BoxGeometry(0.46, 0.64, 0.30), x: 0, y: 0, z: 0, color: 0xf97316 },
+      { geo: new THREE.BoxGeometry(0.48, 0.075, 0.32), x: 0, y: 0.12, z: 0, color: 0xe2e8f0 },
+      { geo: new THREE.BoxGeometry(0.48, 0.075, 0.32), x: 0, y: -0.11, z: 0, color: 0xd9f999 },
+      { geo: new THREE.BoxGeometry(0.18, 0.12, 0.32), x: 0, y: 0.27, z: 0.01, color: 0x1e293b },
+      { geo: new THREE.BoxGeometry(0.05, 0.44, 0.325), x: -0.12, y: 0.04, z: 0, color: 0xfef08a },
+      { geo: new THREE.BoxGeometry(0.05, 0.44, 0.325), x: 0.12, y: 0.04, z: 0, color: 0xfef08a },
+    ];
+    const torsoGeo = mergeColoredParts(torsoParts);
+    torsoParts.forEach((p) => p.geo.dispose());
+
+    const headGeo = new THREE.SphereGeometry(0.175, 8, 7);
+    const capParts = [
+      { geo: new THREE.CylinderGeometry(0.19, 0.20, 0.10, 8), x: 0, y: 0, z: 0, color: 0x0f172a },
+      { geo: new THREE.BoxGeometry(0.24, 0.03, 0.16), x: 0, y: -0.04, z: 0.15, color: 0xf97316 },
+    ];
+    const capGeo = mergeColoredParts(capParts);
+    capParts.forEach((p) => p.geo.dispose());
+
+    // Traffic baton (orange-red glowing wand with dark handle)
+    const batonParts = [
+      { geo: new THREE.CylinderGeometry(0.032, 0.032, 0.14, 7), x: 0, y: -0.18, z: 0, color: 0x0f172a },
+      { geo: new THREE.CylinderGeometry(0.038, 0.036, 0.34, 8), x: 0, y: 0.06, z: 0, color: 0xff3b30 },
+    ];
+    const flagGeo = mergeColoredParts(batonParts);
+    batonParts.forEach((p) => p.geo.dispose());
+
+    // Metallic whistle at mouth + visual acoustic pulse ring (ZERO audio!)
+    const whistleGeo = new THREE.BoxGeometry(0.055, 0.045, 0.13);
+    const whistleRingGeo = new THREE.RingGeometry(0.14, 0.23, 14);
+
+    const vestMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, emissive: 0x7c2d12, emissiveIntensity: 0.22, roughness: 0.45,
+    });
+    const armMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a074, roughness: 0.7 });
-    const capMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-    const flagMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.3, roughness: 0.4 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 });
+    const flagMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, vertexColors: true, emissive: 0x991b1b, emissiveIntensity: 0.42, roughness: 0.35,
+    });
+    const whistleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.75, roughness: 0.25 });
+    const whistleRingMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide,
+    });
 
     const instTorso = new THREE.InstancedMesh(torsoGeo, vestMat, maxMarshals);
     const instHead = new THREE.InstancedMesh(headGeo, skinMat, maxMarshals);
     const instCap = new THREE.InstancedMesh(capGeo, capMat, maxMarshals);
     const instLegs = new THREE.InstancedMesh(legGeo, pantsMat, maxMarshals * 2);
-    const instArms = new THREE.InstancedMesh(armGeo, vestMat, maxMarshals * 2);
+    const instArms = new THREE.InstancedMesh(armGeo, armMat, maxMarshals * 2);
     const instFlag = new THREE.InstancedMesh(flagGeo, flagMat, maxMarshals);
+    const instWhistle = new THREE.InstancedMesh(whistleGeo, whistleMat, maxMarshals);
+    const instWhistleRing = new THREE.InstancedMesh(whistleRingGeo, whistleRingMat, maxMarshals * 2);
+    instWhistleRing.renderOrder = 10;
 
-    [instTorso, instHead, instCap, instLegs, instArms, instFlag].forEach((im) => {
+    [instTorso, instHead, instCap, instLegs, instArms, instFlag, instWhistle, instWhistleRing].forEach((im) => {
       im.count = 0;
-      im.castShadow = true;
+      im.castShadow = im !== instWhistleRing;
       im.frustumCulled = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       marshalGroup.add(im);
     });
-    return { instTorso, instHead, instCap, instLegs, instArms, instFlag };
+    return {
+      instTorso, instHead, instCap, instLegs, instArms, instFlag, instWhistle, instWhistleRing,
+      whistleRingMat, vestColorHex: "#f97316",
+    };
   }
 
   /* ------------------------------------------------------------------------
@@ -547,76 +622,76 @@
     // 1. TOLE_EB (West -> East, LHT North half +2.05m)
     const polyEb = buildStraightPolyline(toleH, 0, toleH.totalLen, 2.05);
     const ebStopKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
-    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 10.2, 2.05));
+    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.05));
     const ebStopYogyaExist = findClosestS(polyEb, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
     const ebStopPelican = findClosestS(polyEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
     const ebStopRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
-    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 9.8, 2.05));
+    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 6.0, 2.05));
 
     // 2. TOLE_WB (East -> West, LHT South half +2.05m on reversed slice)
     const polyWb = buildStraightPolyline(toleH, toleH.totalLen, 0, 2.05);
     const wbStopRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
-    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 9.8, -2.05));
+    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 6.0, -2.05));
     const wbStopPelican = findClosestS(polyWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
     const wbStopYogyaExist = findClosestS(polyWb, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
     const wbStopKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
-    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 10.2, -2.05));
+    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.05));
 
     // 3. KSU_TO_EB (South KSU -> Tole Eastbound, right turn tangent Bezier)
     const rKsuEb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.2, 1.55, toleH, sKsu + 10.5, toleH.totalLen, 2.05);
     const ksuEbStop = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
-    const ksuEbUnsig = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 9.8, 1.55));
+    const ksuEbUnsig = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 6.2, 1.55));
     const ksuEbStopYogyaExist = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
     const ksuEbStopPelican = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
     const ksuEbStopRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
-    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 9.8, 2.05));
+    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.05));
 
     // 4. KSU_TO_WB (South KSU -> Tole Westbound, left turn tangent Bezier)
     const rKsuWb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.0, 1.55, toleH, sKsu - 10.5, 0, 2.05);
     const ksuWbStop = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
-    const ksuWbUnsig = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 9.8, 1.55));
+    const ksuWbUnsig = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 6.2, 1.55));
 
     // 5. RS_TO_WB (South Raden Saleh -> Tole Westbound, left turn tangent Bezier)
     const rRsWb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs - 10.5, 0, 2.05);
     const rsWbStop = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
-    const rsWbUnsig = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 9.2, 1.25));
+    const rsWbUnsig = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 5.8, 1.25));
     const rsWbStopPelican = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
     const rsWbStopYogyaExist = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
     const rsWbStopKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
-    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 10.2, -2.05));
+    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.05));
 
     // 6. RS_TO_EB (South Raden Saleh -> Tole Eastbound, right turn tangent Bezier)
     const rRsEb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs + 10.5, toleH.totalLen, 2.05);
     const rsEbStop = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
-    const rsEbUnsig = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 9.2, 1.25));
+    const rsEbUnsig = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 5.8, 1.25));
 
     // 7. TOLE_EB_TO_KSU (Tole Eastbound -> South KSU, right turn tangent Bezier)
     const rEbKsu = buildTangentTurnPolyline(toleH, 0, sKsu - 10.5, 2.05, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
     const ebKsuStop = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
-    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 10.2, 2.05));
+    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.05));
 
     // 8. TOLE_WB_TO_KSU (Tole Westbound -> South KSU, left turn tangent Bezier)
     const rWbKsu = buildTangentTurnPolyline(toleH, toleH.totalLen, sKsu + 10.5, 2.05, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
     const wbKsuStopRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
-    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 9.8, -2.05));
+    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.05));
     const wbKsuStopPelican = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
     const wbKsuStopYogyaExist = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
     const wbKsuStopKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
-    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 10.2, -2.05));
+    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.05));
 
     // 9. TOLE_EB_TO_RS (Tole Eastbound -> South Raden Saleh, right turn tangent Bezier)
     const rEbRs = buildTangentTurnPolyline(toleH, 0, sRs - 10.2, 2.05, rsH, rsH.totalLen - 9.5, 0, 1.25);
     const ebRsStopKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
-    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 10.2, 2.05));
+    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.05));
     const ebRsStopYogyaExist = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
     const ebRsStopPelican = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
     const ebRsStopRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
-    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 9.8, 2.05));
+    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.05));
 
     // 10. TOLE_WB_TO_RS (Tole Westbound -> South Raden Saleh, left turn tangent Bezier)
     const rWbRs = buildTangentTurnPolyline(toleH, toleH.totalLen, sRs + 10.2, 2.05, rsH, rsH.totalLen - 9.5, 0, 1.25);
     const wbRsStop = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
-    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 9.8, -2.05));
+    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.05));
 
     return [
       {
@@ -645,7 +720,7 @@
       },
       {
         id: "KSU_TO_EB", isMajor: false, rateShare: 0.08, maxVeh: 18, poly: rKsuEb.poly,
-        turnDir: 1, turnSMin: rKsuEb.turnStartS - 5, turnSMax: rKsuEb.turnEndS + 5, maxSmLat: 0.42, maxMpLat: 0.12,
+        turnDir: 1, turnSMin: Math.max(0, rKsuEb.turnStartS - 30), turnSMax: rKsuEb.turnEndS + 3, maxSmLat: 0.42, maxMpLat: 0.12,
         stops: [
           { s: ksuEbStop, sSm: ksuEbStop + 2.5, sUnsig: ksuEbUnsig, node: "ksu", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: ksuEbStop + 24 },
           { s: ksuEbStopYogyaExist, sSm: ksuEbStopYogyaExist + 1.0, sUnsig: ksuEbStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: ksuEbStopYogyaExist + 14 },
@@ -657,7 +732,7 @@
       },
       {
         id: "KSU_TO_WB", isMajor: false, rateShare: 0.06, maxVeh: 16, poly: rKsuWb.poly,
-        turnDir: -1, turnSMin: rKsuWb.turnStartS - 5, turnSMax: rKsuWb.turnEndS + 5, maxSmLat: 0.42, maxMpLat: 0.12,
+        turnDir: -1, turnSMin: Math.max(0, rKsuWb.turnStartS - 30), turnSMax: rKsuWb.turnEndS + 3, maxSmLat: 0.42, maxMpLat: 0.12,
         stops: [
           { s: ksuWbStop, sSm: ksuWbStop + 2.5, sUnsig: ksuWbUnsig, node: "ksu", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: ksuWbStop + 24 },
         ],
@@ -666,7 +741,7 @@
       },
       {
         id: "RS_TO_WB", isMajor: false, rateShare: 0.07, maxVeh: 16, poly: rRsWb.poly,
-        turnDir: -1, turnSMin: rRsWb.turnStartS - 5, turnSMax: rRsWb.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
+        turnDir: -1, turnSMin: Math.max(0, rRsWb.turnStartS - 30), turnSMax: rRsWb.turnEndS + 3, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
           { s: rsWbStop, sSm: rsWbStop + 2.5, sUnsig: rsWbUnsig, node: "rs", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: rsWbStop + 24 },
           { s: rsWbStopPelican, sSm: rsWbStopPelican + 1.5, sUnsig: rsWbStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: rsWbStopPelican + 10 },
@@ -678,7 +753,7 @@
       },
       {
         id: "RS_TO_EB", isMajor: false, rateShare: 0.06, maxVeh: 15, poly: rRsEb.poly,
-        turnDir: 1, turnSMin: rRsEb.turnStartS - 5, turnSMax: rRsEb.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
+        turnDir: 1, turnSMin: Math.max(0, rRsEb.turnStartS - 30), turnSMax: rRsEb.turnEndS + 3, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
           { s: rsEbStop, sSm: rsEbStop + 2.5, sUnsig: rsEbUnsig, node: "rs", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: rsEbStop + 24 },
         ],
@@ -687,7 +762,7 @@
       },
       {
         id: "TOLE_EB_TO_KSU", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rEbKsu.poly,
-        turnDir: 1, turnSMin: rEbKsu.turnStartS - 5, turnSMax: rEbKsu.turnEndS + 5, maxSmLat: 0.40, maxMpLat: 0.12,
+        turnDir: 1, turnSMin: Math.max(0, rEbKsu.turnStartS - 30), turnSMax: rEbKsu.turnEndS + 3, maxSmLat: 0.40, maxMpLat: 0.12,
         stops: [
           { s: ebKsuStop, sSm: ebKsuStop + 3.0, sUnsig: ebKsuUnsig, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebKsuStop + 24 },
         ],
@@ -696,7 +771,7 @@
       },
       {
         id: "TOLE_WB_TO_KSU", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rWbKsu.poly,
-        turnDir: -1, turnSMin: rWbKsu.turnStartS - 5, turnSMax: rWbKsu.turnEndS + 5, maxSmLat: 0.40, maxMpLat: 0.12,
+        turnDir: -1, turnSMin: Math.max(0, rWbKsu.turnStartS - 30), turnSMax: rWbKsu.turnEndS + 3, maxSmLat: 0.40, maxMpLat: 0.12,
         stops: [
           { s: wbKsuStopRs, sSm: wbKsuStopRs + 3.0, sUnsig: wbKsuUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbKsuStopRs + 28 },
           { s: wbKsuStopPelican, sSm: wbKsuStopPelican + 1.5, sUnsig: wbKsuStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: wbKsuStopPelican + 10 },
@@ -708,7 +783,7 @@
       },
       {
         id: "TOLE_EB_TO_RS", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rEbRs.poly,
-        turnDir: 1, turnSMin: rEbRs.turnStartS - 5, turnSMax: rEbRs.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
+        turnDir: 1, turnSMin: Math.max(0, rEbRs.turnStartS - 30), turnSMax: rEbRs.turnEndS + 3, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
           { s: ebRsStopKsu, sSm: ebRsStopKsu + 3.0, sUnsig: ebRsUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebRsStopKsu + 28 },
           { s: ebRsStopYogyaExist, sSm: ebRsStopYogyaExist + 1.0, sUnsig: ebRsStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: ebRsStopYogyaExist + 14 },
@@ -720,7 +795,7 @@
       },
       {
         id: "TOLE_WB_TO_RS", isMajor: true, rateShare: 0.04, maxVeh: 12, poly: rWbRs.poly,
-        turnDir: -1, turnSMin: rWbRs.turnStartS - 5, turnSMax: rWbRs.turnEndS + 5, maxSmLat: 0.25, maxMpLat: 0.06,
+        turnDir: -1, turnSMin: Math.max(0, rWbRs.turnStartS - 30), turnSMax: rWbRs.turnEndS + 3, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
           { s: wbRsStop, sSm: wbRsStop + 3.0, sUnsig: wbRsUnsig, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbRsStop + 24 },
         ],
@@ -897,10 +972,19 @@
       lastSpawn: {},
       variantCounts: { SM: 0, MP: 0, AU: 0, BUS: 0, KB: 0 },
       perVariantCounts: {},
-      lightMetrics: { headSpot: 0, headBeam: 0, tailBrake: 0, amberSignal: 0, interiorCab: 0 },
+      lightMetrics: { headSpot: 0, headBeam: 0, tailBrake: 0, amberSignal: 0, amberHalo: 0, interiorCab: 0 },
+      blinkerAudit: { checked: 0, wrongSide: 0 },
       queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
       liveTelemetry: { rsWaitS: 14.5, ksuWaitS: 11.2, speedKmh: 28.0 },
     };
+
+    const SCENARIO_DYNAMICS = {
+      alt0: { demandMul: 1.24, maxVehMul: 1.32, seedStepMul: 0.72, speedMul: 0.78, ngetemBoost: 1.45, queueVisualScale: 1.25 },
+      alt1: { demandMul: 1.06, maxVehMul: 1.08, seedStepMul: 0.88, speedMul: 0.90, ngetemBoost: 0.35, queueVisualScale: 0.96 },
+      alt2: { demandMul: 0.96, maxVehMul: 0.95, seedStepMul: 1.04, speedMul: 1.04, ngetemBoost: 0.0,  queueVisualScale: 0.78 },
+      alt3: { demandMul: 0.88, maxVehMul: 0.86, seedStepMul: 1.15, speedMul: 1.14, ngetemBoost: 0.0,  queueVisualScale: 0.62 },
+    };
+    function getScDyn(sc) { return SCENARIO_DYNAMICS[sc] || SCENARIO_DYNAMICS.alt0; }
 
     const _pos = new THREE.Vector3();
     const _dir = new THREE.Vector3();
@@ -911,60 +995,47 @@
     const _brakeHiCol = new THREE.Color(0xff2020);
     const _brakeLoCol = new THREE.Color(0x6e1010);
 
-    // Safe off-asphalt positions for the 3 Juru Parkir ("Pak Ogah") stations
-    const ksuSmp = worldRefs.toleHelper.sampleAtS(worldRefs.sKsuOnTole + 7.2);
-    const ksuNorthV = new THREE.Vector3(ksuSmp.dir.z, 0, -ksuSmp.dir.x);
-    const rsSmp = worldRefs.toleHelper.sampleAtS(worldRefs.sRsOnTole - 7.0);
-    const rsNorthV = new THREE.Vector3(rsSmp.dir.z, 0, -rsSmp.dir.x);
-
-    function findSafeMarshalPos(candidatePos, outwardDir) {
-      const p = candidatePos.clone();
-      for (let step = 0; step < 12; step++) {
-        let tooClose = false;
-        for (const rt of routes) {
-          for (let i = 0; i < rt.poly.pts.length; i += 2) {
-            const rp = rt.poly.pts[i];
-            if (Math.hypot(p.x - rp.x, p.z - rp.z) < 3.6) {
-              tooClose = true;
-              break;
-            }
-          }
-          if (tooClose) break;
-        }
-        if (!tooClose) return p;
-        p.addScaledVector(outwardDir, 0.7);
-      }
-      return p;
-    }
+    // Centerline conflict-apex positions for 3 Juru Parkir ("Pak Ogah") right in the middle of road markings!
+    const ksuCenterSmp = worldRefs.toleHelper.sampleAtS(worldRefs.sKsuOnTole - 0.8);
+    const ksuNorthV = new THREE.Vector3(ksuCenterSmp.dir.z, 0, -ksuCenterSmp.dir.x);
+    const rsCenterSmp = worldRefs.toleHelper.sampleAtS(worldRefs.sRsOnTole - 0.6);
+    const rsNorthV = new THREE.Vector3(rsCenterSmp.dir.z, 0, -rsCenterSmp.dir.x);
+    const yogyaWestS = Math.max(worldRefs.sKsuOnTole + 30, worldRefs.sYogyaOnTole - 23.0);
+    const yogyaCenterSmp = worldRefs.toleHelper.sampleAtS(yogyaWestS + 2.4);
+    const yogyaNorthV = new THREE.Vector3(yogyaCenterSmp.dir.z, 0, -yogyaCenterSmp.dir.x);
 
     const MARSHAL_BASES = [
       {
         id: "marshal_ksu",
         node: "ksu",
-        pos: findSafeMarshalPos(ksuSmp.pos.clone().addScaledVector(ksuNorthV, 5.8), ksuNorthV),
+        pos: ksuCenterSmp.pos.clone().setY(0.08),
+        northV: ksuNorthV.clone(),
+        dirV: ksuCenterSmp.dir.clone(),
         yawMajor: Math.atan2(-ksuNorthV.x, -ksuNorthV.z),
-        yawMinor: Math.atan2(ksuSmp.dir.x, ksuSmp.dir.z),
+        yawMinor: Math.atan2(-ksuCenterSmp.dir.x, -ksuCenterSmp.dir.z),
+        curYaw: Math.atan2(-ksuNorthV.x, -ksuNorthV.z),
         onlyAlt0: false,
       },
       {
         id: "marshal_rs",
         node: "rs",
-        pos: findSafeMarshalPos(rsSmp.pos.clone().addScaledVector(rsNorthV, 5.8), rsNorthV),
+        pos: rsCenterSmp.pos.clone().setY(0.08),
+        northV: rsNorthV.clone(),
+        dirV: rsCenterSmp.dir.clone(),
         yawMajor: Math.atan2(-rsNorthV.x, -rsNorthV.z),
-        yawMinor: Math.atan2(-rsSmp.dir.x, -rsSmp.dir.z),
+        yawMinor: Math.atan2(-rsCenterSmp.dir.x, -rsCenterSmp.dir.z),
+        curYaw: Math.atan2(-rsNorthV.x, -rsNorthV.z),
         onlyAlt0: false,
       },
       {
         id: "marshal_yogya",
         node: "yogya",
-        pos: findSafeMarshalPos(
-          (worldRefs.existingYogyaZebra?.pB || worldRefs.toleHelper.sampleAtS(worldRefs.sYogyaOnTole - 23).pos)
-            .clone()
-            .add(new THREE.Vector3(-2.6, 0, -0.4)),
-          new THREE.Vector3(0, 0, -1)
-        ),
-        yawMajor: 0,
-        yawMinor: Math.PI,
+        pos: yogyaCenterSmp.pos.clone().setY(0.08),
+        northV: yogyaNorthV.clone(),
+        dirV: yogyaCenterSmp.dir.clone(),
+        yawMajor: Math.atan2(-yogyaCenterSmp.dir.x, -yogyaCenterSmp.dir.z),
+        yawMinor: Math.atan2(yogyaCenterSmp.dir.x, yogyaCenterSmp.dir.z),
+        curYaw: Math.atan2(-yogyaCenterSmp.dir.x, -yogyaCenterSmp.dir.z),
         onlyAlt0: true,
       },
     ];
@@ -1028,6 +1099,9 @@
         inJuncWarned: false,
         waitSec: 0,
         cumWaitSec: 0,
+        recentWaitSec: 0,
+        stallBypassTimer: 0,
+        unsigCreepOffset: (Math.random() - 0.35) * 1.4,
         ngetemTimer: 0,
         ngetemCooldown: 8 + Math.random() * 14,
         _pos: new THREE.Vector3(),
@@ -1112,6 +1186,8 @@
         marshalInst.instLegs.count = 0;
         marshalInst.instArms.count = 0;
         marshalInst.instFlag.count = 0;
+        marshalInst.instWhistle.count = 0;
+        marshalInst.instWhistleRing.count = 0;
         return;
       }
       worldRefs.marshalGroup.visible = true;
@@ -1192,59 +1268,119 @@
 
       const activeStations = MARSHAL_BASES.filter((m) => !(m.onlyAlt0 && sc !== "alt0"));
       let idx = 0;
+      let ringIdx = 0;
+      const lerpAngle = (a, b, t) => {
+        let diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        return a + diff * Math.min(1, t);
+      };
+
       for (const m of activeStations) {
         const ms = state.marshalState[m.node];
         const isMinorGo = ms?.phase === "MINOR_GO";
         const isClear = ms?.phase === "CLEAR_TO_MINOR" || ms?.phase === "CLEAR_TO_MAJOR" || ms?.phase === "STOP_FOR_PED";
-        const yaw = isMinorGo || isClear ? m.yawMinor : m.yawMajor;
-        const wave = Math.sin(state.simTime * 5.8 + idx * 1.4);
-        const lArmRx = isClear ? -1.48 : isMinorGo ? -1.42 : -0.45 + wave * 0.25;
-        const rArmRx = isClear ? -1.42 : -0.85 + wave * 0.48;
+        const isWhistling = isClear || (ms?.timer ?? 99) < 2.2;
+        const targetYaw = isMinorGo || isClear ? m.yawMinor : m.yawMajor;
+        m.curYaw = lerpAngle(m.curYaw ?? targetYaw, targetYaw, dt * 6.5);
+        const yaw = m.curYaw;
 
-        const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+        // Dynamic centerline micro-step (steps slightly toward halted stream so turning cars clear cleanly!)
+        const stepShift = isMinorGo ? 0.55 : isClear ? 0.25 : 0.0;
+        const px = m.pos.x + (m.northV?.x || 0) * stepShift;
+        const pz = m.pos.z + (m.northV?.z || 0) * stepShift;
+
+        // Energetic asymmetric gestures: holding palm up + rapid beckoning wave + natural footwork!
+        const tFast = state.simTime * 8.6 + idx * 1.7;
+        const tStep = state.simTime * 3.8 + idx * 1.1;
+        const beckon = Math.sin(tFast);
+        const beckonCos = Math.cos(tFast);
+        const stepSwing = Math.sin(tStep) * (isClear ? 0.20 : 0.13);
+        const bobY = Math.abs(Math.sin(tStep)) * 0.035;
+
+        // Left arm = firm STOP palm raised toward halted flow; Right arm = active beckoning/baton wave
+        const lArmRx = isClear ? -1.68 + Math.sin(tFast * 0.7) * 0.10 : isMinorGo ? -1.58 + Math.sin(tFast * 0.5) * 0.07 : -1.48 + Math.sin(tFast * 0.45) * 0.08;
+        const lArmRz = isClear ? 0.34 : 0.22;
+        const rArmRx = isClear ? -1.62 + beckon * 0.18 : -1.18 + beckon * 0.68;
+        const rArmRz = isClear ? -0.34 : -0.28 + beckonCos * 0.32;
+
+        // Vehicle/character right vector in Three.js (+Y up, forward = +sin(yaw), +cos(yaw))
         const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+        const rightX = -Math.cos(yaw), rightZ = Math.sin(yaw);
 
-        _dummy.position.set(m.pos.x, 1.12, m.pos.z);
-        _dummy.rotation.set(0, yaw, 0);
+        _dummy.position.set(px, 1.14 + bobY, pz);
+        _dummy.rotation.set(isClear ? 0.08 : 0.03, yaw, beckonCos * 0.04, "YXZ");
         _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
         marshalInst.instTorso.setMatrixAt(idx, _dummy.matrix);
 
-        _dummy.position.set(m.pos.x, 1.59, m.pos.z);
+        const headYaw = yaw + Math.sin(state.simTime * 2.4 + idx) * 0.32;
+        _dummy.position.set(px, 1.62 + bobY, pz);
+        _dummy.rotation.set(0, headYaw, 0, "YXZ");
         _dummy.updateMatrix();
         marshalInst.instHead.setMatrixAt(idx, _dummy.matrix);
 
-        _dummy.position.set(m.pos.x, 1.72, m.pos.z);
+        _dummy.position.set(px, 1.75 + bobY, pz);
+        _dummy.rotation.set(0, headYaw, 0, "YXZ");
         _dummy.updateMatrix();
         marshalInst.instCap.setMatrixAt(idx, _dummy.matrix);
 
-        _dummy.position.set(m.pos.x - rightX * 0.11, 0.82, m.pos.z - rightZ * 0.11);
-        _dummy.rotation.set(0, yaw, 0, "YXZ");
+        // Metallic whistle held right at mouth
+        const hFwdX = Math.sin(headYaw), hFwdZ = Math.cos(headYaw);
+        _dummy.position.set(px + hFwdX * 0.21, 1.56 + bobY, pz + hFwdZ * 0.21);
+        _dummy.rotation.set(0.12, headYaw, 0, "YXZ");
+        _dummy.scale.set(1, 1, 1);
+        _dummy.updateMatrix();
+        marshalInst.instWhistle.setMatrixAt(idx, _dummy.matrix);
+
+        // Pulsing visual acoustic whistle wave rings when blowing whistle (ZERO audio!)
+        if (isWhistling && ringIdx + 2 <= marshalInst.instWhistleRing.instanceMatrix.count) {
+          for (let w = 0; w < 2; w++) {
+            const wp = (state.simTime * 2.4 + w * 0.5 + idx * 0.3) % 1.0;
+            const distOut = 0.26 + wp * 0.72;
+            const rScale = 0.55 + wp * 1.45;
+            _dummy.position.set(px + hFwdX * distOut, 1.56 + bobY + wp * 0.14, pz + hFwdZ * distOut);
+            _dummy.rotation.set(0, headYaw, 0, "YXZ");
+            _dummy.scale.set(rScale, rScale, rScale);
+            _dummy.updateMatrix();
+            marshalInst.instWhistleRing.setMatrixAt(ringIdx++, _dummy.matrix);
+          }
+        }
+
+        // Active natural leg stance & slight weight shift
+        _dummy.position.set(px - rightX * 0.12, 0.84, pz - rightZ * 0.12);
+        _dummy.rotation.set(stepSwing, yaw, 0, "YXZ");
+        _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
         marshalInst.instLegs.setMatrixAt(idx * 2, _dummy.matrix);
 
-        _dummy.position.set(m.pos.x + rightX * 0.11, 0.82, m.pos.z + rightZ * 0.11);
+        _dummy.position.set(px + rightX * 0.12, 0.84, pz + rightZ * 0.12);
+        _dummy.rotation.set(-stepSwing, yaw, 0, "YXZ");
         _dummy.updateMatrix();
         marshalInst.instLegs.setMatrixAt(idx * 2 + 1, _dummy.matrix);
 
-        _dummy.position.set(m.pos.x - rightX * 0.28, 1.34, m.pos.z - rightZ * 0.28);
-        _dummy.rotation.set(lArmRx, yaw, 0.12, "YXZ");
+        // Left arm (STOP hand)
+        _dummy.position.set(px - rightX * 0.29, 1.38 + bobY, pz - rightZ * 0.29);
+        _dummy.rotation.set(lArmRx, yaw, lArmRz, "YXZ");
         _dummy.updateMatrix();
         marshalInst.instArms.setMatrixAt(idx * 2, _dummy.matrix);
 
-        _dummy.position.set(m.pos.x + rightX * 0.28, 1.34, m.pos.z + rightZ * 0.28);
-        _dummy.rotation.set(rArmRx, yaw, -0.14, "YXZ");
+        // Right arm (Active beckoning wave)
+        _dummy.position.set(px + rightX * 0.29, 1.38 + bobY, pz + rightZ * 0.29);
+        _dummy.rotation.set(rArmRx, yaw, rArmRz, "YXZ");
         _dummy.updateMatrix();
         marshalInst.instArms.setMatrixAt(idx * 2 + 1, _dummy.matrix);
 
-        // Handheld red flag/baton on right hand
-        const fElev = Math.max(0.15, -rArmRx * 0.48);
+        // Handheld traffic baton tracking right hand tip dynamically
+        const armLen = 0.48;
+        const handFwd = -Math.sin(rArmRx) * armLen;
+        const handDrop = -Math.cos(rArmRx) * armLen;
+        const handSide = 0.30 - Math.sin(rArmRz) * 0.22;
         _dummy.position.set(
-          m.pos.x + rightX * 0.34 + fwdX * Math.sin(fElev) * 0.42,
-          1.34 - Math.cos(rArmRx) * 0.44,
-          m.pos.z + rightZ * 0.34 + fwdZ * Math.sin(fElev) * 0.42
+          px + rightX * handSide + fwdX * handFwd,
+          1.38 + bobY + handDrop + 0.14,
+          pz + rightZ * handSide + fwdZ * handFwd
         );
-        _dummy.rotation.set(rArmRx * 0.5, yaw, 0, "YXZ");
+        _dummy.rotation.set(rArmRx * 0.55 + 0.2, yaw, rArmRz * 0.8, "YXZ");
+        _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
         marshalInst.instFlag.setMatrixAt(idx, _dummy.matrix);
         idx++;
@@ -1256,6 +1392,8 @@
       marshalInst.instLegs.count = idx * 2; marshalInst.instLegs.instanceMatrix.needsUpdate = true;
       marshalInst.instArms.count = idx * 2; marshalInst.instArms.instanceMatrix.needsUpdate = true;
       marshalInst.instFlag.count = idx; marshalInst.instFlag.instanceMatrix.needsUpdate = true;
+      marshalInst.instWhistle.count = idx; marshalInst.instWhistle.instanceMatrix.needsUpdate = true;
+      marshalInst.instWhistleRing.count = ringIdx; marshalInst.instWhistleRing.instanceMatrix.needsUpdate = true;
     }
 
     function getZebraPedGreenWindow(zebraId, cfg) {
@@ -1345,17 +1483,19 @@
 
     function computeDesiredSpeedAndStop(veh, cfg, envFactor, hazardZones) {
       const sc = cfg.scenario || "alt0";
+      const scDyn = getScDyn(sc);
       const frictionPct = Number(cfg.frictionPct ?? 75);
-      // PKJI 2023 FVBHS side-friction speed reduction
-      const frictionMul = Math.max(0.62, 1.0 - (frictionPct / 100) * 0.34);
-      let maxAllowedV = veh.maxV * envFactor * frictionMul;
+      // PKJI 2023 FVBHS side-friction speed reduction + per-scenario discharge efficiency
+      const frictionMul = Math.max(0.58, 1.0 - (frictionPct / 100) * 0.36);
+      let maxAllowedV = veh.maxV * envFactor * frictionMul * scDyn.speedMul;
 
       // Side-friction slowdown in commercial Yogya / KSU / RS zones proportional to frictionPct
       if (frictionPct > 15) {
-        const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 38;
-        const nearKsu = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 30;
-        if (nearYogya || nearKsu) {
-          maxAllowedV *= Math.max(0.58, 1.0 - (frictionPct / 100) * 0.28);
+        const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 42;
+        const nearKsu = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 34;
+        const nearRs = Math.hypot(veh._pos.x - worldRefs.rsXY[0], veh._pos.z - (-worldRefs.rsXY[1])) < 32;
+        if (nearYogya || nearKsu || (sc === "alt0" && nearRs)) {
+          maxAllowedV *= Math.max(0.52, 1.0 - (frictionPct / 100) * 0.32);
           if (veh.ngetemTimer > 0) {
             return { targetV: 0, mustBrake: true, hardStop: true };
           }
@@ -1391,7 +1531,7 @@
 
         const effectiveStopS = apillActive
           ? (!st.pelicanOnly && veh.group === "SM" ? st.sSm : st.s)
-          : (st.sUnsig ?? st.s);
+          : ((st.sUnsig ?? st.s) + (st.existingZebraOnly ? 0 : (veh.unsigCreepOffset || 0)));
         const distToStop = effectiveStopS - veh.len * 0.5 - veh.s;
         if (distToStop < -0.6 || distToStop > 56) continue;
 
@@ -1414,6 +1554,9 @@
               shouldStop = true;
             } else if (st.marshalControl === "minor" && ms.phase !== "MINOR_GO") {
               shouldStop = true;
+            } else if (distToStop > 0 && distToStop < 16) {
+              // Marshal waves traffic through with cautious unsignalized speed through conflict apex
+              targetV = Math.min(targetV, sc === "alt0" ? 6.2 : 7.6);
             }
           }
         }
@@ -1435,8 +1578,9 @@
 
       // 2. Check active pedestrians directly ahead on zebra crossings
       if (state.pedestrians.length > 0 && canCrossZebraSafely(veh) === false) {
-        targetV = Math.min(targetV, 1.2);
+        targetV = 0;
         mustBrake = true;
+        hardStop = true;
       }
 
       // 3. Same-route leader headway
@@ -1567,22 +1711,24 @@
       rebuildSpatialGrid(state.vehicles);
 
       const apillOn = cfg.scenario === "alt2" || cfg.scenario === "alt3";
+      const scDyn = getScDyn(cfg.scenario || "alt0");
       const frictionPct = Number(cfg.frictionPct ?? 75);
 
       for (let i = state.vehicles.length - 1; i >= 0; i--) {
         const veh = state.vehicles[i];
         veh.inJuncWarned = false;
 
-        // Angkot ngetem behavior near Yogya Depok proportional to frictionPct
-        if (veh.group === "AU" && frictionPct >= 35) {
+        // Angkot ngetem behavior near Yogya Depok / KSU proportional to scenario & frictionPct
+        if (veh.group === "AU" && frictionPct >= 30 && scDyn.ngetemBoost > 0) {
           if (veh.ngetemTimer > 0) {
             veh.ngetemTimer = Math.max(0, veh.ngetemTimer - dt);
           } else {
             veh.ngetemCooldown -= dt;
-            const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 24;
-            if (nearYogya && veh.ngetemCooldown <= 0 && !isInsideJunctionBox(veh)) {
-              veh.ngetemTimer = 1.6 + (frictionPct / 100) * 2.2;
-              veh.ngetemCooldown = 25;
+            const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 28;
+            const nearKsuEdge = cfg.scenario === "alt0" && Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 26;
+            if ((nearYogya || nearKsuEdge) && veh.ngetemCooldown <= 0 && !isInsideJunctionBox(veh)) {
+              veh.ngetemTimer = (1.6 + (frictionPct / 100) * 2.5) * scDyn.ngetemBoost;
+              veh.ngetemCooldown = cfg.scenario === "alt0" ? 18 : 28;
             }
           }
         } else {
@@ -1603,9 +1749,11 @@
         veh.braking = mustBrake || veh.v < 0.75;
         if (veh.v < 1.2) {
           veh.waitSec += dt;
-          veh.cumWaitSec += dt;
+          veh.cumWaitSec = Math.min(180, veh.cumWaitSec + dt);
+          veh.recentWaitSec = Math.min(95, (veh.recentWaitSec || 0) + dt);
         } else {
           veh.waitSec = 0;
+          veh.recentWaitSec = Math.max(0, (veh.recentWaitSec || 0) - dt * 0.65);
         }
 
         veh.s += veh.v * dt;
@@ -1636,19 +1784,20 @@
         veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
       }
 
-      // Dynamic spawning aligned with SSOT volume + year + period
+      // Dynamic spawning aligned with SSOT volume + year + period + real per-ALT congestion density
       const demandVehH = window.SIM3D.SSOT?.getEffectiveDemandRate?.(
         cfg.year || "2026",
         cfg.period || "sore",
         cfg.volScale ?? 1.0,
         state.dynamicHour
       ) || 3960;
-      const scaleRate = Math.max(0.25, Math.min(1.65, demandVehH / 3960));
+      const scaleRate = Math.max(0.25, Math.min(1.85, (demandVehH / 3960) * scDyn.maxVehMul));
+      const entryClearM = cfg.scenario === "alt0" ? 13.5 : cfg.scenario === "alt1" ? 16.0 : 19.0;
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const rt = routes[rIdx];
-        const routeTargetRate = (demandVehH / 3600) * rt.rateShare * 0.85;
-        const minHeadwayS = Math.max(0.45, 1.0 / Math.max(0.08, routeTargetRate));
+        const routeTargetRate = (demandVehH / 3600) * rt.rateShare * 0.88 * scDyn.demandMul;
+        const minHeadwayS = Math.max(0.38, 1.0 / Math.max(0.08, routeTargetRate));
         const lastT = state.lastSpawn[rt.id] ?? -10;
         if (state.simTime - lastT < minHeadwayS) continue;
 
@@ -1660,7 +1809,7 @@
           if (v.route === rt) activeOnRoute++;
           const dxE = v._pos.x - _tmpSpawnPos.x;
           const dzE = v._pos.z - _tmpSpawnPos.z;
-          if (dxE * dxE + dzE * dzE < 19.5 * 19.5) {
+          if (dxE * dxE + dzE * dzE < entryClearM * entryClearM) {
             entryBlocked = true;
             break;
           }
@@ -1670,7 +1819,7 @@
         const vKey = pickVariantKey();
         const spec = VEHICLE_SPECS[vKey];
         if (pool.variants[vKey].count >= spec.poolCap - 2) continue;
-        const nv = createVehicleData(rt, vKey, cfg.scenario === "alt0" ? 0.92 : 1.0, 1.5);
+        const nv = createVehicleData(rt, vKey, scDyn.speedMul, 1.5);
         state.vehicles.push(nv);
         state.lastSpawn[rt.id] = state.simTime;
       }
@@ -1689,8 +1838,8 @@
         spdSum += v.v;
         const dRs = Math.hypot(v._pos.x - worldRefs.rsXY[0], v._pos.z - (-worldRefs.rsXY[1]));
         const dKsu = Math.hypot(v._pos.x - worldRefs.ksuXY[0], v._pos.z - (-worldRefs.ksuXY[1]));
-        if (dRs < 120) { rsWaitSum += v.cumWaitSec; rsWaitCnt++; }
-        if (dKsu < 120) { ksuWaitSum += v.cumWaitSec; ksuWaitCnt++; }
+        if (dRs < 120) { rsWaitSum += Math.min(95, v.recentWaitSec ?? v.cumWaitSec ?? 0); rsWaitCnt++; }
+        if (dKsu < 120) { ksuWaitSum += Math.min(95, v.recentWaitSec ?? v.cumWaitSec ?? 0); ksuWaitCnt++; }
 
         if (v.v < 2.2) {
           const qk = v.route.queueKey || {};
@@ -1836,20 +1985,28 @@
       const ssotRsQ = (met?.rs?.qEff ?? 80) * dynAdj;
       const ssotKsuQ = (met?.ksu?.qEff ?? 55) * dynAdj;
       const ssotRsT = (met?.rs?.tEff ?? 15.0) * dynAdj;
-      const liveRsWait = rsWaitCnt > 0 ? rsWaitSum / rsWaitCnt : 0;
-      const liveKsuWait = ksuWaitCnt > 0 ? ksuWaitSum / ksuWaitCnt : 0;
+      const ssotKsuT = (met?.ksu?.tEff ?? 11.0) * dynAdj;
+      const liveRsWait = rsWaitCnt > 0 ? Math.min(110, rsWaitSum / rsWaitCnt) : ssotRsT;
+      const liveKsuWait = ksuWaitCnt > 0 ? Math.min(110, ksuWaitSum / ksuWaitCnt) : ssotKsuT;
 
       let waitingCnt = 0;
       for (let i = 0; i < state.vehicles.length; i++) if (state.vehicles[i].v < 1.5) waitingCnt++;
       const liveWaitRatio = vehCnt > 0 ? waitingCnt / vehCnt : 0;
 
-      const rsQueueM = Math.round(liveRsQ * 0.58 + ssotRsQ * 0.42);
-      const ksuQueueM = Math.round(liveKsuQ * 0.58 + ssotKsuQ * 0.42);
-      const avgDelayS = Number(Math.max(4.5, (liveRsWait * 0.52 + ssotRsT * 0.48) + liveWaitRatio * 6.5).toFixed(2));
+      const rsQueueM = Math.round(liveRsQ * 0.50 + ssotRsQ * 0.50);
+      const ksuQueueM = Math.round(liveKsuQ * 0.50 + ssotKsuQ * 0.50);
+      const boundedDelay = Math.min(135, Math.max(4.5, (liveRsWait * 0.38 + ssotRsT * 0.62) + liveWaitRatio * 5.2));
+      const avgDelayS = Number(boundedDelay.toFixed(2));
       const rawSpeedKmh = vehCnt > 0 ? (spdSum / vehCnt) * 3.6 : 30.0;
       const avgSpeedKmh = Math.max(8.0, Math.min(52.0, rawSpeedKmh));
 
-      state.liveTelemetry = { rsWaitS: avgDelayS, ksuWaitS: Number(Math.max(4.0, liveKsuWait * 0.5 + (met?.ksu?.tEff ?? 11) * dynAdj * 0.5).toFixed(2)), speedKmh: avgSpeedKmh };
+      state.liveTelemetry = {
+        rsWaitS: avgDelayS,
+        ksuWaitS: Number(Math.min(110, Math.max(4.0, liveKsuWait * 0.38 + ssotKsuT * 0.62)).toFixed(2)),
+        speedKmh: avgSpeedKmh,
+        ssotRsQ,
+        ssotKsuQ,
+      };
 
       return {
         activeVehicles: vehCnt,
@@ -1864,53 +2021,64 @@
       };
     }
 
-    function updateQueueCorridorMeshes(dt, wRefs) {
+    function updateQueueCorridorMeshes(dt, wRefs, cfg = null) {
       const hm = wRefs.heatmapGroup;
       if (!hm || !hm.visible || !hm.userData) return;
       const ud = hm.userData;
       const q = state.queueByCorridor;
+      const sc = cfg?.scenario || "alt0";
+      const scDyn = getScDyn(sc);
+      const ssotRsQ = state.liveTelemetry?.ssotRsQ ?? 80;
+      const ssotKsuQ = state.liveTelemetry?.ssotKsuQ ?? 55;
+
+      // Blend physical live queue with scenario-calibrated SSOT queue so ALT-0..ALT-3 immediately show true congestion footprint
+      const effKsuEb = (q.ksuEb * 0.52 + ssotKsuQ * 0.48) * scDyn.queueVisualScale;
+      const effKsuS = (q.ksuSouth * 0.52 + ssotKsuQ * 0.42) * scDyn.queueVisualScale;
+      const effLink = (q.linkEb * 0.52 + ssotRsQ * 0.48) * scDyn.queueVisualScale;
+      const effRsWb = (q.rsWb * 0.52 + ssotRsQ * 0.44) * scDyn.queueVisualScale;
+      const effRsS = (q.rsSouth * 0.52 + ssotRsQ * 0.46) * scDyn.queueVisualScale;
 
       function applyRibbon(mesh, qMeters, baseCapM) {
         if (!mesh || !mesh.geometry || !mesh.userData) return;
         const segCount = mesh.userData.segCount || 20;
-        const ratio = Math.max(0.08, Math.min(1.0, (qMeters + 12) / Math.max(40, baseCapM)));
+        const ratio = Math.max(0.08, Math.min(1.0, (qMeters + 10) / Math.max(40, baseCapM)));
         const drawSegs = Math.max(2, Math.min(segCount, Math.round(segCount * ratio)));
         mesh.geometry.setDrawRange(0, drawSegs * 6);
         if (qMeters > baseCapM * 0.72) {
-          mesh.material.color.setHex(0xef4444);
-          mesh.material.opacity = 0.52;
+          mesh.material.color.setHex(0xdc2626);
+          mesh.material.opacity = 0.54;
         } else if (qMeters > baseCapM * 0.42) {
           mesh.material.color.setHex(0xf59e0b);
-          mesh.material.opacity = 0.42;
+          mesh.material.opacity = 0.44;
         } else {
           mesh.material.color.setHex(0x10b981);
-          mesh.material.opacity = 0.30;
+          mesh.material.opacity = 0.28;
         }
       }
 
-      applyRibbon(ud.qKsuEb, q.ksuEb, 120);
-      applyRibbon(ud.qKsuSouth, q.ksuSouth, 95);
-      applyRibbon(ud.qLinkEb, q.linkEb, 195);
-      applyRibbon(ud.qRsWb, q.rsWb, 120);
-      applyRibbon(ud.qRsSouth, q.rsSouth, 95);
+      applyRibbon(ud.qKsuEb, effKsuEb, 120);
+      applyRibbon(ud.qKsuSouth, effKsuS, 95);
+      applyRibbon(ud.qLinkEb, effLink, 195);
+      applyRibbon(ud.qRsWb, effRsWb, 120);
+      applyRibbon(ud.qRsSouth, effRsS, 95);
 
       if (ud.qKsuEb?.material?.map) {
         ud.qKsuEb.material.map.offset.y -= dt * 0.42;
       }
 
-      const ksuLoad = Math.max(q.ksuEb / 120, q.ksuSouth / 95);
-      const rsLoad = Math.max(q.rsWb / 120, q.rsSouth / 95, q.linkEb / 195);
+      const ksuLoad = Math.max(effKsuEb / 120, effKsuS / 95);
+      const rsLoad = Math.max(effRsWb / 120, effRsS / 95, effLink / 195);
       if (ud.hmKsu) {
-        const sK = 0.85 + Math.min(0.65, ksuLoad * 0.65);
+        const sK = 0.80 + Math.min(0.75, ksuLoad * 0.72);
         ud.hmKsu.scale.set(sK, sK, 1);
-        ud.hmKsu.material.color.setHex(ksuLoad > 0.65 ? 0xef4444 : ksuLoad > 0.35 ? 0xf59e0b : 0x10b981);
-        ud.hmKsu.material.opacity = Math.min(0.45, 0.16 + ksuLoad * 0.28);
+        ud.hmKsu.material.color.setHex(ksuLoad > 0.65 ? 0xdc2626 : ksuLoad > 0.36 ? 0xf59e0b : 0x10b981);
+        ud.hmKsu.material.opacity = Math.min(0.48, 0.14 + ksuLoad * 0.32);
       }
       if (ud.hmRs) {
-        const sR = 0.85 + Math.min(0.65, rsLoad * 0.65);
+        const sR = 0.80 + Math.min(0.75, rsLoad * 0.72);
         ud.hmRs.scale.set(sR, sR, 1);
-        ud.hmRs.material.color.setHex(rsLoad > 0.65 ? 0xef4444 : rsLoad > 0.35 ? 0xf59e0b : 0x10b981);
-        ud.hmRs.material.opacity = Math.min(0.48, 0.18 + rsLoad * 0.30);
+        ud.hmRs.material.color.setHex(rsLoad > 0.65 ? 0xdc2626 : rsLoad > 0.36 ? 0xf59e0b : 0x10b981);
+        ud.hmRs.material.opacity = Math.min(0.52, 0.16 + rsLoad * 0.34);
       }
     }
 
@@ -1924,12 +2092,14 @@
       const isSunset = lightMode === "sunset";
       const headOn = isNight || isSunset || weatherMode !== "clear";
       const beamOn = isNight || weatherMode === "heavy";
-      const blinkOn = Math.floor(state.simTime * 2.4) % 2 === 0;
+      const blinkOn = Math.floor(state.simTime * 3.0) % 2 === 0;
 
-      pool.mats.headBeamMat.opacity = isNight ? 0.42 : weatherMode === "heavy" ? 0.22 : 0.0;
+      pool.mats.headBeamMat.opacity = isNight ? 0.56 : weatherMode === "heavy" ? 0.28 : 0.0;
       pool.mats.interiorCabMat.opacity = isNight ? 0.78 : isSunset ? 0.36 : 0.0;
+      if (pool.mats.amberHaloMat) pool.mats.amberHaloMat.opacity = isNight ? 0.82 : 0.64;
 
-      let cSpot = 0, cBeam = 0, cTail = 0, cAmb = 0, cCab = 0;
+      let cSpot = 0, cBeam = 0, cTail = 0, cAmb = 0, cHalo = 0, cCab = 0;
+      let blinkChecked = 0, blinkWrong = 0;
       const lm = pool.lights;
 
       for (let i = 0; i < state.vehicles.length; i++) {
@@ -1950,11 +2120,13 @@
           slot.im.setColorAt(idx, v.tintColor);
         }
 
+        // Exact vehicle basis in Three.js (+Y up, forward = +sinY, +cosY)
+        // TRUE RIGHT = F x U = (-cosY, 0, +sinY)  [Fixed inverted blinker bug!]
         const sinY = Math.sin(v._yaw);
         const cosY = Math.cos(v._yaw);
-        const rightX = cosY, rightZ = -sinY;
+        const rightX = -cosY, rightZ = sinY;
         const halfL = v.len * 0.5;
-        const lampHalfW = v.group === "SM" ? 0.0 : v.wid * 0.35;
+        const lampHalfW = v.group === "SM" ? 0.0 : v.wid * 0.37;
         const lampY = v.group === "SM" ? 0.84 : v.group === "KB" ? 0.88 : 0.68;
 
         if (headOn && cSpot + 2 <= lm.headSpot.instanceMatrix.count) {
@@ -1973,8 +2145,8 @@
             }
           }
           if (beamOn && cBeam < lm.headBeam.instanceMatrix.count) {
-            _dummy.position.set(v._pos.x + sinY * halfL, 0.14, v._pos.z + cosY * halfL);
-            _dummy.scale.set(v.group === "SM" ? 0.52 : 1.05, 1, v.group === "SM" ? 0.72 : 1.0);
+            _dummy.position.set(v._pos.x + sinY * (halfL + 0.05), 0.145, v._pos.z + cosY * (halfL + 0.05));
+            _dummy.scale.set(v.group === "SM" ? 0.62 : 1.12, 1, v.group === "SM" ? 0.78 : 1.05);
             _dummy.updateMatrix();
             lm.headBeam.setMatrixAt(cBeam++, _dummy.matrix);
           }
@@ -2004,17 +2176,28 @@
         if (blinkOn && (isTurning || v.inJuncWarned) && cAmb + 2 <= lm.amberSignal.instanceMatrix.count) {
           const sgn = v.inJuncWarned ? 0 : (v.route.turnDir || 1);
           const xSides = sgn === 0 ? [-1, 1] : [sgn];
+          const sideDist = v.group === "SM" ? 0.34 : Math.max(0.46, v.wid * 0.47);
+          const endDist = halfL + 0.05;
           for (const side of xSides) {
             for (const end of [-1, 1]) {
               if (cAmb >= lm.amberSignal.instanceMatrix.count) break;
-              _dummy.position.set(
-                v._pos.x + sinY * (halfL * end) + rightX * Math.max(0.28, lampHalfW) * side,
-                v._pos.y + lampY + 0.04,
-                v._pos.z + cosY * (halfL * end) + rightZ * Math.max(0.28, lampHalfW) * side
-              );
-              _dummy.scale.set(0.82, 0.82, 0.82);
+              const bx = v._pos.x + sinY * (endDist * end) + rightX * sideDist * side;
+              const by = v._pos.y + lampY + 0.06;
+              const bz = v._pos.z + cosY * (endDist * end) + rightZ * sideDist * side;
+              if (isTurning && sgn !== 0) {
+                const dotRight = (bx - v._pos.x) * rightX + (bz - v._pos.z) * rightZ;
+                blinkChecked++;
+                if (dotRight * sgn <= 0) blinkWrong++;
+              }
+              _dummy.position.set(bx, by, bz);
+              _dummy.scale.set(v.group === "SM" ? 0.92 : 1.15, v.group === "SM" ? 0.92 : 1.10, 1.0);
               _dummy.updateMatrix();
               lm.amberSignal.setMatrixAt(cAmb++, _dummy.matrix);
+              if (lm.amberHalo && cHalo < lm.amberHalo.instanceMatrix.count) {
+                _dummy.scale.set(v.group === "SM" ? 0.95 : 1.28, v.group === "SM" ? 0.95 : 1.28, v.group === "SM" ? 0.95 : 1.28);
+                _dummy.updateMatrix();
+                lm.amberHalo.setMatrixAt(cHalo++, _dummy.matrix);
+              }
             }
           }
         }
@@ -2044,11 +2227,16 @@
       lm.headBeam.count = cBeam; if (cBeam > 0) lm.headBeam.instanceMatrix.needsUpdate = true;
       lm.tailBrake.count = cTail; if (cTail > 0) { lm.tailBrake.instanceMatrix.needsUpdate = true; if (lm.tailBrake.instanceColor) lm.tailBrake.instanceColor.needsUpdate = true; }
       lm.amberSignal.count = cAmb; if (cAmb > 0) lm.amberSignal.instanceMatrix.needsUpdate = true;
+      if (lm.amberHalo) { lm.amberHalo.count = cHalo; if (cHalo > 0) lm.amberHalo.instanceMatrix.needsUpdate = true; }
       lm.interiorCab.count = cCab; if (cCab > 0) lm.interiorCab.instanceMatrix.needsUpdate = true;
 
       state.variantCounts = groupCounts;
       state.perVariantCounts = perVar;
-      state.lightMetrics = { headSpot: cSpot, headBeam: cBeam, tailBrake: cTail, amberSignal: cAmb, interiorCab: cCab };
+      state.lightMetrics = { headSpot: cSpot, headBeam: cBeam, tailBrake: cTail, amberSignal: cAmb, amberHalo: cHalo, interiorCab: cCab };
+      if (blinkChecked > 0) {
+        state.blinkerAudit.checked += blinkChecked;
+        state.blinkerAudit.wrongSide += blinkWrong;
+      }
     }
 
     function updatePedestrians(dt, cfg, renderMatrices = true) {
@@ -2181,11 +2369,12 @@
       updateTrafficMarshals(safeDt, cfg, !warmupOnly);
       updateVehicles(safeDt, cfg);
       updatePedestrians(safeDt, cfg, !warmupOnly);
+      const stats = updateMetricsAndCollisionAudit(cfg, warmupOnly);
       if (!warmupOnly) {
         updateVehicleInstances(cfg);
-        updateQueueCorridorMeshes(safeDt, wRefs);
+        updateQueueCorridorMeshes(safeDt, wRefs, cfg);
       }
-      return updateMetricsAndCollisionAudit(cfg, warmupOnly);
+      return stats;
     }
 
     function reseedForContext(cfg, wRefs, targetHour = 17.0, prewarmSec = 52) {
@@ -2197,6 +2386,7 @@
       state.vehCollisions = 0;
       state.redViolations = 0;
       state.pedVehicleCollisions = 0;
+      state.blinkerAudit = { checked: 0, wrongSide: 0 };
       state.pedestrians = [];
       state.marshalState = {
         ksu: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
@@ -2205,9 +2395,12 @@
       };
       syncPedestrians(cfg, wRefs);
 
-      const yrScale = cfg.year === "2046" ? 28 : cfg.year === "2041" ? 31 : cfg.year === "2036" ? 34 : 38;
+      const scDyn = getScDyn(cfg.scenario || "alt0");
+      const baseYrStep = cfg.year === "2046" ? 26 : cfg.year === "2041" ? 29 : cfg.year === "2036" ? 33 : 37;
+      const yrScale = Math.max(16, baseYrStep * scDyn.seedStepMul);
+      const minGapSq = cfg.scenario === "alt0" ? 11.5 * 11.5 : 14.0 * 14.0;
       for (const rt of routes) {
-        const stepS = rt.isMajor ? yrScale : yrScale + 8;
+        const stepS = rt.isMajor ? yrScale : yrScale + 6;
         for (let s = 18; s < rt.poly.totalLen - 35; s += stepS) {
           let insideBox = false;
           for (const b of rt.juncBoxes || []) {
@@ -2220,11 +2413,11 @@
             const ov = state.vehicles[j];
             const dx = ov._pos.x - _tmpSpawnPos.x;
             const dz = ov._pos.z - _tmpSpawnPos.z;
-            if (dx * dx + dz * dz < 14.5 * 14.5) { tooClose = true; break; }
+            if (dx * dx + dz * dz < minGapSq) { tooClose = true; break; }
           }
           if (tooClose) continue;
           const vKey = pickVariantKey();
-          const v = createVehicleData(rt, vKey, 1.0, s);
+          const v = createVehicleData(rt, vKey, scDyn.speedMul, s);
           state.vehicles.push(v);
         }
       }
@@ -2238,7 +2431,7 @@
       updateTrafficMarshals(0.01, cfg, true);
       updateVehicleInstances(cfg);
       updatePedestrians(0.01, cfg, true);
-      updateQueueCorridorMeshes(0.016, wRefs);
+      updateQueueCorridorMeshes(0.016, wRefs, cfg);
       return stats || updateMetricsAndCollisionAudit(cfg);
     }
 
@@ -2255,6 +2448,7 @@
       getSignalState,
       routes,
       marshalBases: MARSHAL_BASES,
+      marshalVestHex: marshalInst.vestColorHex,
     };
   }
 

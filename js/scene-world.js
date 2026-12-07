@@ -859,6 +859,8 @@
       pelicanGroup: new THREE.Group(),
       warningFlashMat: null,
       heatmapGroup: new THREE.Group(),
+      gmapsTrafficGroup: new THREE.Group(),
+      gmapsTrafficMeshes: {},
       vehicleGroup: new THREE.Group(),
       pedestrianGroup: new THREE.Group(),
       marshalGroup: new THREE.Group(),
@@ -941,13 +943,15 @@
     ring.renderOrder = 1;
     scene.add(ring);
 
-    // 2. Sungai Sugutamu 1:1 Akurat (43-Vertex Shapefile + Smooth Channel)
+    // 2. Sungai Sugutamu 1:1 Akurat (Teraudit 50->148 Titik Citra Satelit Z19 & Google Maps 18z, Lebar 4,4 m)
     refs.hazardWaterTex = makeWaterRippleTexture();
     const riverMat = new THREE.MeshStandardMaterial({
       map: refs.hazardWaterTex,
-      color: 0x389fc2,
-      roughness: 0.25,
-      metalness: 0.18,
+      color: 0x0e7490,
+      roughness: 0.22,
+      metalness: 0.24,
+      transparent: true,
+      opacity: 0.88,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: -0.5,
@@ -1143,6 +1147,23 @@
     ];
     const pArrowsMesh = buildPavementArrowsMesh(arrowSpecs);
     if (pArrowsMesh) refs.upgradedMarkingsGroup.add(pArrowsMesh);
+
+    // U-Ditch 30x40 HD Curb Inlet Grates along Connecting Segment & East Drainage Outfall (ALT-2/ALT-3, 1 draw call)
+    const inletBucket = [];
+    for (let s = sKsuOnTole + 24; s <= Math.min(toleHelper.totalLen - 16, sBridge - 12); s += 18) {
+      if (Math.abs(s - sRsOnTole) < 16) continue;
+      const smp = toleHelper.sampleAtS(s);
+      const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+      const rot = rotYFromTangent(smp.dir.x, smp.dir.z);
+      for (const side of [-1, 1]) {
+        const p = smp.pos.clone().addScaledVector(leftV, side * 4.35);
+        inletBucket.push({ x: p.x, y: 0.079, z: p.z, rotY: rot, sx: 1.15, sz: 0.44 });
+      }
+    }
+    flushPlaneBucket(refs.upgradedMarkingsGroup, inletBucket, new THREE.MeshBasicMaterial({
+      color: 0x38bdf8, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1.1, polygonOffsetUnits: -2.2,
+    }), 2);
     scene.add(refs.upgradedMarkingsGroup);
 
     // Alt 1/2/3 No-Parking 25 m Red-Yellow Curb Lines (batched into 1 InstancedMesh!)
@@ -1971,6 +1992,7 @@
       refs.signalGroup,
       refs.pelicanGroup,
       refs.heatmapGroup,
+      refs.gmapsTrafficGroup,
       refs.vehicleGroup,
       refs.pedestrianGroup,
       refs.marshalGroup,
@@ -2017,15 +2039,44 @@
     });
     refs.islandsGroup.add(mergeStaticPartsToMesh(islandParts, 0.72, 0.06));
 
-    // 8C. Alt 3 Widening Pockets at KSU & Raden Saleh
+    // 8C. Alt 3 Widening Pockets + Visible 1.450 m2 Land Acquisition Footprint at KSU & Raden Saleh
     const wideMat = new THREE.MeshLambertMaterial({ color: 0x2b323d });
-    [sKsuOnTole, sRsOnTole].forEach((ws) => {
+    const landZoneMat = new THREE.MeshBasicMaterial({
+      color: 0x3b82f6,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1.6,
+      polygonOffsetUnits: -3.2,
+      side: THREE.DoubleSide,
+    });
+    const landEdgeMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.95 });
+    [
+      { ws: sKsuOnTole, w: 62, h: 15.2 },
+      { ws: sRsOnTole, w: 58, h: 14.6 },
+    ].forEach(({ ws, w, h }) => {
       const smp = toleHelper.sampleAtS(ws);
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(58, 0.06, 13.5), wideMat);
+      const rot = rotYFromTangent(smp.dir.x, smp.dir.z);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, h), wideMat);
       apron.position.set(smp.pos.x, 0.052, smp.pos.z);
-      apron.rotation.y = rotYFromTangent(smp.dir.x, smp.dir.z);
+      apron.rotation.y = rot;
       apron.renderOrder = 1;
       refs.wideningGroup.add(apron);
+
+      const landOverlay = new THREE.Mesh(new THREE.PlaneGeometry(w + 5.0, h + 6.5), landZoneMat);
+      landOverlay.rotation.x = -Math.PI / 2;
+      landOverlay.rotation.z = rot;
+      landOverlay.position.set(smp.pos.x, 0.088, smp.pos.z);
+      landOverlay.renderOrder = 3;
+      refs.wideningGroup.add(landOverlay);
+
+      const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 5.0, 0.02, h + 6.5));
+      const borderLines = new THREE.LineSegments(borderGeo, landEdgeMat);
+      borderLines.position.set(smp.pos.x, 0.11, smp.pos.z);
+      borderLines.rotation.y = rot;
+      borderLines.renderOrder = 4;
+      refs.wideningGroup.add(borderLines);
     });
 
     // 8D. 6 DRIVER-FACING APILL GANTRIES + 2 PELICAN GANTRIES (All Poles Off-Asphalt, Structures Merged!)
@@ -2171,6 +2222,52 @@
 
     [qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs].forEach((m) => { if (m) refs.heatmapGroup.add(m); });
     refs.heatmapGroup.userData = { qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs };
+
+    // 8F. Google Maps Directional Traffic Congestion Pattern Layer (8 Segments, Free Audited Timeseries)
+    function buildGmapsSegmentRibbon(segId, helper, s0, s1, latLeft, ribbonW = 1.35) {
+      const lo = Math.max(2, Math.min(helper.totalLen - 2, Math.min(s0, s1)));
+      const hi = Math.max(2, Math.min(helper.totalLen - 2, Math.max(s0, s1)));
+      if (hi - lo < 6) return null;
+      const coords = [];
+      const step = 4.2;
+      for (let s = lo; s < hi; s += step) {
+        const smp = helper.sampleAtS(s);
+        const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+        const p = smp.pos.clone().addScaledVector(leftV, latLeft);
+        coords.push([p.x, -p.z]);
+      }
+      const smpEnd = helper.sampleAtS(hi);
+      const leftEnd = new THREE.Vector3(smpEnd.dir.z, 0, -smpEnd.dir.x);
+      const pEnd = smpEnd.pos.clone().addScaledVector(leftEnd, latLeft);
+      coords.push([pEnd.x, -pEnd.z]);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x22c55e,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2.2,
+        polygonOffsetUnits: -4.4,
+        side: THREE.DoubleSide,
+      });
+      const mesh = createSolidRibbon(coords, ribbonW, 0.091, mat, 5);
+      if (mesh) {
+        mesh.name = `gmaps_seg_${segId}`;
+        refs.gmapsTrafficGroup.add(mesh);
+        refs.gmapsTrafficMeshes[segId] = mesh;
+      }
+      return mesh;
+    }
+
+    // Outer shoulder hugging bands (+3.55m EB north edge, -3.55m WB south edge) so queue chevrons remain crisp inside lane
+    buildGmapsSegmentRibbon("tole_barat_eb", toleHelper, 10, sKsuOnTole - 10, 3.55, 1.35);
+    buildGmapsSegmentRibbon("tole_barat_wb", toleHelper, 10, sKsuOnTole - 10, -3.55, 1.35);
+    buildGmapsSegmentRibbon("ksu_nb", ksuHelper, 14, ksuHelper.totalLen - 11, 2.75, 1.25);
+    buildGmapsSegmentRibbon("link_eb", toleHelper, sKsuOnTole + 11, sRsOnTole - 11, 3.55, 1.35);
+    buildGmapsSegmentRibbon("link_wb", toleHelper, sKsuOnTole + 11, sRsOnTole - 11, -3.55, 1.35);
+    buildGmapsSegmentRibbon("rs_nb", rsHelper, 14, rsHelper.totalLen - 10, 2.15, 1.15);
+    buildGmapsSegmentRibbon("tole_timur_eb", toleHelper, sRsOnTole + 11, toleHelper.totalLen - 12, 3.55, 1.35);
+    buildGmapsSegmentRibbon("tole_timur_wb", toleHelper, sRsOnTole + 11, toleHelper.totalLen - 12, -3.55, 1.35);
 
     // Build GPU-light Rain System (2 Draw Calls Total)
     buildRainSystem(refs);
@@ -2651,6 +2748,27 @@
     worldRefs.pelicanGroup.visible = isUpgraded;
   }
 
+  const GMAPS_LEVEL_COLORS = {
+    1: 0x22c55e, // Lancar (Hijau Google Maps)
+    2: 0xf59e0b, // Ramai / Tersendat (Kuning-Oranye)
+    3: 0xdc2626, // Padat / Macet (Merah)
+    4: 0x7f1d1d, // Macet Parah (Merah Tua)
+  };
+
+  function updateGmapsTrafficLayer(refs, segmentStates, visible = true) {
+    if (!refs || !refs.gmapsTrafficGroup) return;
+    refs.gmapsTrafficGroup.visible = Boolean(visible);
+    if (!segmentStates || !refs.gmapsTrafficMeshes) return;
+    Object.keys(refs.gmapsTrafficMeshes).forEach((segId) => {
+      const mesh = refs.gmapsTrafficMeshes[segId];
+      const st = segmentStates[segId];
+      if (!mesh || !mesh.material || !st) return;
+      const lvl = Math.max(1, Math.min(4, Number(st.lvl || 1)));
+      mesh.material.color.setHex(GMAPS_LEVEL_COLORS[lvl] || 0x22c55e);
+      mesh.material.opacity = lvl >= 4 ? 0.90 : lvl === 3 ? 0.84 : lvl === 2 ? 0.78 : 0.64;
+    });
+  }
+
   function setSatelliteVisible(refs, visible) {
     const on = Boolean(visible);
     if (refs.satelliteMesh) refs.satelliteMesh.visible = on;
@@ -2666,6 +2784,7 @@
     updateWeatherVisuals,
     applySceneLighting,
     updateRoadMarkingStyle,
+    updateGmapsTrafficLayer,
     setSatelliteVisible,
   };
 })();

@@ -36,6 +36,10 @@
     showLabelsDetail: false,
     showBuildings: true,
     showHeatmap: true,
+    showGmapsTraffic: true,
+    gmapsProfile: "peak_observed",
+    gmapsMode: "scenario",
+    gmapsHour: 17,
     ssotMiniTab: "rs",
     scenarioCardTab: "awam",
     navMode: "orbit",
@@ -66,6 +70,8 @@
   let activeHlsInstance = null;
   let hlsScriptPromise = null;
   let activeCctvCamId = null;
+  let gmapsTrafficData = null;
+  let gmapsSweepTimer = null;
 
   const _projVec = new THREE.Vector3();
   const _projVec2 = new THREE.Vector3();
@@ -314,7 +320,102 @@
     }
     renderSSOTBox();
     renderScenarioSpotlight(CFG.scenario);
+    if (opts.syncTrafficHour !== false && CFG.period !== "cycle24") {
+      CFG.gmapsHour = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, dynHr);
+    } else if (CFG.period === "cycle24") {
+      CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(dynHr)));
+    }
+    updateGmapsTrafficOverlay();
     window.SIM3D.Dashboard?.refresh?.();
+  }
+
+  /* ------------------------------------------------------------------------
+     Google Maps Traffic Pattern Layer & Free Timeseries Engine (v6.0)
+     ------------------------------------------------------------------------ */
+  async function loadGmapsTrafficData() {
+    try {
+      const res = await fetch(`data/gmaps_traffic_timeseries.json?t=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) gmapsTrafficData = await res.json();
+    } catch (_e) {
+      gmapsTrafficData = null;
+    }
+    return gmapsTrafficData;
+  }
+
+  function computeGmapsSnapshot(hourArg = null, scenarioOverride = null, modeOverride = null) {
+    if (!gmapsTrafficData || !gmapsTrafficData.profiles) return null;
+    const profKey = gmapsTrafficData.profiles[CFG.gmapsProfile] ? CFG.gmapsProfile : "peak_observed";
+    const prof = gmapsTrafficData.profiles[profKey];
+    const hr = Math.max(0, Math.min(23, Math.round(hourArg !== null ? hourArg : CFG.gmapsHour)));
+    const row = prof.hourly?.[hr] || prof.hourly?.[17];
+    if (!row) return null;
+
+    const sc = scenarioOverride || CFG.scenario || "alt0";
+    const mode = modeOverride || CFG.gmapsMode || "scenario";
+    const scFactor = mode === "observed"
+      ? 1.0
+      : Number(gmapsTrafficData.scenario_improvement_factors?.[sc]?.sevMul ?? 1.0);
+    const yrMul = mode === "observed"
+      ? 1.0
+      : Math.pow(window.SIM3D.SSOT?.getYearGrowthFactor?.(CFG.year || "2026") || 1.0, 0.55);
+    const volMul = mode === "observed" ? 1.0 : Math.max(0.75, Math.min(1.35, Number(CFG.volScale || 1.0)));
+
+    const segMap = {};
+    let spdSum = 0, ciSum = 0, cnt = 0, maxLvl = 1;
+    const segDefs = gmapsTrafficData.segments || [];
+    for (const sd of segDefs) {
+      const raw = row.segments?.[sd.id] || { lvl: 1, sev: 1.0, spdKmh: sd.freeFlowKmh || 38, ci: 1.0 };
+      const adjSev = Math.max(1.0, Math.min(4.2, 1.0 + (raw.sev - 1.0) * scFactor * yrMul * volMul));
+      const lvl = adjSev >= 3.35 ? 4 : adjSev >= 2.50 ? 3 : adjSev >= 1.62 ? 2 : 1;
+      const spdRatio = Math.max(0.18, Math.min(0.96, 1.14 - adjSev * 0.24));
+      const spdKmh = Number(((sd.freeFlowKmh || 38) * spdRatio).toFixed(1));
+      const ci = Number(Math.max(1.0, (sd.freeFlowKmh || 38) / Math.max(5.0, spdKmh)).toFixed(2));
+      segMap[sd.id] = { lvl, sev: Number(adjSev.toFixed(2)), spdKmh, ci };
+      spdSum += spdKmh;
+      ciSum += ci;
+      if (lvl > maxLvl) maxLvl = lvl;
+      cnt++;
+    }
+    return {
+      profileKey: profKey,
+      profileLabel: prof.label,
+      mode,
+      scenario: sc,
+      hour: hr,
+      label: `${String(hr).padStart(2, "0")}:00`,
+      periode: row.periode || "Normal",
+      ssotKend: row.ssotKend || 0,
+      avgSpeedKmh: cnt ? Number((spdSum / cnt).toFixed(1)) : 30.0,
+      avgCi: cnt ? Number((ciSum / cnt).toFixed(2)) : 1.0,
+      maxLvl,
+      segments: segMap,
+    };
+  }
+
+  function updateGmapsTrafficOverlay() {
+    const snap = computeGmapsSnapshot();
+    const rng = document.getElementById("rngTrafficHour");
+    const lblH = document.getElementById("lblGmapsHour");
+    const lblS = document.getElementById("lblGmapsAvgSpd");
+    const lblC = document.getElementById("lblGmapsAvgCi");
+    const hrStr = `${String(CFG.gmapsHour).padStart(2, "0")}:00 WIB`;
+    if (rng) {
+      rng.value = String(CFG.gmapsHour);
+      rng.setAttribute("aria-valuetext", hrStr);
+      rng.style.setProperty("--attr-min", rng.min || "0");
+      rng.style.setProperty("--attr-max", rng.max || "23");
+      rng.style.setProperty("--control-value", String(CFG.gmapsHour));
+    }
+    if (lblH) lblH.textContent = hrStr;
+    if (snap) {
+      if (lblS) lblS.textContent = `Kecepatan: ${snap.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`;
+      if (lblC) lblC.textContent = `Indeks CI: ${snap.avgCi.toFixed(2).replace(".", ",")}`;
+      if (worldRefs && window.SIM3D.World?.updateGmapsTrafficLayer) {
+        window.SIM3D.World.updateGmapsTrafficLayer(worldRefs, snap.segments, CFG.showGmapsTraffic);
+      }
+    } else if (worldRefs?.gmapsTrafficGroup) {
+      worldRefs.gmapsTrafficGroup.visible = Boolean(CFG.showGmapsTraffic);
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1517,6 +1618,7 @@
     renderScenarioSpotlight(CFG.scenario);
     renderSSOTBox();
     renderHazardPanel();
+    updateGmapsTrafficOverlay();
 
     if (engine) {
       engine.syncPedestrians(CFG, worldRefs);
@@ -1726,6 +1828,46 @@
       CFG.showHeatmap = e.target.checked;
       if (worldRefs?.heatmapGroup) worldRefs.heatmapGroup.visible = CFG.showHeatmap;
     });
+    document.getElementById("chkGmapsTraffic")?.addEventListener("change", (e) => {
+      CFG.showGmapsTraffic = e.target.checked;
+      updateGmapsTrafficOverlay();
+    });
+    document.getElementById("selGmapsProfile")?.addEventListener("change", (e) => {
+      CFG.gmapsProfile = e.target.value || "peak_observed";
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("selGmapsMode")?.addEventListener("change", (e) => {
+      CFG.gmapsMode = e.target.value || "scenario";
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("rngTrafficHour")?.addEventListener("input", (e) => {
+      CFG.gmapsHour = Math.max(0, Math.min(23, Number(e.target.value) || 0));
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    });
+    document.getElementById("btnGmapsSweep")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      if (gmapsSweepTimer) {
+        clearInterval(gmapsSweepTimer);
+        gmapsSweepTimer = null;
+        btn.textContent = "Putar 24J";
+        return;
+      }
+      CFG.showGmapsTraffic = true;
+      const chk = document.getElementById("chkGmapsTraffic");
+      if (chk) chk.checked = true;
+      btn.textContent = "Hentikan";
+      gmapsSweepTimer = setInterval(() => {
+        CFG.gmapsHour = CFG.gmapsHour >= 22 ? 6 : CFG.gmapsHour + 1;
+        updateGmapsTrafficOverlay();
+        window.SIM3D.Dashboard?.refresh?.();
+      }, 650);
+    });
+    document.getElementById("btnOpenTimeseriesTab")?.addEventListener("click", () => {
+      window.SIM3D.Dashboard?.open?.("kemacetan");
+    });
 
     // APILL & Pelican Sliders + Reset Button
     document.getElementById("rngCycle")?.addEventListener("input", (e) => {
@@ -1821,6 +1963,7 @@
       await Promise.all([
         window.SIM3D.SSOT.loadInitial(),
         window.SIM3D.HazardWeather ? window.SIM3D.HazardWeather.init() : Promise.resolve(null),
+        loadGmapsTrafficData(),
       ]);
     } catch (err) {
       console.error("SSOT initial load error:", err);
@@ -1880,6 +2023,7 @@
     engine = window.SIM3D.Engine.createEngine(worldRefs.vehicleGroup, worldRefs);
 
     worldRefs.heatmapGroup.visible = CFG.showHeatmap;
+    worldRefs.gmapsTrafficGroup.visible = CFG.showGmapsTraffic;
     worldRefs.hazardLayerGroup.visible = CFG.showDisasterLayer;
     window.SIM3D.World.setSatelliteVisible(worldRefs, CFG.showSatellite);
     window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
@@ -1916,10 +2060,11 @@
     refreshDataStatusUI();
     applyTimeContext({ reseed: false });
 
-    ["tourTargetHud", "dataStatusBadge", "hazardLiveBox", "tourTargetFriction", "tourTargetTelemetry", "tourTargetApill"].forEach((id) => {
+    ["tourTargetHud", "dataStatusBadge", "hazardLiveBox", "gmapsTrafficCard", "tourTargetFriction", "tourTargetTelemetry", "tourTargetApill"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) window.SIM3D.Glossary?.decorate?.(el);
     });
+    updateGmapsTrafficOverlay();
 
     function animate(now) {
       requestAnimationFrame(animate);
@@ -2024,6 +2169,20 @@
     setWeatherMode,
     setDisasterLayerVisible,
     setDisasterLayer: setDisasterLayerVisible,
+    getGmapsTrafficData: () => gmapsTrafficData,
+    getGmapsSnapshot: computeGmapsSnapshot,
+    updateGmapsTrafficOverlay,
+    setGmapsTrafficVisible: (on) => {
+      CFG.showGmapsTraffic = Boolean(on);
+      const chk = document.getElementById("chkGmapsTraffic");
+      if (chk) chk.checked = CFG.showGmapsTraffic;
+      updateGmapsTrafficOverlay();
+    },
+    setGmapsHour: (hr) => {
+      CFG.gmapsHour = Math.max(0, Math.min(23, Number(hr) || 0));
+      updateGmapsTrafficOverlay();
+      window.SIM3D.Dashboard?.refresh?.();
+    },
     openCctvModal,
     applyResponsiveLayout: () => window._simApplyResponsive?.(),
   };

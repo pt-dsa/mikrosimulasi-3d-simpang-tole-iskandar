@@ -1,7 +1,7 @@
 /* ==========================================================================
    js/ui-tooltips-tour.js - KAJIAN_2 (Simpang Tole Iskandar - KSU - Raden Saleh)
    - Glosarium Hover Otomatis 95+ Istilah & Singkatan (termasuk PELICAN & Green Wave)
-   - Hover Metodologi, Rumus Eksak, Asal Data SSOT & Rujukan Resmi Terverifikasi
+   - Hover Metodologi, Rumus Eksak, Database SSOT & Rujukan Resmi Terverifikasi
    - Popover Hint WCAG 1.4.13 (Modern Web Guidance) + Panduan Tur 9 Langkah
    ========================================================================== */
 (() => {
@@ -93,6 +93,8 @@
     "SDR": { full: "Social Discount Rate (Tingkat Diskonto Sosial)", desc: "Suku bunga diskonto sosial standar studi kelayakan jalan sebesar 10% per tahun (Pd T-19-2005-B)." },
     "VOT": { full: "Value of Time (Nilai Waktu Perjalanan)", desc: "Nilai ekonomi waktu pengguna jalan berbasis UMK Kota Depok 2026 (Rp5.522.662/bln) sebagai komponen manfaat penghematan tundaan." },
     "BOK": { full: "Biaya Operasi Kendaraan", desc: "Biaya konsumsi BBM, pelumas, ban, suku cadang, & penyusutan kendaraan yang dihemat saat kemacetan berkurang (Pd T-15-2005-B)." },
+    "CI": { full: "Congestion Index (Indeks Kemacetan)", desc: "Rasio waktu tempuh aktual terhadap kondisi arus bebas (V_bebas / V_aktual); nilai 1,00 berarti lancar bebas hambatan, > 2,60 berarti macet parah." },
+    "Typical Traffic": { full: "Lalu Lintas Umum (Historis Google Maps)", desc: "Pola kemacetan rata-rata historis per jam pada Google Maps (hari kerja & akhir pekan) yang diamati langsung secara gratis tanpa API berbayar." },
     "RAB": { full: "Rencana Anggaran Biaya", desc: "Perhitungan detail biaya fisik, DED/supervisi/kontingensi, PPN 11%, dan lahan (Alt 2 = Rp3,42 M, 0 m2 lahan)." },
     "AHSP": { full: "Analisa Harga Satuan Pekerjaan", desc: "Standar harga satuan konstruksi resmi mengacu Permen PUPR No. 8 Tahun 2023 & SE Dirjen Bina Konstruksi 47/2026." },
     "MCA": { full: "Multi-Criteria Analysis (Evaluasi Multikriteria)", desc: "Metode pembobotan 7 kriteria (Lalu Lintas, Keselamatan, Ekonomi, Geometrik, Sosial/Lahan, Drainase/Bencana, Pelaksanaan); Alt 2 skor tertinggi 4,51." },
@@ -225,6 +227,7 @@
     bpbd_depok: { label: "BPBD Kota Depok - Inventarisasi Titik Genangan & Evakuasi Medis", url: REF_URLS.bpbd_depok },
     petabencana: { label: "PetaBencana.id - Laporan Kejadian Genangan & Banjir Jabodetabek", url: REF_URLS.petabencana },
     dishub_depok: { label: "Dishub Kota Depok - Portal CCTV Pemantauan Lalu Lintas ATCS Resmi", url: REF_URLS.dishub_depok },
+    gmaps_traffic: { label: "Google Maps Traffic - Observasi Pola Kemacetan Koridor Jl. Tole Iskandar (Gratis)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
   };
 
   function resolveAbbrRefKey(abbr) {
@@ -252,6 +255,7 @@
     if (["BPBD", "GEN_01", "GEN_02", "EVAC_MED"].includes(t)) return "bpbd_depok";
     if (t === "GloFAS") return "glofas";
     if (t === "CCTV") return "dishub_depok";
+    if (["CI", "Typical Traffic"].includes(t)) return "gmaps_traffic";
     if (["U-Ditch", "Inlet", "GEN_03", "outfall", "sempadan"].includes(t)) return "pupr28_2015";
     return null;
   }
@@ -465,7 +469,7 @@
           <p class="mt-formula">${escapeHtml(meta.formula)}</p>
         </div>
         <div class="mt-block">
-          <span class="mt-lbl">3. Asal Data (SSOT - Single Source of Truth)</span>
+          <span class="mt-lbl">3. Database (SSOT - Single Source of Truth)</span>
           <p>${escapeHtml(meta.ssot)}</p>
         </div>
         <div class="mt-block">

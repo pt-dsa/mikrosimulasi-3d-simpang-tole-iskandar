@@ -234,6 +234,48 @@
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Label Detail (Halte &amp; Sekitar)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" checked /><span>Indikator Antrean &amp; Spillback</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan (Google Maps)</span></label>
+        </div>
+
+        <div class="panel-section" id="gmapsTrafficPanel">
+          <div class="sec-head">
+            <h2>Pola Kemacetan (Timeseries)</h2>
+            <button type="button" class="info-btn" data-tip-title="Layer Pola Kemacetan & Timeseries Google Maps (Gratis)" data-tip="Menampilkan pita pola kemacetan 2-arah bergaya Google Maps pada 8 segmen koridor hasil observasi visual langsung (Puncak Aktual 7 Des 2026 &amp; Typical Traffic Selasa/Sabtu 06:00-22:00, 100% gratis tanpa API berbayar). Dapat dibandingkan antara observasi eksisting dan proyeksi perbaikan ALT-0..ALT-3." data-tip-refs="gmaps_traffic,pkji2023,pm96" aria-label="Informasi Pola Kemacetan Google Maps">i</button>
+          </div>
+          <div class="gmaps-card" id="gmapsTrafficCard">
+            <div class="gmaps-ctrl-row">
+              <select id="selGmapsProfile" aria-label="Pilih Profil Timeseries Google Maps">
+                <option value="peak_observed" selected>Puncak Aktual</option>
+                <option value="weekday">Hari Kerja</option>
+                <option value="weekend">Akhir Pekan</option>
+              </select>
+              <select id="selGmapsMode" aria-label="Pilih Mode Tampilan Layer Kemacetan">
+                <option value="scenario" selected>Proyeksi ALT</option>
+                <option value="observed">Eksisting Maps</option>
+              </select>
+            </div>
+            <div class="gmaps-hour-head">
+              <span>Jam Timeseries: <strong id="lblGmapsHour">17:00 WIB</strong></span>
+              <button type="button" id="btnGmapsSweep" class="btn-mini-link" title="Putar animasi timeseries 06:00-22:00">Putar 24J</button>
+            </div>
+            <input type="range" id="rngTrafficHour" class="gmaps-hour-slider" min="0" max="23" step="1" value="17" aria-label="Pilih Jam Timeseries Pola Kemacetan" aria-valuetext="17:00 WIB" />
+            <div class="gmaps-kpi-line">
+              <span id="lblGmapsAvgSpd">Kecepatan: -</span>
+              <span id="lblGmapsAvgCi">Indeks CI: -</span>
+            </div>
+            <div class="gmaps-legend-bar" aria-label="Legenda Warna Kemacetan Google Maps">
+              <span>Cepat</span>
+              <i class="gm-sw lvl1" title="Lancar (Hijau)"></i>
+              <i class="gm-sw lvl2" title="Ramai (Kuning-Oranye)"></i>
+              <i class="gm-sw lvl3" title="Padat (Merah)"></i>
+              <i class="gm-sw lvl4" title="Macet Parah (Merah Tua)"></i>
+              <span>Pelan</span>
+            </div>
+            <div class="gmaps-foot-actions">
+              <button type="button" id="btnOpenTimeseriesTab" class="btn-mini-link">Rekap 24 Jam</button>
+              <a href="https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="gmaps-ext-link">Google Maps Live &#8599;</a>
+            </div>
+          </div>
         </div>
 
         <div class="panel-section" id="disasterPanel">
@@ -535,6 +577,7 @@
       <button type="button" class="dash-tab" data-tab="ruas" role="tab" aria-selected="false">Ruas &amp; Hambatan</button>
       <button type="button" class="dash-tab" data-tab="ekonomi" role="tab" aria-selected="false">Ekonomi &amp; Sensitivitas</button>
       <button type="button" class="dash-tab" data-tab="mca" role="tab" aria-selected="false">Evaluasi MCA</button>
+      <button type="button" class="dash-tab" data-tab="kemacetan" role="tab" aria-selected="false">Pola Kemacetan</button>
       <button type="button" class="dash-tab" data-tab="vissim" role="tab" aria-selected="false">VISSIM &amp; Perlengkapan</button>
     </div>
 

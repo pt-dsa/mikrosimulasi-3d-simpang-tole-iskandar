@@ -250,6 +250,67 @@
     ctx.fillText("- SMP/Jam (PKJI 2023)", pad.l + 195, 14);
   }
 
+  function drawTrafficTimeseriesChart(canvas, alt0Series, alt2Series, activeHour = 17) {
+    if (!canvas || !alt0Series?.length) return;
+    const { ctx, w, h, tc } = prepCanvas(canvas, 192);
+    const pad = { l: 42, r: 18, t: 26, b: 28 };
+    const pw = w - pad.l - pad.r;
+    const ph = h - pad.t - pad.b;
+    const yMax = 45;
+
+    const ax = pad.l + (activeHour / 23) * pw;
+    ctx.save();
+    ctx.fillStyle = tc.isDark ? "rgba(45,212,191,0.14)" : "rgba(13,148,136,0.11)";
+    ctx.fillRect(ax - 9, pad.t, 18, ph);
+    ctx.restore();
+
+    ctx.font = "600 10px Calibri, sans-serif";
+    for (let i = 0; i <= 3; i++) {
+      const val = (yMax / 3) * i;
+      const y = pad.t + ph - (val / yMax) * ph;
+      ctx.strokeStyle = tc.grid;
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      ctx.fillStyle = tc.muted;
+      ctx.textAlign = "right";
+      ctx.fillText(`${Math.round(val)} km/j`, pad.l - 5, y + 3);
+    }
+
+    const drawCurve = (series, color, lineW) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      series.forEach((pt, i) => {
+        const x = pad.l + (i / 23) * pw;
+        const y = pad.t + ph - (Math.min(yMax, pt.avgSpeedKmh) / yMax) * ph;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      const ap = series[activeHour];
+      if (ap) {
+        const x = pad.l + (activeHour / 23) * pw;
+        const y = pad.t + ph - (Math.min(yMax, ap.avgSpeedKmh) / yMax) * ph;
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+
+    drawCurve(alt0Series, "#dc2626", 2.4);
+    if (alt2Series?.length) drawCurve(alt2Series, "#0d9488", 2.6);
+
+    for (let hr = 0; hr < 24; hr += 3) {
+      const x = pad.l + (hr / 23) * pw;
+      ctx.fillStyle = hr === activeHour ? "#0d9488" : tc.muted;
+      ctx.textAlign = "center";
+      ctx.fillText(`${String(hr).padStart(2, "0")}`, x, h - 9);
+    }
+    ctx.textAlign = "left";
+    ctx.font = "700 10px Calibri, sans-serif";
+    ctx.fillStyle = "#dc2626";
+    ctx.fillText("- ALT-0 (Observasi Google Maps)", pad.l, 14);
+    ctx.fillStyle = "#0d9488";
+    ctx.fillText("- ALT-2 (Proyeksi Rekomendasi)", pad.l + 185, 14);
+  }
+
   /* ------------------------------------------------------------------------
      5-Tab Renderers (Proyeksi, Ruas, Ekonomi, MCA, VISSIM)
      ------------------------------------------------------------------------ */
@@ -552,6 +613,96 @@
         </div>`;
 
       document.getElementById("btnDashOpenVissim")?.addEventListener("click", () => document.getElementById("btnVissimExport")?.click());
+    } else if (activeTab === "kemacetan") {
+      const gmData = window.SIM3D.App?.getGmapsTrafficData?.();
+      const gmSnap = window.SIM3D.App?.getGmapsSnapshot?.();
+      const gmBase = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt0", "observed");
+      const gmAlt2 = window.SIM3D.App?.getGmapsSnapshot?.(appCfg.gmapsHour ?? 17, "alt2", "scenario");
+      const profKey = appCfg.gmapsProfile || "peak_observed";
+      const prof = gmData?.profiles?.[profKey];
+      const segs = gmData?.segments || [];
+      const curHr = Number(appCfg.gmapsHour ?? 17);
+      const keyHours = [6, 7, 8, 9, 10, 12, 14, 16, 17, 18, 20, 22];
+
+      const alt0Series = [];
+      const alt2Series = [];
+      for (let h = 0; h < 24; h++) {
+        alt0Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "observed") || { avgSpeedKmh: 30, avgCi: 1.1 });
+        alt2Series.push(window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario") || { avgSpeedKmh: 35, avgCi: 1.0 });
+      }
+
+      const matrixRows = segs.map((sd) => {
+        const cells = keyHours.map((h) => {
+          const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+          const cell = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 35, ci: 1.0 };
+          const nowCls = h === curHr ? " is-now" : "";
+          return `<td><button type="button" class="gm-matrix-cell lvl${cell.lvl}${nowCls}" data-jump-hour="${h}" title="${sd.nama} (${String(h).padStart(2, "0")}:00 WIB): ${cell.spdKmh} km/j, CI ${cell.ci}">${Math.round(cell.spdKmh)}</button></td>`;
+        }).join("");
+        return `<tr><td><strong>${sd.short}</strong></td>${cells}</tr>`;
+      }).join("");
+
+      const scCode = window.SIM3D.SSOT?.formatAltCode?.(appCfg.scenario || "alt0") || "ALT-0";
+      body.innerHTML = `
+        <div class="dash-pane">
+          <div class="dash-kpi-strip">
+            <div class="dash-kpi"><span>Profil Data Google Maps (Gratis)</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
+            <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 22, 1)} km/j (vs Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 16, 1)})</strong></div>
+            <div class="dash-kpi"><span>Indeks Kemacetan (CI) Aktif</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.8 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (ALT-2: ${fmtId(gmAlt2?.avgCi ?? 1.2, 2)})</strong></div>
+            <div class="dash-kpi"><span>Validasi Sumber Data</span><strong>Audit Langsung 7 Des 2026 (0 Rp API)</strong></div>
+          </div>
+          <div class="dash-grid-2">
+            <div class="dash-card">
+              <h3>
+                <span>Kurva Kecepatan Timeseries 24 Jam (ALT-0 Eksisting vs ALT-2 Rekomendasi)</span>
+                <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm" style="float:right">Unduh CSV Timeseries</button>
+              </h3>
+              <canvas id="chartGmapsTs" class="dash-canvas"></canvas>
+              <p style="font-size:0.72rem;color:var(--text-secondary);margin-top:0.4rem;line-height:1.45">${prof?.note || ""} <a href="${gmData?.meta?.gmaps_live_url || "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1"}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:var(--accent-blue)">Buka Google Maps Traffic Live &#8599;</a></p>
+            </div>
+            <div class="dash-card">
+              <h3>Matriks Pola Kemacetan per Segmen &times; Jam (Angka = Kecepatan km/j, Klik Jam untuk Sinkron Peta 3D)</h3>
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Matriks Pola Kemacetan Google Maps 24 Jam">
+                <table class="dash-table">
+                  <thead><tr><th>Segmen Koridor</th>${keyHours.map((h) => `<th class="${h === curHr ? "col-active-year" : ""}">${String(h).padStart(2, "0")}</th>`).join("")}</tr></thead>
+                  <tbody>${matrixRows}</tbody>
+                </table>
+              </div>
+              <div class="gmaps-legend-bar" style="margin-top:0.45rem;max-width:340px">
+                <span>Cepat</span>
+                <i class="gm-sw lvl1"></i><span style="font-size:0.64rem">Lancar</span>
+                <i class="gm-sw lvl2"></i><span style="font-size:0.64rem">Ramai</span>
+                <i class="gm-sw lvl3"></i><span style="font-size:0.64rem">Padat</span>
+                <i class="gm-sw lvl4"></i><span style="font-size:0.64rem">Macet Parah</span>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      drawTrafficTimeseriesChart(document.getElementById("chartGmapsTs"), alt0Series, alt2Series, curHr);
+      body.querySelectorAll("[data-jump-hour]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.SIM3D.App?.setGmapsHour?.(Number(btn.dataset.jumpHour));
+        });
+      });
+      document.getElementById("btnExportGmapsCsv")?.addEventListener("click", () => {
+        const lines = ["jam,profil,skenario,segmen,level_kemacetan,kecepatan_kmj,indeks_ci,volume_ssot_kend"];
+        for (let h = 0; h < 24; h++) {
+          const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+          if (!sn) continue;
+          for (const sd of segs) {
+            const st = sn.segments?.[sd.id];
+            if (!st) continue;
+            lines.push(`${sn.label},${sn.profileKey},${sn.scenario},${sd.id},${st.lvl},${st.spdKmh},${st.ci},${sn.ssotKend}`);
+          }
+        }
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Rekap_Kemacetan_GoogleMaps_${profKey}_${appCfg.scenario || "alt0"}.csv`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
     }
     window.SIM3D.Glossary?.decorate?.(body);
   }

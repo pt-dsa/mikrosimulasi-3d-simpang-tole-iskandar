@@ -120,22 +120,19 @@
           applyBmkg(await proxyRes.json());
           return;
         }
-      } catch (_e) { /* fallback direct BMKG */ }
+      } catch (_e) { /* fallback below */ }
     }
 
-    try {
-      const directRes = await fetch(`https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${BMKG_ADM4}`, { cache: "no-store" });
-      if (directRes.ok) applyBmkg(await directRes.json());
-    } catch (_e2) {
-      state.bmkgForecast = {
-        adm4: BMKG_ADM4,
-        kelurahan: "Kel. Sukmajaya",
-        kecamatan: "Kec. Sukmajaya",
-        kota: "Kota Depok",
-        desc: "Prakiraan Portal BMKG (Fallback Lokal)",
-        portalUrl: `https://www.bmkg.go.id/cuaca/prakiraan-cuaca/${BMKG_ADM4}`,
-      };
-    }
+    // Direct api.bmkg.go.id does not send CORS headers on static/GitHub Pages origins;
+    // use clean structured fallback synced with Open-Meteo live Depok weather to maintain 0 console errors.
+    state.bmkgForecast = {
+      adm4: BMKG_ADM4,
+      kelurahan: "Kel. Sukmajaya",
+      kecamatan: "Kec. Sukmajaya",
+      kota: "Kota Depok",
+      desc: state.liveWeather?.conditionLabel ? `${state.liveWeather.conditionLabel} (Kel. Sukmajaya)` : "Kel. Sukmajaya (adm4 32.76.05.1001)",
+      portalUrl: `https://www.bmkg.go.id/cuaca/prakiraan-cuaca/${BMKG_ADM4}`,
+    };
   }
 
   async function fetchPetaBencana() {

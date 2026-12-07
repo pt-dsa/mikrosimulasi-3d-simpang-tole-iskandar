@@ -2879,3 +2879,165 @@ abbr.abbr-term:focus-visible {
   background: #f59e0b;
   box-shadow: 0 0 6px rgba(245, 158, 11, 0.7);
 }
+
+/* Google Maps Traffic Pattern Layer & Timeseries Controls (v6.0) */
+.gmaps-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.56rem 0.62rem;
+  border-radius: 9px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.72rem;
+}
+.gmaps-ctrl-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.34rem;
+}
+.gmaps-ctrl-row select {
+  width: 100%;
+  min-inline-size: 0;
+  padding: 0.28rem 0.36rem;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.67rem;
+  font-weight: 700;
+}
+.gmaps-hour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+.gmaps-hour-head strong {
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+.gmaps-hour-slider {
+  --slider-track-size: 6px;
+  --slider-thumb-size: 16px;
+  --slider-track-color: light-dark(rgba(15, 23, 42, 0.14), rgba(255, 255, 255, 0.18));
+  --slider-fill-color: var(--accent-strong, #0d9488);
+  --attr-min: 0;
+  --attr-max: 23;
+  --control-value: 17;
+  --slider-progress: calc((var(--control-value) - var(--attr-min)) / (var(--attr-max) - var(--attr-min)) * 100%);
+  appearance: none;
+  inline-size: 100%;
+  block-size: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.gmaps-hour-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--slider-fill-color) var(--slider-progress), var(--slider-track-color) var(--slider-progress));
+}
+.gmaps-hour-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc((var(--slider-track-size) - var(--slider-thumb-size)) / 2);
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--slider-fill-color);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.32);
+}
+.gmaps-hour-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-track-color);
+}
+.gmaps-hour-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: 999px;
+  background: var(--slider-fill-color);
+}
+.gmaps-hour-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background: var(--slider-fill-color);
+}
+.gmaps-hour-slider:focus-visible {
+  outline: 2px solid var(--slider-fill-color);
+  outline-offset: 3px;
+}
+.gmaps-kpi-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+.gmaps-legend-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.gm-sw {
+  display: inline-block;
+  flex: 1 1 0;
+  block-size: 7px;
+  border-radius: 999px;
+}
+.gm-sw.lvl1 { background: #22c55e; }
+.gm-sw.lvl2 { background: #f59e0b; }
+.gm-sw.lvl3 { background: #dc2626; }
+.gm-sw.lvl4 { background: #7f1d1d; }
+.gmaps-foot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 3px;
+  border-top: 1px dashed var(--border-subtle);
+}
+.gmaps-ext-link {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: var(--accent-blue, #0284c7);
+  text-decoration: none;
+}
+.gmaps-ext-link:hover {
+  text-decoration: underline;
+}
+
+/* Dashboard 24-Hour Congestion Heatmap Matrix */
+.gm-matrix-cell {
+  display: inline-block;
+  min-inline-size: 22px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.gm-matrix-cell.lvl1 { background: #16a34a; }
+.gm-matrix-cell.lvl2 { background: #d97706; }
+.gm-matrix-cell.lvl3 { background: #dc2626; }
+.gm-matrix-cell.lvl4 { background: #7f1d1d; }
+.gm-matrix-cell.is-now {
+  outline: 2px solid var(--text-main);
+  outline-offset: 1px;
+}

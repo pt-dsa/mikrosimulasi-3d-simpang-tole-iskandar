@@ -1,0 +1,4431 @@
+{
+  "meta": {
+    "judul": "Rekap Pola Kemacetan & Timeseries 24 Jam Google Maps (Gratis / Non-API Berbayar)",
+    "koridor": "Jl. Tole Iskandar - Jl. Raya Parung Serab (KSU) - Jl. Raden Saleh, Kota Depok",
+    "tanggal_audit": "2026-12-07",
+    "metode": "Observasi visual langsung Layer Lalu Lintas Google Maps 17z (Real-Time Puncak 07:31 & 09:44 WIB + Lalu Lintas Umum/Typical Traffic Selasa & Sabtu 06:00-22:00) yang dikalibrasi dengan profil volume 24 jam SSOT (Hash c6fb83295125).",
+    "biaya": "Gratis (0 Rp, tanpa kunci API Google Maps berbayar)",
+    "gmaps_live_url": "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1",
+    "legend": [
+      {
+        "lvl": 1,
+        "label": "Lancar (Cepat)",
+        "color": "#22c55e",
+        "ciRange": "1,00 - 1,25"
+      },
+      {
+        "lvl": 2,
+        "label": "Ramai / Tersendat",
+        "color": "#f59e0b",
+        "ciRange": "1,26 - 1,75"
+      },
+      {
+        "lvl": 3,
+        "label": "Padat / Macet",
+        "color": "#dc2626",
+        "ciRange": "1,76 - 2,60"
+      },
+      {
+        "lvl": 4,
+        "label": "Macet Parah (Sangat Pelan)",
+        "color": "#7f1d1d",
+        "ciRange": "> 2,60"
+      }
+    ]
+  },
+  "scenario_improvement_factors": {
+    "alt0": {
+      "sevMul": 1.0,
+      "desc": "Eksisting (Without Project): mencerminkan pola antrean aktual Google Maps tanpa APILL & hambatan samping 75%."
+    },
+    "alt1": {
+      "sevMul": 0.84,
+      "desc": "ALT-1 (MRLL + 2 Teluk Halte): mereduksi hambatan segmen Yogya & KSU (-16% indeks kemacetan), konflik simpang tetap tersisa."
+    },
+    "alt2": {
+      "sevMul": 0.62,
+      "desc": "ALT-2 [Rekomendasi] (Green Wave + Kanalisasi): mengurai titik merah Simpang Raden Saleh & KSU menjadi lancar/ramai terkendali (-38% indeks)."
+    },
+    "alt3": {
+      "sevMul": 0.5,
+      "desc": "ALT-3 (Pelebaran Mayor + Lahan 1.450 m2): menurunkan kemacetan hingga -50%, namun secara ekonomi tidak layak (BCR 0,81)."
+    }
+  },
+  "segments": [
+    {
+      "id": "tole_barat_eb",
+      "nama": "Jl. Tole Iskandar Barat (Al Huda -> KSU, Timur)",
+      "short": "Tole Barat EB",
+      "helper": "tole",
+      "dir": "eb",
+      "sStartFrac": 0.02,
+      "sEndNode": "ksu",
+      "lat": 2.15,
+      "freeFlowKmh": 42.0,
+      "lengthM": 295,
+      "hotspotNote": "Bottleneck utama menjelang Simp. Kemakmuran/Al Huda, SPBU 34-16416, hingga mulut Simpang KSU."
+    },
+    {
+      "id": "tole_barat_wb",
+      "nama": "Jl. Tole Iskandar Barat (KSU -> Al Huda, Barat)",
+      "short": "Tole Barat WB",
+      "helper": "tole",
+      "dir": "wb",
+      "sStartNode": "ksu",
+      "sEndFrac": 0.02,
+      "lat": -2.15,
+      "freeFlowKmh": 42.0,
+      "lengthM": 295,
+      "hotspotNote": "Antrean pendek keluaran Simpang KSU menuju SPBU Pertamina dan akses Griya Depok Asri."
+    },
+    {
+      "id": "ksu_nb",
+      "nama": "Jl. Raya Parung Serab / KSU (Menuju Simpang KSU)",
+      "short": "Jl. KSU NB",
+      "helper": "ksu",
+      "dir": "nb",
+      "sStartFrac": 0.08,
+      "sEndFrac": 0.96,
+      "lat": 1.65,
+      "freeFlowKmh": 34.0,
+      "lengthM": 240,
+      "hotspotNote": "Konflik antrean keluar menuju Jl. Tole Iskandar tanpa APILL pada jam puncak pagi & sore."
+    },
+    {
+      "id": "link_eb",
+      "nama": "Segmen Penghubung (KSU -> Yogya -> Raden Saleh, Timur)",
+      "short": "Link Yogya EB",
+      "helper": "tole",
+      "dir": "eb",
+      "sStartNode": "ksu",
+      "sEndNode": "rs",
+      "lat": 2.15,
+      "freeFlowKmh": 38.0,
+      "lengthM": 262,
+      "hotspotNote": "Segmen kritis 261,99 m (V/C 0,802 LOS D): hambatan samping Yogya Depok, Gema Pesona, & antrean Simpang Raden Saleh."
+    },
+    {
+      "id": "link_wb",
+      "nama": "Segmen Penghubung (Raden Saleh -> Yogya -> KSU, Barat)",
+      "short": "Link Yogya WB",
+      "helper": "tole",
+      "dir": "wb",
+      "sStartNode": "rs",
+      "sEndNode": "ksu",
+      "lat": -2.15,
+      "freeFlowKmh": 38.0,
+      "lengthM": 262,
+      "hotspotNote": "Ekor antrean arah barat dari mulut Raden Saleh dan hambatan samping angkot ngetem menuju KSU."
+    },
+    {
+      "id": "rs_nb",
+      "nama": "Jl. Raden Saleh (Menuju Simpang Raden Saleh / Mosta)",
+      "short": "Jl. R. Saleh NB",
+      "helper": "rs",
+      "dir": "nb",
+      "sStartFrac": 0.08,
+      "sEndFrac": 0.96,
+      "lat": 1.35,
+      "freeFlowKmh": 30.0,
+      "lengthM": 230,
+      "hotspotNote": "Simpul paling kritis: ruas sempit 5,5 m (2/2-TT) mengantre keluar ke Tole Iskandar (DJ 0,858 -> 1,491 pada 2046)."
+    },
+    {
+      "id": "tole_timur_eb",
+      "nama": "Jl. Tole Iskandar Timur (R. Saleh -> Baiturrahman -> Sugutamu, Timur)",
+      "short": "Tole Timur EB",
+      "helper": "tole",
+      "dir": "eb",
+      "sStartNode": "rs",
+      "sEndFrac": 0.98,
+      "lat": 2.15,
+      "freeFlowKmh": 40.0,
+      "lengthM": 395,
+      "hotspotNote": "Tikungan S Masjid Baiturrahman menuju Jembatan Sugutamu; umumnya lancar kecuali gangguan parkir tepi."
+    },
+    {
+      "id": "tole_timur_wb",
+      "nama": "Jl. Tole Iskandar Timur (Sugutamu -> Baiturrahman -> R. Saleh, Barat)",
+      "short": "Tole Timur WB",
+      "helper": "tole",
+      "dir": "wb",
+      "sStartFrac": 0.98,
+      "sEndNode": "rs",
+      "lat": -2.15,
+      "freeFlowKmh": 40.0,
+      "lengthM": 395,
+      "hotspotNote": "Ekor antrean panjang 100-150 m dari tikungan S Baiturrahman menuju konflik mulut Jl. Raden Saleh."
+    }
+  ],
+  "profiles": {
+    "peak_observed": {
+      "label": "Observasi Puncak Aktual (Google Maps Live)",
+      "short": "Puncak Aktual",
+      "note": "Rekap kondisi jam sibuk aktual Google Maps (7 Des 2026 pukul 07:31 & 09:44 WIB + kalibrasi puncak sore 17:00 SSOT 3.960 kend/j). Memperlihatkan kemacetan merah tua di Al Huda->KSU, mulut KSU, Raden Saleh NB, Link Yogya, dan Baiturrahman WB.",
+      "hourly": [
+        {
+          "hour": 0,
+          "label": "00:00",
+          "periode": "Dini Hari",
+          "ssotKend": 420,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 1,
+          "label": "01:00",
+          "periode": "Dini Hari",
+          "ssotKend": 290,
+          "avgSpeedKmh": 34.0,
+          "avgCi": 1.12,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.04,
+              "spdKmh": 37.4,
+              "ci": 1.12
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.02,
+              "spdKmh": 30.4,
+              "ci": 1.12
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.02,
+              "spdKmh": 34.0,
+              "ci": 1.12
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.04,
+              "spdKmh": 26.7,
+              "ci": 1.12
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.02,
+              "spdKmh": 35.8,
+              "ci": 1.12
+            }
+          }
+        },
+        {
+          "hour": 2,
+          "label": "02:00",
+          "periode": "Dini Hari",
+          "ssotKend": 230,
+          "avgSpeedKmh": 33.9,
+          "avgCi": 1.12,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 37.0,
+              "ci": 1.14
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.04,
+              "spdKmh": 30.3,
+              "ci": 1.12
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.04,
+              "spdKmh": 33.8,
+              "ci": 1.12
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 26.4,
+              "ci": 1.14
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.04,
+              "spdKmh": 35.6,
+              "ci": 1.12
+            }
+          }
+        },
+        {
+          "hour": 3,
+          "label": "03:00",
+          "periode": "Dini Hari",
+          "ssotKend": 260,
+          "avgSpeedKmh": 33.7,
+          "avgCi": 1.13,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.12,
+              "spdKmh": 36.6,
+              "ci": 1.15
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.06,
+              "spdKmh": 30.1,
+              "ci": 1.13
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.06,
+              "spdKmh": 33.7,
+              "ci": 1.13
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.12,
+              "spdKmh": 26.1,
+              "ci": 1.15
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.06,
+              "spdKmh": 35.4,
+              "ci": 1.13
+            }
+          }
+        },
+        {
+          "hour": 4,
+          "label": "04:00",
+          "periode": "Subuh",
+          "ssotKend": 480,
+          "avgSpeedKmh": 33.6,
+          "avgCi": 1.13,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.16,
+              "spdKmh": 36.2,
+              "ci": 1.16
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 29.9,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 33.5,
+              "ci": 1.13
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.16,
+              "spdKmh": 25.8,
+              "ci": 1.16
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 35.2,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 5,
+          "label": "05:00",
+          "periode": "Pagi Awal",
+          "ssotKend": 1180,
+          "avgSpeedKmh": 33.4,
+          "avgCi": 1.14,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 29.8,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 25.6,
+              "ci": 1.17
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 6,
+          "label": "06:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 2840,
+          "avgSpeedKmh": 26.6,
+          "avgCi": 1.46,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 23.7,
+              "ci": 1.77
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 20.8,
+              "ci": 1.63
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 26.9,
+              "ci": 1.41
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 30.6,
+              "ci": 1.24
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 17.6,
+              "ci": 1.7
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 26.4,
+              "ci": 1.52
+            }
+          }
+        },
+        {
+          "hour": 7,
+          "label": "07:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 3680,
+          "avgSpeedKmh": 16.4,
+          "avgCi": 3.03,
+          "maxLvl": 4,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 4,
+              "sev": 4.0,
+              "spdKmh": 7.6,
+              "ci": 5.53
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 22.7,
+              "ci": 1.85
+            },
+            "ksu_nb": {
+              "lvl": 4,
+              "sev": 3.8,
+              "spdKmh": 7.8,
+              "ci": 4.36
+            },
+            "link_eb": {
+              "lvl": 3,
+              "sev": 2.6,
+              "spdKmh": 19.6,
+              "ci": 1.94
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 24.2,
+              "ci": 1.57
+            },
+            "rs_nb": {
+              "lvl": 4,
+              "sev": 3.9,
+              "spdKmh": 6.1,
+              "ci": 4.92
+            },
+            "tole_timur_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 28.3,
+              "ci": 1.41
+            },
+            "tole_timur_wb": {
+              "lvl": 3,
+              "sev": 3.2,
+              "spdKmh": 14.9,
+              "ci": 2.68
+            }
+          }
+        },
+        {
+          "hour": 8,
+          "label": "08:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 3420,
+          "avgSpeedKmh": 19.6,
+          "avgCi": 2.13,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 3.4,
+              "spdKmh": 13.6,
+              "ci": 3.09
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 24.7,
+              "ci": 1.7
+            },
+            "ksu_nb": {
+              "lvl": 3,
+              "sev": 3.0,
+              "spdKmh": 14.3,
+              "ci": 2.38
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 20.5,
+              "ci": 1.85
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 26.0,
+              "ci": 1.46
+            },
+            "rs_nb": {
+              "lvl": 3,
+              "sev": 3.3,
+              "spdKmh": 10.4,
+              "ci": 2.88
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 30.2,
+              "ci": 1.32
+            },
+            "tole_timur_wb": {
+              "lvl": 3,
+              "sev": 3.0,
+              "spdKmh": 16.8,
+              "ci": 2.38
+            }
+          }
+        },
+        {
+          "hour": 9,
+          "label": "09:00",
+          "periode": "Siang",
+          "ssotKend": 2960,
+          "avgSpeedKmh": 21.4,
+          "avgCi": 1.88,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 3.0,
+              "spdKmh": 17.6,
+              "ci": 2.39
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 23.7,
+              "ci": 1.77
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 18.4,
+              "ci": 1.85
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 21.4,
+              "ci": 1.78
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 27.8,
+              "ci": 1.37
+            },
+            "rs_nb": {
+              "lvl": 3,
+              "sev": 2.8,
+              "spdKmh": 14.0,
+              "ci": 2.14
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 32.2,
+              "ci": 1.24
+            },
+            "tole_timur_wb": {
+              "lvl": 3,
+              "sev": 3.1,
+              "spdKmh": 15.8,
+              "ci": 2.53
+            }
+          }
+        },
+        {
+          "hour": 10,
+          "label": "10:00",
+          "periode": "Siang",
+          "ssotKend": 2740,
+          "avgSpeedKmh": 26.7,
+          "avgCi": 1.44,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 25.7,
+              "ci": 1.63
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 29.7,
+              "ci": 1.41
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 24.1,
+              "ci": 1.41
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 26.0,
+              "ci": 1.46
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 29.6,
+              "ci": 1.28
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 19.1,
+              "ci": 1.57
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 25.4,
+              "ci": 1.57
+            }
+          }
+        },
+        {
+          "hour": 11,
+          "label": "11:00",
+          "periode": "Siang",
+          "ssotKend": 2680,
+          "avgSpeedKmh": 25.8,
+          "avgCi": 1.5,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.35,
+              "spdKmh": 24.2,
+              "ci": 1.74
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.85,
+              "spdKmh": 29.2,
+              "ci": 1.44
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 23.3,
+              "ci": 1.46
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.05,
+              "spdKmh": 24.6,
+              "ci": 1.54
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 28.7,
+              "ci": 1.32
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.25,
+              "spdKmh": 18.0,
+              "ci": 1.67
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 33.1,
+              "ci": 1.21
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.15,
+              "spdKmh": 25.0,
+              "ci": 1.6
+            }
+          }
+        },
+        {
+          "hour": 12,
+          "label": "12:00",
+          "periode": "Siang",
+          "ssotKend": 2890,
+          "avgSpeedKmh": 24.8,
+          "avgCi": 1.56,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 22.7,
+              "ci": 1.85
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 28.7,
+              "ci": 1.46
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 22.4,
+              "ci": 1.52
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 23.3,
+              "ci": 1.63
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 27.8,
+              "ci": 1.37
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 16.9,
+              "ci": 1.78
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 32.2,
+              "ci": 1.24
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 24.5,
+              "ci": 1.63
+            }
+          }
+        },
+        {
+          "hour": 13,
+          "label": "13:00",
+          "periode": "Siang",
+          "ssotKend": 2790,
+          "avgSpeedKmh": 25.7,
+          "avgCi": 1.5,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.35,
+              "spdKmh": 24.2,
+              "ci": 1.74
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 29.7,
+              "ci": 1.41
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 23.3,
+              "ci": 1.46
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 24.2,
+              "ci": 1.57
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 1.65,
+              "spdKmh": 28.3,
+              "ci": 1.34
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 17.6,
+              "ci": 1.7
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.35,
+              "spdKmh": 32.6,
+              "ci": 1.23
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 25.4,
+              "ci": 1.57
+            }
+          }
+        },
+        {
+          "hour": 14,
+          "label": "14:00",
+          "periode": "Siang",
+          "ssotKend": 2820,
+          "avgSpeedKmh": 26.5,
+          "avgCi": 1.45,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 25.7,
+              "ci": 1.63
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 30.7,
+              "ci": 1.37
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 24.1,
+              "ci": 1.41
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 25.1,
+              "ci": 1.51
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 28.7,
+              "ci": 1.32
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 18.4,
+              "ci": 1.63
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 33.1,
+              "ci": 1.21
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 26.4,
+              "ci": 1.52
+            }
+          }
+        },
+        {
+          "hour": 15,
+          "label": "15:00",
+          "periode": "Sore Awal",
+          "ssotKend": 3120,
+          "avgSpeedKmh": 23.0,
+          "avgCi": 1.7,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 2.7,
+              "spdKmh": 20.7,
+              "ci": 2.03
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.95,
+              "spdKmh": 28.2,
+              "ci": 1.49
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 20.0,
+              "ci": 1.7
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.45,
+              "spdKmh": 21.0,
+              "ci": 1.81
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 26.0,
+              "ci": 1.46
+            },
+            "rs_nb": {
+              "lvl": 3,
+              "sev": 2.7,
+              "spdKmh": 14.8,
+              "ci": 2.03
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.55,
+              "spdKmh": 30.7,
+              "ci": 1.3
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 22.6,
+              "ci": 1.77
+            }
+          }
+        },
+        {
+          "hour": 16,
+          "label": "16:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3690,
+          "avgSpeedKmh": 19.4,
+          "avgCi": 2.07,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 3.2,
+              "spdKmh": 15.6,
+              "ci": 2.69
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 25.7,
+              "ci": 1.63
+            },
+            "ksu_nb": {
+              "lvl": 3,
+              "sev": 2.8,
+              "spdKmh": 15.9,
+              "ci": 2.14
+            },
+            "link_eb": {
+              "lvl": 3,
+              "sev": 2.9,
+              "spdKmh": 16.9,
+              "ci": 2.25
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 23.3,
+              "ci": 1.63
+            },
+            "rs_nb": {
+              "lvl": 3,
+              "sev": 3.2,
+              "spdKmh": 11.2,
+              "ci": 2.68
+            },
+            "tole_timur_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 28.3,
+              "ci": 1.41
+            },
+            "tole_timur_wb": {
+              "lvl": 3,
+              "sev": 2.8,
+              "spdKmh": 18.7,
+              "ci": 2.14
+            }
+          }
+        },
+        {
+          "hour": 17,
+          "label": "17:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3960,
+          "avgSpeedKmh": 14.1,
+          "avgCi": 3.26,
+          "maxLvl": 4,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 4,
+              "sev": 3.9,
+              "spdKmh": 8.6,
+              "ci": 4.88
+            },
+            "tole_barat_wb": {
+              "lvl": 3,
+              "sev": 2.7,
+              "spdKmh": 20.7,
+              "ci": 2.03
+            },
+            "ksu_nb": {
+              "lvl": 4,
+              "sev": 3.5,
+              "spdKmh": 10.2,
+              "ci": 3.33
+            },
+            "link_eb": {
+              "lvl": 4,
+              "sev": 3.6,
+              "spdKmh": 10.5,
+              "ci": 3.62
+            },
+            "link_wb": {
+              "lvl": 3,
+              "sev": 2.6,
+              "spdKmh": 19.6,
+              "ci": 1.94
+            },
+            "rs_nb": {
+              "lvl": 4,
+              "sev": 4.0,
+              "spdKmh": 5.4,
+              "ci": 5.56
+            },
+            "tole_timur_eb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 24.5,
+              "ci": 1.63
+            },
+            "tole_timur_wb": {
+              "lvl": 3,
+              "sev": 3.4,
+              "spdKmh": 13.0,
+              "ci": 3.08
+            }
+          }
+        },
+        {
+          "hour": 18,
+          "label": "18:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3740,
+          "avgSpeedKmh": 16.3,
+          "avgCi": 2.65,
+          "maxLvl": 4,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 4,
+              "sev": 3.7,
+              "spdKmh": 10.6,
+              "ci": 3.96
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 22.7,
+              "ci": 1.85
+            },
+            "ksu_nb": {
+              "lvl": 3,
+              "sev": 3.2,
+              "spdKmh": 12.6,
+              "ci": 2.7
+            },
+            "link_eb": {
+              "lvl": 3,
+              "sev": 3.3,
+              "spdKmh": 13.2,
+              "ci": 2.88
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 21.4,
+              "ci": 1.78
+            },
+            "rs_nb": {
+              "lvl": 4,
+              "sev": 3.7,
+              "spdKmh": 7.6,
+              "ci": 3.95
+            },
+            "tole_timur_eb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 26.4,
+              "ci": 1.52
+            },
+            "tole_timur_wb": {
+              "lvl": 3,
+              "sev": 3.1,
+              "spdKmh": 15.8,
+              "ci": 2.53
+            }
+          }
+        },
+        {
+          "hour": 19,
+          "label": "19:00",
+          "periode": "Malam",
+          "ssotKend": 3180,
+          "avgSpeedKmh": 22.7,
+          "avgCi": 1.73,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 2.9,
+              "spdKmh": 18.6,
+              "ci": 2.26
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 27.7,
+              "ci": 1.52
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 19.2,
+              "ci": 1.77
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 20.5,
+              "ci": 1.85
+            },
+            "link_wb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 26.0,
+              "ci": 1.46
+            },
+            "rs_nb": {
+              "lvl": 3,
+              "sev": 2.7,
+              "spdKmh": 14.8,
+              "ci": 2.03
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 31.2,
+              "ci": 1.28
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 23.5,
+              "ci": 1.7
+            }
+          }
+        },
+        {
+          "hour": 20,
+          "label": "20:00",
+          "periode": "Malam",
+          "ssotKend": 2460,
+          "avgSpeedKmh": 28.3,
+          "avgCi": 1.35,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 26.7,
+              "ci": 1.57
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "ksu_nb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 24.9,
+              "ci": 1.37
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 26.9,
+              "ci": 1.41
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 30.6,
+              "ci": 1.24
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 20.5,
+              "ci": 1.46
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 30.2,
+              "ci": 1.32
+            }
+          }
+        },
+        {
+          "hour": 21,
+          "label": "21:00",
+          "periode": "Malam",
+          "ssotKend": 1780,
+          "avgSpeedKmh": 30.9,
+          "avgCi": 1.24,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 1.65,
+              "spdKmh": 31.2,
+              "ci": 1.35
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 35.3,
+              "ci": 1.19
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 27.3,
+              "ci": 1.25
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.45,
+              "spdKmh": 30.1,
+              "ci": 1.26
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.55,
+              "spdKmh": 23.0,
+              "ci": 1.3
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.35,
+              "spdKmh": 32.6,
+              "ci": 1.23
+            }
+          }
+        },
+        {
+          "hour": 22,
+          "label": "22:00",
+          "periode": "Malam",
+          "ssotKend": 1120,
+          "avgSpeedKmh": 33.4,
+          "avgCi": 1.14,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 29.8,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 25.6,
+              "ci": 1.17
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 23,
+          "label": "23:00",
+          "periode": "Malam",
+          "ssotKend": 680,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        }
+      ]
+    },
+    "weekday": {
+      "label": "Hari Kerja Typical (Selasa Google Maps)",
+      "short": "Hari Kerja",
+      "note": "Pola rata-rata historis 'Lalu lintas biasanya' hari Selasa pada Google Maps 17z (audit langsung jam 06:00-22:00). Hambatan konsisten muncul pada pagi (07:00-08:00) dan sore (17:00-18:00) di pendekat Tole Barat EB, Link Yogya, dan Simpang Raden Saleh.",
+      "hourly": [
+        {
+          "hour": 0,
+          "label": "00:00",
+          "periode": "Dini Hari",
+          "ssotKend": 420,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 1,
+          "label": "01:00",
+          "periode": "Dini Hari",
+          "ssotKend": 290,
+          "avgSpeedKmh": 34.1,
+          "avgCi": 1.12,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 37.5,
+              "ci": 1.12
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.02,
+              "spdKmh": 30.4,
+              "ci": 1.12
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.02,
+              "spdKmh": 34.0,
+              "ci": 1.12
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 26.8,
+              "ci": 1.12
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.02,
+              "spdKmh": 35.8,
+              "ci": 1.12
+            }
+          }
+        },
+        {
+          "hour": 2,
+          "label": "02:00",
+          "periode": "Dini Hari",
+          "ssotKend": 230,
+          "avgSpeedKmh": 34.0,
+          "avgCi": 1.12,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 37.1,
+              "ci": 1.13
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 30.4,
+              "ci": 1.12
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 33.9,
+              "ci": 1.12
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 26.5,
+              "ci": 1.13
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 35.7,
+              "ci": 1.12
+            }
+          }
+        },
+        {
+          "hour": 3,
+          "label": "03:00",
+          "periode": "Dini Hari",
+          "ssotKend": 260,
+          "avgSpeedKmh": 33.8,
+          "avgCi": 1.12,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 36.8,
+              "ci": 1.14
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 30.2,
+              "ci": 1.13
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 33.7,
+              "ci": 1.13
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 26.3,
+              "ci": 1.14
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 35.5,
+              "ci": 1.13
+            }
+          }
+        },
+        {
+          "hour": 4,
+          "label": "04:00",
+          "periode": "Subuh",
+          "ssotKend": 480,
+          "avgSpeedKmh": 33.7,
+          "avgCi": 1.13,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.13,
+              "spdKmh": 36.5,
+              "ci": 1.15
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 30.0,
+              "ci": 1.13
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 33.6,
+              "ci": 1.13
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.13,
+              "spdKmh": 26.1,
+              "ci": 1.15
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 35.3,
+              "ci": 1.13
+            }
+          }
+        },
+        {
+          "hour": 5,
+          "label": "05:00",
+          "periode": "Pagi Awal",
+          "ssotKend": 1180,
+          "avgSpeedKmh": 33.6,
+          "avgCi": 1.13,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.17,
+              "spdKmh": 36.1,
+              "ci": 1.16
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 29.9,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 33.5,
+              "ci": 1.13
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.17,
+              "spdKmh": 25.8,
+              "ci": 1.16
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.08,
+              "spdKmh": 35.2,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 6,
+          "label": "06:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 2840,
+          "avgSpeedKmh": 33.4,
+          "avgCi": 1.14,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 29.8,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 25.6,
+              "ci": 1.17
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 7,
+          "label": "07:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 3680,
+          "avgSpeedKmh": 28.6,
+          "avgCi": 1.35,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 24.7,
+              "ci": 1.7
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 25.7,
+              "ci": 1.32
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 28.7,
+              "ci": 1.32
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 18.4,
+              "ci": 1.63
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 31.2,
+              "ci": 1.28
+            }
+          }
+        },
+        {
+          "hour": 8,
+          "label": "08:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 3420,
+          "avgSpeedKmh": 30.0,
+          "avgCi": 1.27,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 29.7,
+              "ci": 1.41
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 31.8,
+              "ci": 1.32
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 26.5,
+              "ci": 1.28
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 29.6,
+              "ci": 1.28
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 22.7,
+              "ci": 1.32
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 32.2,
+              "ci": 1.24
+            }
+          }
+        },
+        {
+          "hour": 9,
+          "label": "09:00",
+          "periode": "Siang",
+          "ssotKend": 2960,
+          "avgSpeedKmh": 31.5,
+          "avgCi": 1.21,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.35,
+              "spdKmh": 34.3,
+              "ci": 1.22
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 28.2,
+              "ci": 1.21
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.35,
+              "spdKmh": 31.0,
+              "ci": 1.23
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 32.8,
+              "ci": 1.16
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 24.1,
+              "ci": 1.24
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 35.5,
+              "ci": 1.13
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 33.6,
+              "ci": 1.19
+            }
+          }
+        },
+        {
+          "hour": 10,
+          "label": "10:00",
+          "periode": "Siang",
+          "ssotKend": 2740,
+          "avgSpeedKmh": 33.1,
+          "avgCi": 1.15,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 36.8,
+              "ci": 1.14
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 29.8,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 25.6,
+              "ci": 1.17
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 11,
+          "label": "11:00",
+          "periode": "Siang",
+          "ssotKend": 2680,
+          "avgSpeedKmh": 32.6,
+          "avgCi": 1.17,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 34.8,
+              "ci": 1.21
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 36.3,
+              "ci": 1.16
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 29.4,
+              "ci": 1.16
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 31.9,
+              "ci": 1.19
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 24.8,
+              "ci": 1.21
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 35.5,
+              "ci": 1.13
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 34.6,
+              "ci": 1.16
+            }
+          }
+        },
+        {
+          "hour": 12,
+          "label": "12:00",
+          "periode": "Siang",
+          "ssotKend": 2890,
+          "avgSpeedKmh": 32.1,
+          "avgCi": 1.19,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 33.8,
+              "ci": 1.24
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 29.0,
+              "ci": 1.17
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 24.1,
+              "ci": 1.24
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            }
+          }
+        },
+        {
+          "hour": 13,
+          "label": "13:00",
+          "periode": "Siang",
+          "ssotKend": 2790,
+          "avgSpeedKmh": 31.9,
+          "avgCi": 1.19,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.43,
+              "spdKmh": 33.5,
+              "ci": 1.25
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 29.0,
+              "ci": 1.17
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.33,
+              "spdKmh": 31.2,
+              "ci": 1.22
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.47,
+              "spdKmh": 23.6,
+              "ci": 1.27
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.23,
+              "spdKmh": 33.8,
+              "ci": 1.18
+            }
+          }
+        },
+        {
+          "hour": 14,
+          "label": "14:00",
+          "periode": "Siang",
+          "ssotKend": 2820,
+          "avgSpeedKmh": 31.7,
+          "avgCi": 1.2,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.47,
+              "spdKmh": 33.1,
+              "ci": 1.27
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 29.0,
+              "ci": 1.17
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.37,
+              "spdKmh": 30.8,
+              "ci": 1.23
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.53,
+              "spdKmh": 23.2,
+              "ci": 1.29
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.27,
+              "spdKmh": 33.4,
+              "ci": 1.2
+            }
+          }
+        },
+        {
+          "hour": 15,
+          "label": "15:00",
+          "periode": "Sore Awal",
+          "ssotKend": 3120,
+          "avgSpeedKmh": 31.5,
+          "avgCi": 1.21,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 29.0,
+              "ci": 1.17
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 30.6,
+              "ci": 1.24
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 22.7,
+              "ci": 1.32
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 33.1,
+              "ci": 1.21
+            }
+          }
+        },
+        {
+          "hour": 16,
+          "label": "16:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3690,
+          "avgSpeedKmh": 29.8,
+          "avgCi": 1.29,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 1.95,
+              "spdKmh": 28.2,
+              "ci": 1.49
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 33.8,
+              "ci": 1.24
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.35,
+              "spdKmh": 27.7,
+              "ci": 1.23
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 28.7,
+              "ci": 1.32
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 21.2,
+              "ci": 1.42
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 34.6,
+              "ci": 1.16
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.45,
+              "spdKmh": 31.7,
+              "ci": 1.26
+            }
+          }
+        },
+        {
+          "hour": 17,
+          "label": "17:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3960,
+          "avgSpeedKmh": 28.1,
+          "avgCi": 1.38,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 23.7,
+              "ci": 1.77
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 31.8,
+              "ci": 1.32
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 26.5,
+              "ci": 1.28
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 26.9,
+              "ci": 1.41
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 19.8,
+              "ci": 1.52
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 30.2,
+              "ci": 1.32
+            }
+          }
+        },
+        {
+          "hour": 18,
+          "label": "18:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3740,
+          "avgSpeedKmh": 27.6,
+          "avgCi": 1.41,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 2.6,
+              "spdKmh": 21.7,
+              "ci": 1.94
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 30.7,
+              "ci": 1.37
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 26.5,
+              "ci": 1.28
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 26.9,
+              "ci": 1.41
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 19.1,
+              "ci": 1.57
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 30.2,
+              "ci": 1.32
+            }
+          }
+        },
+        {
+          "hour": 19,
+          "label": "19:00",
+          "periode": "Malam",
+          "ssotKend": 3180,
+          "avgSpeedKmh": 30.1,
+          "avgCi": 1.27,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.05,
+              "spdKmh": 27.2,
+              "ci": 1.54
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 33.8,
+              "ci": 1.24
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 28.2,
+              "ci": 1.21
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 29.6,
+              "ci": 1.28
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 32.8,
+              "ci": 1.16
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 22.0,
+              "ci": 1.36
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.35,
+              "spdKmh": 32.6,
+              "ci": 1.23
+            }
+          }
+        },
+        {
+          "hour": 20,
+          "label": "20:00",
+          "periode": "Malam",
+          "ssotKend": 2460,
+          "avgSpeedKmh": 32.7,
+          "avgCi": 1.16,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 36.8,
+              "ci": 1.14
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 29.8,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 24.8,
+              "ci": 1.21
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 21,
+          "label": "21:00",
+          "periode": "Malam",
+          "ssotKend": 1780,
+          "avgSpeedKmh": 33.5,
+          "avgCi": 1.14,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 35.3,
+              "ci": 1.19
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 37.3,
+              "ci": 1.13
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 30.2,
+              "ci": 1.13
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 25.9,
+              "ci": 1.16
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 35.5,
+              "ci": 1.13
+            }
+          }
+        },
+        {
+          "hour": 22,
+          "label": "22:00",
+          "periode": "Malam",
+          "ssotKend": 1120,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 23,
+          "label": "23:00",
+          "periode": "Malam",
+          "ssotKend": 680,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        }
+      ]
+    },
+    "weekend": {
+      "label": "Akhir Pekan Typical (Sabtu Google Maps)",
+      "short": "Akhir Pekan",
+      "note": "Pola rata-rata 'Lalu lintas biasanya' hari Sabtu pada Google Maps 17z (audit langsung 09:00, 12:00, 17:00). Lonjakan komersial siang-sore (12:00-17:00) terpusat di depan Yogya Depok (Link EB), Tole Barat EB, dan mulut Raden Saleh.",
+      "hourly": [
+        {
+          "hour": 0,
+          "label": "00:00",
+          "periode": "Dini Hari",
+          "ssotKend": 420,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 1,
+          "label": "01:00",
+          "periode": "Dini Hari",
+          "ssotKend": 290,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 2,
+          "label": "02:00",
+          "periode": "Dini Hari",
+          "ssotKend": 230,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 3,
+          "label": "03:00",
+          "periode": "Dini Hari",
+          "ssotKend": 260,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 4,
+          "label": "04:00",
+          "periode": "Subuh",
+          "ssotKend": 480,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 5,
+          "label": "05:00",
+          "periode": "Pagi Awal",
+          "ssotKend": 1180,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 6,
+          "label": "06:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 2840,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        },
+        {
+          "hour": 7,
+          "label": "07:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 3680,
+          "avgSpeedKmh": 33.6,
+          "avgCi": 1.13,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 36.8,
+              "ci": 1.14
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 37.5,
+              "ci": 1.12
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 30.0,
+              "ci": 1.13
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 33.9,
+              "ci": 1.12
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 26.3,
+              "ci": 1.14
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.03,
+              "spdKmh": 35.7,
+              "ci": 1.12
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 35.3,
+              "ci": 1.13
+            }
+          }
+        },
+        {
+          "hour": 8,
+          "label": "08:00",
+          "periode": "Puncak Pagi",
+          "ssotKend": 3420,
+          "avgSpeedKmh": 33.0,
+          "avgCi": 1.15,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 35.8,
+              "ci": 1.17
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 37.1,
+              "ci": 1.13
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.13,
+              "spdKmh": 29.5,
+              "ci": 1.15
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 33.6,
+              "ci": 1.13
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 25.6,
+              "ci": 1.17
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.07,
+              "spdKmh": 35.3,
+              "ci": 1.13
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.13,
+              "spdKmh": 34.8,
+              "ci": 1.15
+            }
+          }
+        },
+        {
+          "hour": 9,
+          "label": "09:00",
+          "periode": "Siang",
+          "ssotKend": 2960,
+          "avgSpeedKmh": 32.4,
+          "avgCi": 1.17,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 34.8,
+              "ci": 1.21
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 36.8,
+              "ci": 1.14
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 29.0,
+              "ci": 1.17
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 24.8,
+              "ci": 1.21
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            }
+          }
+        },
+        {
+          "hour": 10,
+          "label": "10:00",
+          "periode": "Siang",
+          "ssotKend": 2740,
+          "avgSpeedKmh": 30.9,
+          "avgCi": 1.23,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 1.67,
+              "spdKmh": 31.0,
+              "ci": 1.35
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.27,
+              "spdKmh": 35.1,
+              "ci": 1.2
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 28.2,
+              "ci": 1.21
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 29.6,
+              "ci": 1.28
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.17,
+              "spdKmh": 32.6,
+              "ci": 1.17
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.57,
+              "spdKmh": 22.9,
+              "ci": 1.31
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.13,
+              "spdKmh": 34.8,
+              "ci": 1.15
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 33.1,
+              "ci": 1.21
+            }
+          }
+        },
+        {
+          "hour": 11,
+          "label": "11:00",
+          "periode": "Siang",
+          "ssotKend": 2680,
+          "avgSpeedKmh": 29.5,
+          "avgCi": 1.3,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.03,
+              "spdKmh": 27.4,
+              "ci": 1.53
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.43,
+              "spdKmh": 33.5,
+              "ci": 1.25
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 27.3,
+              "ci": 1.25
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 27.8,
+              "ci": 1.37
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.23,
+              "spdKmh": 32.1,
+              "ci": 1.18
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.83,
+              "spdKmh": 21.0,
+              "ci": 1.43
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.17,
+              "spdKmh": 34.4,
+              "ci": 1.16
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 32.2,
+              "ci": 1.24
+            }
+          }
+        },
+        {
+          "hour": 12,
+          "label": "12:00",
+          "periode": "Siang",
+          "ssotKend": 2890,
+          "avgSpeedKmh": 28.0,
+          "avgCi": 1.38,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.4,
+              "spdKmh": 23.7,
+              "ci": 1.77
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 31.8,
+              "ci": 1.32
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 26.5,
+              "ci": 1.28
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 26.0,
+              "ci": 1.46
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 19.1,
+              "ci": 1.57
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 31.2,
+              "ci": 1.28
+            }
+          }
+        },
+        {
+          "hour": 13,
+          "label": "13:00",
+          "periode": "Siang",
+          "ssotKend": 2790,
+          "avgSpeedKmh": 28.2,
+          "avgCi": 1.37,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.33,
+              "spdKmh": 24.4,
+              "ci": 1.72
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.57,
+              "spdKmh": 32.1,
+              "ci": 1.31
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.47,
+              "spdKmh": 26.8,
+              "ci": 1.27
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.93,
+              "spdKmh": 25.7,
+              "ci": 1.48
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.03,
+              "spdKmh": 19.6,
+              "ci": 1.53
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 31.2,
+              "ci": 1.28
+            }
+          }
+        },
+        {
+          "hour": 14,
+          "label": "14:00",
+          "periode": "Siang",
+          "ssotKend": 2820,
+          "avgSpeedKmh": 28.4,
+          "avgCi": 1.36,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.27,
+              "spdKmh": 25.0,
+              "ci": 1.68
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.53,
+              "spdKmh": 32.5,
+              "ci": 1.29
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.43,
+              "spdKmh": 27.1,
+              "ci": 1.25
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 1.97,
+              "spdKmh": 25.4,
+              "ci": 1.5
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.97,
+              "spdKmh": 20.0,
+              "ci": 1.5
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 31.2,
+              "ci": 1.28
+            }
+          }
+        },
+        {
+          "hour": 15,
+          "label": "15:00",
+          "periode": "Sore Awal",
+          "ssotKend": 3120,
+          "avgSpeedKmh": 28.5,
+          "avgCi": 1.35,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 25.7,
+              "ci": 1.63
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 27.3,
+              "ci": 1.25
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 25.1,
+              "ci": 1.51
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 20.5,
+              "ci": 1.46
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 31.2,
+              "ci": 1.28
+            }
+          }
+        },
+        {
+          "hour": 16,
+          "label": "16:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3690,
+          "avgSpeedKmh": 27.1,
+          "avgCi": 1.43,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.45,
+              "spdKmh": 23.2,
+              "ci": 1.81
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 31.8,
+              "ci": 1.32
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 26.5,
+              "ci": 1.28
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.25,
+              "spdKmh": 22.8,
+              "ci": 1.67
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 30.6,
+              "ci": 1.24
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 19.1,
+              "ci": 1.57
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 33.1,
+              "ci": 1.21
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 1.65,
+              "spdKmh": 29.8,
+              "ci": 1.34
+            }
+          }
+        },
+        {
+          "hour": 17,
+          "label": "17:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3960,
+          "avgSpeedKmh": 25.7,
+          "avgCi": 1.52,
+          "maxLvl": 3,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 3,
+              "sev": 2.7,
+              "spdKmh": 20.7,
+              "ci": 2.03
+            },
+            "tole_barat_wb": {
+              "lvl": 2,
+              "sev": 1.7,
+              "spdKmh": 30.7,
+              "ci": 1.37
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 25.7,
+              "ci": 1.32
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.5,
+              "spdKmh": 20.5,
+              "ci": 1.85
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 29.6,
+              "ci": 1.28
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.3,
+              "spdKmh": 17.6,
+              "ci": 1.7
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 32.2,
+              "ci": 1.24
+            },
+            "tole_timur_wb": {
+              "lvl": 2,
+              "sev": 1.8,
+              "spdKmh": 28.3,
+              "ci": 1.41
+            }
+          }
+        },
+        {
+          "hour": 18,
+          "label": "18:00",
+          "periode": "Puncak Sore",
+          "ssotKend": 3740,
+          "avgSpeedKmh": 27.2,
+          "avgCi": 1.43,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.45,
+              "spdKmh": 23.2,
+              "ci": 1.81
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 31.8,
+              "ci": 1.32
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 26.5,
+              "ci": 1.28
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.25,
+              "spdKmh": 22.8,
+              "ci": 1.67
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 30.6,
+              "ci": 1.24
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 2.1,
+              "spdKmh": 19.1,
+              "ci": 1.57
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 33.1,
+              "ci": 1.21
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 30.2,
+              "ci": 1.32
+            }
+          }
+        },
+        {
+          "hour": 19,
+          "label": "19:00",
+          "periode": "Malam",
+          "ssotKend": 3180,
+          "avgSpeedKmh": 28.6,
+          "avgCi": 1.34,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 2.2,
+              "spdKmh": 25.7,
+              "ci": 1.63
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.5,
+              "spdKmh": 32.8,
+              "ci": 1.28
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 27.3,
+              "ci": 1.25
+            },
+            "link_eb": {
+              "lvl": 2,
+              "sev": 2.0,
+              "spdKmh": 25.1,
+              "ci": 1.51
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 31.5,
+              "ci": 1.21
+            },
+            "rs_nb": {
+              "lvl": 2,
+              "sev": 1.9,
+              "spdKmh": 20.5,
+              "ci": 1.46
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 34.1,
+              "ci": 1.17
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.4,
+              "spdKmh": 32.2,
+              "ci": 1.24
+            }
+          }
+        },
+        {
+          "hour": 20,
+          "label": "20:00",
+          "periode": "Malam",
+          "ssotKend": 2460,
+          "avgSpeedKmh": 30.8,
+          "avgCi": 1.24,
+          "maxLvl": 2,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 2,
+              "sev": 1.75,
+              "spdKmh": 30.2,
+              "ci": 1.39
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 34.8,
+              "ci": 1.21
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 28.6,
+              "ci": 1.19
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.6,
+              "spdKmh": 28.7,
+              "ci": 1.32
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 32.8,
+              "ci": 1.16
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.55,
+              "spdKmh": 23.0,
+              "ci": 1.3
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.25,
+              "spdKmh": 33.6,
+              "ci": 1.19
+            }
+          }
+        },
+        {
+          "hour": 21,
+          "label": "21:00",
+          "periode": "Malam",
+          "ssotKend": 1780,
+          "avgSpeedKmh": 33.1,
+          "avgCi": 1.15,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.3,
+              "spdKmh": 34.8,
+              "ci": 1.21
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 36.8,
+              "ci": 1.14
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 29.8,
+              "ci": 1.14
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 32.4,
+              "ci": 1.17
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.2,
+              "spdKmh": 25.6,
+              "ci": 1.17
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 35.0,
+              "ci": 1.14
+            }
+          }
+        },
+        {
+          "hour": 22,
+          "label": "22:00",
+          "periode": "Malam",
+          "ssotKend": 1120,
+          "avgSpeedKmh": 33.6,
+          "avgCi": 1.13,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.15,
+              "spdKmh": 36.3,
+              "ci": 1.16
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 37.3,
+              "ci": 1.13
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 30.2,
+              "ci": 1.13
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 33.3,
+              "ci": 1.14
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.1,
+              "spdKmh": 26.3,
+              "ci": 1.14
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.05,
+              "spdKmh": 35.5,
+              "ci": 1.13
+            }
+          }
+        },
+        {
+          "hour": 23,
+          "label": "23:00",
+          "periode": "Malam",
+          "ssotKend": 680,
+          "avgSpeedKmh": 34.2,
+          "avgCi": 1.11,
+          "maxLvl": 1,
+          "segments": {
+            "tole_barat_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "tole_barat_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 37.8,
+              "ci": 1.11
+            },
+            "ksu_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 30.6,
+              "ci": 1.11
+            },
+            "link_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "link_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 34.2,
+              "ci": 1.11
+            },
+            "rs_nb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 27.0,
+              "ci": 1.11
+            },
+            "tole_timur_eb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            },
+            "tole_timur_wb": {
+              "lvl": 1,
+              "sev": 1.0,
+              "spdKmh": 36.0,
+              "ci": 1.11
+            }
+          }
+        }
+      ]
+    }
+  }
+}
