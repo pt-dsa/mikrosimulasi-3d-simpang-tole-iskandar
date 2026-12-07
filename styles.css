@@ -955,9 +955,17 @@ abbr.abbr-term:focus-visible {
 }
 .sig-node-lbl { font-weight: 800; color: var(--accent-strong); }
 .sig-sep { color: var(--divider); font-weight: 700; }
-.sig-dot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px currentColor; flex-shrink: 0; }
+.sig-dot { inline-size: 9px; block-size: 9px; border-radius: 50%; background: #64748b; box-shadow: 0 0 6px currentColor; flex-shrink: 0; }
+.sig-dot.sig-green { background: #22c55e; color: rgba(34, 197, 94, 0.8); }
+.sig-dot.sig-amber { background: #f59e0b; color: rgba(245, 158, 11, 0.85); }
+.sig-dot.sig-red { background: #ef4444; color: rgba(239, 68, 68, 0.85); }
+.sig-dot.sig-off { background: #64748b; color: transparent; box-shadow: none; }
 .ped-chip { border-color: var(--accent-green); color: var(--accent-green); }
 .spillback-badge strong { color: var(--accent-green); }
+.spillback-badge.is-warn { border-color: rgba(245, 158, 11, 0.55); }
+.spillback-badge.is-warn strong { color: var(--accent-amber); }
+.spillback-badge.is-danger { border-color: rgba(239, 68, 68, 0.6); }
+.spillback-badge.is-danger strong { color: var(--accent-red); }
 
 /* ==========================================================================
    Right Panel Telemetry & SSOT Benchmark
@@ -3032,6 +3040,96 @@ abbr.abbr-term:focus-visible {
   color: #ffffff;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.gmaps-tc-vol-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--bg-surface, rgba(255, 255, 255, 0.55));
+  border: 1px solid var(--border-subtle);
+}
+.tc-src-mini {
+  font-size: 0.60rem;
+  font-weight: 800;
+  color: var(--accent-teal, #0d9488);
+  white-space: nowrap;
+}
+.tc-src-mini.is-primary {
+  color: var(--accent-blue, #0284c7);
+}
+.tc7d-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.55rem;
+}
+.tc7d-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+.tc7d-controls select {
+  padding: 0.22rem 0.48rem;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-inset);
+  color: var(--text-main);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-family: inherit;
+}
+.tc7d-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  border: 1px solid rgba(13, 148, 136, 0.45);
+  background: rgba(13, 148, 136, 0.12);
+  color: var(--accent-teal, #0d9488);
+  cursor: help;
+}
+.tc7d-badge.is-primary {
+  border-color: rgba(37, 99, 235, 0.5);
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--accent-blue, #2563eb);
+}
+.tc7d-audit-box {
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.71rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.tc7d-row-btn {
+  cursor: pointer;
+}
+.tc7d-row-btn:hover td {
+  background: rgba(13, 148, 136, 0.08);
+}
+.tc7d-row-sub td {
+  background: var(--bg-inset);
+  font-weight: 800;
+  color: var(--accent-strong);
+}
+.tc7d-row-lhr td {
+  background: rgba(13, 148, 136, 0.14);
+  font-weight: 800;
+  color: var(--accent-teal, #0d9488);
 }
 .gm-matrix-cell.lvl1 { background: #16a34a; }
 .gm-matrix-cell.lvl2 { background: #d97706; }

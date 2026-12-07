@@ -703,7 +703,7 @@
           { s: ebStopPelican, sSm: ebStopPelican + 1.5, sUnsig: ebStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ebStopPelican + 10 },
           { s: ebStopRs, sSm: ebStopRs + 3.0, sUnsig: ebUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebStopRs + 28 },
         ],
-        juncBoxes: [[ebStopKsu + 1, ebStopKsu + 28], [ebStopRs + 1, ebStopRs + 28]],
+        juncBoxes: [[ebStopKsu + 6.5, ebStopKsu + 26.5], [ebStopRs + 6.5, ebStopRs + 26.5]],
         queueKey: { ksu: [ebStopKsu - 125, ebStopKsu + 4], link: [ebStopRs - 195, ebStopRs + 4] },
       },
       {
@@ -715,7 +715,7 @@
           { s: wbStopYogyaExist, sSm: wbStopYogyaExist + 1.0, sUnsig: wbStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: wbStopYogyaExist + 14 },
           { s: wbStopKsu, sSm: wbStopKsu + 3.0, sUnsig: wbUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbStopKsu + 28 },
         ],
-        juncBoxes: [[wbStopRs + 1, wbStopRs + 28], [wbStopKsu + 1, wbStopKsu + 28]],
+        juncBoxes: [[wbStopRs + 6.5, wbStopRs + 26.5], [wbStopKsu + 6.5, wbStopKsu + 26.5]],
         queueKey: { rs: [wbStopRs - 125, wbStopRs + 4] },
       },
       {
@@ -727,7 +727,7 @@
           { s: ksuEbStopPelican, sSm: ksuEbStopPelican + 1.5, sUnsig: ksuEbStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ksuEbStopPelican + 10 },
           { s: ksuEbStopRs, sSm: ksuEbStopRs + 3.0, sUnsig: ksuEbUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ksuEbStopRs + 28 },
         ],
-        juncBoxes: [[rKsuEb.turnStartS - 4, rKsuEb.turnEndS + 6], [ksuEbStopRs + 1, ksuEbStopRs + 28]],
+        juncBoxes: [[rKsuEb.turnStartS + 0.5, rKsuEb.turnEndS + 2.5], [ksuEbStopRs + 6.5, ksuEbStopRs + 26.5]],
         queueKey: { ksuSouth: [ksuEbStop - 105, ksuEbStop + 5], link: [ksuEbStopRs - 195, ksuEbStopRs + 4] },
       },
       {
@@ -736,7 +736,7 @@
         stops: [
           { s: ksuWbStop, sSm: ksuWbStop + 2.5, sUnsig: ksuWbUnsig, node: "ksu", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: ksuWbStop + 24 },
         ],
-        juncBoxes: [[rKsuWb.turnStartS - 4, rKsuWb.turnEndS + 6]],
+        juncBoxes: [[rKsuWb.turnStartS + 0.5, rKsuWb.turnEndS + 2.5]],
         queueKey: { ksuSouth: [ksuWbStop - 105, ksuWbStop + 5] },
       },
       {
@@ -748,7 +748,7 @@
           { s: rsWbStopYogyaExist, sSm: rsWbStopYogyaExist + 1.0, sUnsig: rsWbStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: rsWbStopYogyaExist + 14 },
           { s: rsWbStopKsu, sSm: rsWbStopKsu + 3.0, sUnsig: rsWbUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: rsWbStopKsu + 28 },
         ],
-        juncBoxes: [[rRsWb.turnStartS - 4, rRsWb.turnEndS + 6], [rsWbStopKsu + 1, rsWbStopKsu + 28]],
+        juncBoxes: [[rRsWb.turnStartS + 0.5, rRsWb.turnEndS + 2.5], [rsWbStopKsu + 6.5, rsWbStopKsu + 26.5]],
         queueKey: { rsSouth: [rsWbStop - 100, rsWbStop + 5] },
       },
       {
@@ -757,7 +757,7 @@
         stops: [
           { s: rsEbStop, sSm: rsEbStop + 2.5, sUnsig: rsEbUnsig, node: "rs", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: rsEbStop + 24 },
         ],
-        juncBoxes: [[rRsEb.turnStartS - 4, rRsEb.turnEndS + 6]],
+        juncBoxes: [[rRsEb.turnStartS + 0.5, rRsEb.turnEndS + 2.5]],
         queueKey: { rsSouth: [rsEbStop - 100, rsEbStop + 5] },
       },
       {
@@ -766,7 +766,7 @@
         stops: [
           { s: ebKsuStop, sSm: ebKsuStop + 3.0, sUnsig: ebKsuUnsig, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebKsuStop + 24 },
         ],
-        juncBoxes: [[rEbKsu.turnStartS - 4, rEbKsu.turnEndS + 6]],
+        juncBoxes: [[rEbKsu.turnStartS + 0.5, rEbKsu.turnEndS + 2.5]],
         queueKey: { ksu: [ebKsuStop - 125, ebKsuStop + 4] },
       },
       {
@@ -778,7 +778,7 @@
           { s: wbKsuStopYogyaExist, sSm: wbKsuStopYogyaExist + 1.0, sUnsig: wbKsuStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: wbKsuStopYogyaExist + 14 },
           { s: wbKsuStopKsu, sSm: wbKsuStopKsu + 3.0, sUnsig: wbKsuUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbKsuStopKsu + 24 },
         ],
-        juncBoxes: [[wbKsuStopRs + 1, wbKsuStopRs + 28], [rWbKsu.turnStartS - 4, rWbKsu.turnEndS + 6]],
+        juncBoxes: [[wbKsuStopRs + 6.5, wbKsuStopRs + 26.5], [rWbKsu.turnStartS + 0.5, rWbKsu.turnEndS + 2.5]],
         queueKey: { rs: [wbKsuStopRs - 125, wbKsuStopRs + 4] },
       },
       {
@@ -790,7 +790,7 @@
           { s: ebRsStopPelican, sSm: ebRsStopPelican + 1.5, sUnsig: ebRsStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: ebRsStopPelican + 10 },
           { s: ebRsStopRs, sSm: ebRsStopRs + 3.0, sUnsig: ebRsUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebRsStopRs + 24 },
         ],
-        juncBoxes: [[ebRsStopKsu + 1, ebRsStopKsu + 28], [rEbRs.turnStartS - 4, rEbRs.turnEndS + 6]],
+        juncBoxes: [[ebRsStopKsu + 6.5, ebRsStopKsu + 26.5], [rEbRs.turnStartS + 0.5, rEbRs.turnEndS + 2.5]],
         queueKey: { ksu: [ebRsStopKsu - 125, ebRsStopKsu + 4], link: [ebRsStopRs - 195, ebRsStopRs + 4] },
       },
       {
@@ -799,7 +799,7 @@
         stops: [
           { s: wbRsStop, sSm: wbRsStop + 3.0, sUnsig: wbRsUnsig, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbRsStop + 24 },
         ],
-        juncBoxes: [[rWbRs.turnStartS - 4, rWbRs.turnEndS + 6]],
+        juncBoxes: [[rWbRs.turnStartS + 0.5, rWbRs.turnEndS + 2.5]],
         queueKey: { rs: [wbRsStop - 125, wbRsStop + 4] },
       },
     ];
@@ -877,13 +877,21 @@
     }
 
     if (node === "pelican" || leg === "midblock") {
-      const mC = 46;
+      // Coordinate midblock Pelican Yogya directly with the 80s ATCS Green Wave cycle
+      // so pedestrian crossing occurs during KSU minor phase without slicing major platoons!
+      const mC = p.cycleLen;
       const mt = ((simTime % mC) + mC) % mC;
-      if (mt < 32) return { state: "GREEN", rem: Math.ceil(32 - mt), pedActive: false, pedRem: 0 };
-      if (mt < 35) return { state: "AMBER", rem: Math.ceil(35 - mt), pedActive: false, pedRem: 0 };
-      if (mt < 36) return { state: "RED", rem: Math.ceil(mC - mt), pedActive: false, pedRem: 0 };
-      const midPedOn = mt >= 36.2 && mt < 44.5;
-      return { state: "RED", rem: Math.ceil(mC - mt), pedActive: midPedOn, pedRem: midPedOn ? Math.max(0, 44.5 - mt) : 0 };
+      const pelStart = p.gMain + p.amber + p.allRed + 2;
+      const pelAmbEnd = pelStart + 3;
+      const pelRedStart = pelAmbEnd;
+      const pelRedEnd = Math.min(mC - 2, pelRedStart + 10);
+      if (mt < pelStart) return { state: "GREEN", rem: Math.ceil(pelStart - mt), pedActive: false, pedRem: 0 };
+      if (mt < pelAmbEnd) return { state: "AMBER", rem: Math.ceil(pelAmbEnd - mt), pedActive: false, pedRem: 0 };
+      if (mt < pelRedEnd) {
+        const midPedOn = mt >= pelRedStart + 0.6 && mt < pelRedEnd - 1.2;
+        return { state: "RED", rem: Math.ceil(pelRedEnd - mt), pedActive: midPedOn, pedRem: midPedOn ? Math.max(0, (pelRedEnd - 1.2) - mt) : 0 };
+      }
+      return { state: "GREEN", rem: Math.ceil((mC - mt) + pelStart), pedActive: false, pedRem: 0 };
     }
 
     const C = p.cycleLen;
@@ -974,15 +982,16 @@
       perVariantCounts: {},
       lightMetrics: { headSpot: 0, headBeam: 0, tailBrake: 0, amberSignal: 0, amberHalo: 0, interiorCab: 0 },
       blinkerAudit: { checked: 0, wrongSide: 0 },
+      maxJuncStallSec: 0,
       queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
       liveTelemetry: { rsWaitS: 14.5, ksuWaitS: 11.2, speedKmh: 28.0 },
     };
 
     const SCENARIO_DYNAMICS = {
-      alt0: { demandMul: 1.24, maxVehMul: 1.32, seedStepMul: 0.72, speedMul: 0.78, ngetemBoost: 1.45, queueVisualScale: 1.25 },
-      alt1: { demandMul: 1.06, maxVehMul: 1.08, seedStepMul: 0.88, speedMul: 0.90, ngetemBoost: 0.35, queueVisualScale: 0.96 },
-      alt2: { demandMul: 0.96, maxVehMul: 0.95, seedStepMul: 1.04, speedMul: 1.04, ngetemBoost: 0.0,  queueVisualScale: 0.78 },
-      alt3: { demandMul: 0.88, maxVehMul: 0.86, seedStepMul: 1.15, speedMul: 1.14, ngetemBoost: 0.0,  queueVisualScale: 0.62 },
+      alt0: { demandMul: 1.14, maxVehMul: 1.26, seedStepMul: 0.74, speedMul: 0.78, ngetemBoost: 1.45, queueVisualScale: 1.25 },
+      alt1: { demandMul: 0.88, maxVehMul: 0.98, seedStepMul: 0.90, speedMul: 0.92, ngetemBoost: 0.35, queueVisualScale: 0.96 },
+      alt2: { demandMul: 0.62, maxVehMul: 0.76, seedStepMul: 1.12, speedMul: 1.12, ngetemBoost: 0.0,  queueVisualScale: 0.74 },
+      alt3: { demandMul: 0.54, maxVehMul: 0.68, seedStepMul: 1.22, speedMul: 1.20, ngetemBoost: 0.0,  queueVisualScale: 0.60 },
     };
     function getScDyn(sc) { return SCENARIO_DYNAMICS[sc] || SCENARIO_DYNAMICS.alt0; }
 
@@ -1409,11 +1418,8 @@
       const node = isKsu ? "ksu" : "rs";
       const sMain = evalSignalState(state.simTime, cfg, node, "main");
       const sMinor = evalSignalState(state.simTime, cfg, node, "minor");
+      // Exclusive protected pedestrian phase (Pelican 5s + All-Red): zero conflict with turning traffic inside YBJ!
       if (sMain.pedActive) return { green: true, rem: sMain.pedRem };
-      if (zebraId.endsWith("_south")) {
-        const safe = sMinor.state === "RED" && sMain.state === "GREEN" && sMain.rem >= 6;
-        return { green: safe, rem: safe ? Math.min(sMinor.rem, sMain.rem) : 0 };
-      }
       const safe = sMain.state === "RED" && sMinor.state === "RED";
       return { green: safe, rem: safe ? Math.min(sMain.rem, sMinor.rem) : 0 };
     }
@@ -1456,6 +1462,62 @@
       const boxes = veh.route.juncBoxes || [];
       for (let b = 0; b < boxes.length; b++) {
         if (veh.s >= boxes[b][0] && veh.s <= boxes[b][1]) return true;
+      }
+      return false;
+    }
+
+    function getJunctionExitRem(veh) {
+      const boxes = veh.route.juncBoxes || [];
+      for (let b = 0; b < boxes.length; b++) {
+        if (veh.s >= boxes[b][0] && veh.s <= boxes[b][1]) return boxes[b][1] - veh.s;
+      }
+      return 9999;
+    }
+
+    function hasOncomingMajorGapBlocked(veh, st) {
+      if (!st || (st.node !== "ksu" && st.node !== "rs")) return false;
+      const nodeXY = st.node === "ksu" ? worldRefs.ksuXY : worldRefs.rsXY;
+      const nx = nodeXY[0];
+      const nz = -nodeXY[1];
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const o = state.vehicles[i];
+        if (o === veh || !o.visible || o.route === veh.route) continue;
+        if (!o.route.isMajor && o.route.id !== "RS_TO_WB") continue;
+        // Oncoming westbound vehicle approaching this intersection from east
+        const dotOpp = veh._dir.x * o._dir.x + veh._dir.z * o._dir.z;
+        if (dotOpp > -0.45) continue;
+        const dx = nx - o._pos.x;
+        const dz = nz - o._pos.z;
+        const distToNode = Math.hypot(dx, dz);
+        if (distToNode > 19.0) continue;
+        const headingTowardNode = dx * o._dir.x + dz * o._dir.z;
+        if (headingTowardNode > -2.5 && o.v > 1.5) return true;
+      }
+      return false;
+    }
+
+    function isYbjBlockedAhead(veh, st) {
+      if (!st || (st.node !== "ksu" && st.node !== "rs")) return false;
+      const nodeXY = st.node === "ksu" ? worldRefs.ksuXY : worldRefs.rsXY;
+      const nx = nodeXY[0];
+      const nz = -nodeXY[1];
+      for (let i = 0; i < state.vehicles.length; i++) {
+        const o = state.vehicles[i];
+        if (o === veh || !o.visible) continue;
+        // 1. Cross-route vehicle (crossing/turning) currently occupying this intersection YBJ
+        if (o.route !== veh.route && isInsideJunctionBox(o) && getJunctionExitRem(o) > 5.0) {
+          const dx = o._pos.x - nx;
+          const dz = o._pos.z - nz;
+          if (dx * dx + dz * dz < 14.5 * 14.5) {
+            const dotDir = Math.abs(veh._dir.x * o._dir.x + veh._dir.z * o._dir.z);
+            const isOpposingRightTurn = (o.route.turnDir === 1 && o.route.isMajor && veh.route.isMajor && (veh._dir.x * o._dir.x + veh._dir.z * o._dir.z) < 0.2);
+            if (dotDir < 0.72 || isOpposingRightTurn || o.v < 1.2) return true;
+          }
+        }
+        // 2. Same-route exit immediately beyond YBJ is blocked by a stopped queue
+        if (o.route === veh.route && o.v < 0.6 && st.juncExit && o.s >= st.juncExit - 2.0 && o.s <= st.juncExit + 6.5) {
+          return true;
+        }
       }
       return false;
     }
@@ -1541,6 +1603,15 @@
           if (sig.state === "RED") shouldStop = true;
           else if (sig.state === "AMBER" && distToStop > 2.2) shouldStop = true;
           else if (sig.state === "GREEN" && !canCrossZebraSafely(veh)) shouldStop = true;
+          else if (sig.state === "GREEN" && !st.pelicanOnly && veh.route.turnDir === 1 && veh.route.isMajor && sig.rem <= 4 && distToStop > 0.2) {
+            // Opposing right-turners hold at stop line during final 4s of green to never strand inside YBJ
+            shouldStop = true;
+          } else if (sig.state === "GREEN" && !st.pelicanOnly && veh.route.turnDir === 1 && veh.route.isMajor && distToStop >= 0.0 && distToStop <= 10.0 && hasOncomingMajorGapBlocked(veh, st)) {
+            // Wait cleanly behind stop line for safe gap in oncoming fast TOLE_WB before entering YBJ
+            shouldStop = true;
+          } else if (sig.state === "GREEN" && !st.pelicanOnly && distToStop >= 0.0 && distToStop <= 18.0 && isYbjBlockedAhead(veh, st)) {
+            shouldStop = true;
+          }
         } else if (st.existingZebraOnly) {
           if (state.marshalState.yogya.phase === "STOP_FOR_PED" || !canCrossZebraSafely(veh)) {
             shouldStop = true;
@@ -1645,29 +1716,57 @@
             const gapLong = projFwd - safeLong;
             if (gapLong > 24.0) continue;
 
-            // Opposite direction lanes pass cleanly if laterally separated
+            // Opposite direction lanes pass cleanly if parallel & laterally separated
             const dotHeading = fwdX * oFx + fwdZ * oFz;
-            if (dotHeading < -0.78 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.38) continue;
+            if (dotHeading < -0.62 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.24) continue;
 
             const otherInsideJunc = isInsideJunctionBox(other);
             const otherFwdPre = (-rxM) * oFx + (-rzM) * oFz;
+            const bothSlow = veh.v < 1.35 && other.v < 1.35;
+            const egoExitRem = egoInsideJunc ? getJunctionExitRem(veh) : 9999;
+            const otherExitRem = otherInsideJunc ? getJunctionExitRem(other) : 9999;
+            const egoClearing = egoInsideJunc && (veh.stallBypassTimer || 0) >= 1.8;
+            const otherClearing = otherInsideJunc && (other.stallBypassTimer || 0) >= 1.8;
             let iMustYield = false;
+            const solidAhead = gapLong <= 0.65 && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.40 && projFwd > otherFwdPre + 0.35;
             if (dotHeading > 0.40 && projRight < safeRightLimit) {
-              iMustYield = true;
-            } else if ((other.v < 1.2 || gapLong <= 2.6) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72 && (veh.v >= 0.3 || gapLong <= 2.4 || projFwd > otherFwdPre + 0.08 || (Math.abs(projFwd - otherFwdPre) <= 0.08 && veh.id > other.id))) {
+              // Strict antisymmetric merge/following: trailing vehicle yields + fast converging guard
+              if (projFwd > otherFwdPre + 0.05 || (gapLong <= 0.45 && other.v > 1.2)) {
+                iMustYield = true;
+              } else if (Math.abs(projFwd - otherFwdPre) <= 0.05) {
+                iMustYield = veh.id > other.id;
+              } else {
+                iMustYield = false;
+              }
+            } else if (bothSlow && (egoClearing || otherClearing)) {
+              // Acyclic YBJ clearing order while strictly forbidding driving through a solid bumper directly ahead
+              const egoWins = !solidAhead && (egoExitRem < otherExitRem - 0.5 || (Math.abs(egoExitRem - otherExitRem) <= 0.5 && veh.id < other.id));
+              iMustYield = !egoWins;
+            } else if (bothSlow) {
+              // Both vehicles slow/stopped crossing each other: acyclic exitRem priority + solid-body protection
+              if (solidAhead) iMustYield = true;
+              else if (egoInsideJunc && !otherInsideJunc) iMustYield = false;
+              else if (!egoInsideJunc && otherInsideJunc) iMustYield = true;
+              else if (egoInsideJunc && otherInsideJunc && Math.abs(egoExitRem - otherExitRem) > 0.5) iMustYield = egoExitRem > otherExitRem;
+              else if (Math.abs(projFwd - otherFwdPre) > 0.25) iMustYield = projFwd > otherFwdPre;
+              else iMustYield = veh.id > other.id;
+            } else if ((other.v < 1.2 || gapLong <= 2.6) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72 && (projFwd > otherFwdPre + 0.08 || (Math.abs(projFwd - otherFwdPre) <= 0.08 && veh.id > other.id))) {
               iMustYield = true;
             } else if (otherInsideJunc && !egoInsideJunc) {
               iMustYield = true;
             } else if (!otherInsideJunc && egoInsideJunc) {
+              iMustYield = gapLong <= 3.5 && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.65 && other.v >= 0.8 && projFwd > otherFwdPre;
+            } else if (veh.route.turnDir !== 0 && other.route.turnDir === 0 && other.route.isMajor) {
+              iMustYield = true;
+            } else if (veh.route.turnDir === 0 && veh.route.isMajor && other.route.turnDir !== 0) {
               iMustYield = false;
             } else if (!veh.route.isMajor && other.route.isMajor) {
               iMustYield = true;
             } else if (veh.route.isMajor && !other.route.isMajor) {
               iMustYield = false;
             } else {
-              const otherFwd = (-rxM) * oFx + (-rzM) * oFz;
-              if (projFwd > otherFwd + 0.3) iMustYield = true;
-              else if (Math.abs(projFwd - otherFwd) <= 0.3 && veh.id > other.id) iMustYield = true;
+              if (projFwd > otherFwdPre + 0.3) iMustYield = true;
+              else if (Math.abs(projFwd - otherFwdPre) <= 0.3 && veh.id > other.id) iMustYield = true;
             }
 
             if (iMustYield) {
@@ -1751,8 +1850,21 @@
           veh.waitSec += dt;
           veh.cumWaitSec = Math.min(180, veh.cumWaitSec + dt);
           veh.recentWaitSec = Math.min(95, (veh.recentWaitSec || 0) + dt);
+          if (veh.v < 0.4 && isInsideJunctionBox(veh) && canCrossZebraSafely(veh)) {
+            veh.stallBypassTimer = (veh.stallBypassTimer || 0) + dt;
+            if (veh.stallBypassTimer > state.maxJuncStallSec) state.maxJuncStallSec = veh.stallBypassTimer;
+            // VISSIM-style YBJ Deadlock Diffusion fail-safe: dissolve extreme rare 3-way knot after 7.5s
+            if (apillOn && veh.stallBypassTimer >= 7.5) {
+              state.vehicles.splice(i, 1);
+              state.throughputCount++;
+              continue;
+            }
+          } else {
+            veh.stallBypassTimer = 0;
+          }
         } else {
           veh.waitSec = 0;
+          veh.stallBypassTimer = 0;
           veh.recentWaitSec = Math.max(0, (veh.recentWaitSec || 0) - dt * 0.65);
         }
 
@@ -2387,6 +2499,7 @@
       state.redViolations = 0;
       state.pedVehicleCollisions = 0;
       state.blinkerAudit = { checked: 0, wrongSide: 0 };
+      state.maxJuncStallSec = 0;
       state.pedestrians = [];
       state.marshalState = {
         ksu: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },

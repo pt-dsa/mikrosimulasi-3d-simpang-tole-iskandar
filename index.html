@@ -239,8 +239,8 @@
 
         <div class="panel-section" id="gmapsTrafficPanel">
           <div class="sec-head">
-            <h2>Pola Kemacetan (Timeseries)</h2>
-            <button type="button" class="info-btn" data-tip-title="Layer Pola Kemacetan & Timeseries Google Maps (Gratis)" data-tip="Menampilkan pita pola kemacetan 2-arah bergaya Google Maps pada 8 segmen koridor hasil observasi visual langsung (Puncak Aktual 7 Des 2026 &amp; Typical Traffic Selasa/Sabtu 06:00-22:00, 100% gratis tanpa API berbayar). Dapat dibandingkan antara observasi eksisting dan proyeksi perbaikan ALT-0..ALT-3." data-tip-refs="gmaps_traffic,pkji2023,pm96" aria-label="Informasi Pola Kemacetan Google Maps">i</button>
+            <h2>Pola Kemacetan &amp; TC 7 Hari</h2>
+            <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="gmaps_traffic,pkji2023,pedomanFs2026,pm96,nurhakim2023" aria-label="Metodologi Pola Kemacetan dan Traffic Counting 7 Hari">i</button>
           </div>
           <div class="gmaps-card" id="gmapsTrafficCard">
             <div class="gmaps-ctrl-row">
@@ -254,6 +254,24 @@
                 <option value="observed">Eksisting Maps</option>
               </select>
             </div>
+            <div class="gmaps-ctrl-row gmaps-tc-row">
+              <select id="selGmapsDay" aria-label="Pilih Hari Traffic Counting 7 Hari">
+                <option value="all" selected>7 Hari (Rata2)</option>
+                <option value="senin">Senin</option>
+                <option value="selasa">Selasa</option>
+                <option value="rabu">Rabu</option>
+                <option value="kamis">Kamis</option>
+                <option value="jumat">Jumat</option>
+                <option value="sabtu">Sabtu</option>
+                <option value="minggu">Minggu</option>
+              </select>
+              <select id="selGmapsSession" aria-label="Pilih Sesi Jam Sibuk Traffic Counting">
+                <option value="all" selected>Semua 24J</option>
+                <option value="pagi">Pagi 06-09</option>
+                <option value="siang">Siang 11-14</option>
+                <option value="sore">Sore 16-19</option>
+              </select>
+            </div>
             <div class="gmaps-hour-head">
               <span>Jam Timeseries: <strong id="lblGmapsHour">17:00 WIB</strong></span>
               <button type="button" id="btnGmapsSweep" class="btn-mini-link" title="Putar animasi timeseries 06:00-22:00">Putar 24J</button>
@@ -262,6 +280,10 @@
             <div class="gmaps-kpi-line">
               <span id="lblGmapsAvgSpd">Kecepatan: -</span>
               <span id="lblGmapsAvgCi">Indeks CI: -</span>
+            </div>
+            <div class="gmaps-tc-vol-line">
+              <span class="metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="lblGmapsTcVol">TC: -</span>
+              <span class="tc-src-mini" id="lblGmapsTcStatus">Terkalibrasi SSOT</span>
             </div>
             <div class="gmaps-legend-bar" aria-label="Legenda Warna Kemacetan Google Maps">
               <span>Cepat</span>
@@ -272,7 +294,7 @@
               <span>Pelan</span>
             </div>
             <div class="gmaps-foot-actions">
-              <button type="button" id="btnOpenTimeseriesTab" class="btn-mini-link">Rekap 24 Jam</button>
+              <button type="button" id="btnOpenTimeseriesTab" class="btn-mini-link">Rekap 24J &amp; TC 7H</button>
               <a href="https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" target="_blank" rel="noopener noreferrer" class="gmaps-ext-link">Google Maps Live &#8599;</a>
             </div>
           </div>

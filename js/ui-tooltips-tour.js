@@ -227,7 +227,7 @@
     bpbd_depok: { label: "BPBD Kota Depok - Inventarisasi Titik Genangan & Evakuasi Medis", url: REF_URLS.bpbd_depok },
     petabencana: { label: "PetaBencana.id - Laporan Kejadian Genangan & Banjir Jabodetabek", url: REF_URLS.petabencana },
     dishub_depok: { label: "Dishub Kota Depok - Portal CCTV Pemantauan Lalu Lintas ATCS Resmi", url: REF_URLS.dishub_depok },
-    gmaps_traffic: { label: "Google Maps Traffic - Observasi Pola Kemacetan Koridor Jl. Tole Iskandar (Gratis)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
+    gmaps_traffic: { label: "Google Maps Traffic - Audit 21 Observasi Typical Traffic 7 Hari & Live Koridor Jl. Tole Iskandar (Gratis)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
   };
 
   function resolveAbbrRefKey(abbr) {
@@ -379,6 +379,20 @@
       formula: "Throughput = (Kend_Keluar / Waktu_Simulasi) x 3600  |  Kecepatan = Rerata(v_i) x 3,6 km/j",
       ssot: "Disuplai langsung oleh profil arus 24 jam & pertumbuhan 20 tahun SSOT (Hash c6fb83295125).",
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96, REF_CATALOG.ptvVissim],
+    },
+    tc_7hari_method: {
+      title: "Metodologi Kalibrasi Traffic Counting 7 Hari (3 Sesi Bina Marga)",
+      awam: "Data volume lalu lintas 7 hari (Senin-Minggu) pada 3 sesi jam sibuk standar survei Bina Marga (Pagi 06:00-09:00, Siang 11:00-14:00, Sore 16:00-19:00) diturunkan dari 21 observasi visual langsung Google Maps Typical Traffic yang dikalibrasi secara matematis terhadap Baseline SSOT 2026 tanpa mengarang pencacahan lapangan primer.",
+      formula: "Q(hari,jam) = Q_SSOT(jam) x f_GMaps(hari,sesi) | mean_7hari(f_GMaps) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023) | Q_KSU = 0,846*Q | Q_RS = 0,955*Q",
+      ssot: "Basis Data SSOT (Hash c6fb83295125) + 21 Observasi Google Maps Typical Traffic (7 Des 2026): rata-rata 7 hari puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (deviasi -0,001% vs SSOT 53.410). Dapat ditimpa kapan saja melalui tombol Impor CSV Primer 7 Hari.",
+      refs: [REF_CATALOG.gmaps_traffic, REF_CATALOG.pkji2023, REF_CATALOG.pedomanFs2026, REF_CATALOG.pm96, REF_CATALOG.nurhakim2023],
+    },
+    tc_7hari_lhr: {
+      title: "Ekspansi 3 Sesi Jam Sibuk (9 Jam) ke LHR 24 Jam",
+      awam: "Konversi total volume 9 jam sibuk harian (Pagi 06-09, Siang 11-14, Sore 16-19) menjadi estimasi Lalu Lintas Harian Rata-rata (LHR 24 jam) untuk memvalidasi konsistensi harian terhadap beban desain koridor SSOT.",
+      formula: "LHR_24J(hari) = Sum_9Jam(hari) x (53.410 / 29.690) = Sum_9Jam(hari) x 1,7989 | Faktor Ekspansi Lapangan 3-Sesi Bina Marga (paket_survey_tc) = 2,033",
+      ssot: "Basis Data SSOT (Hash c6fb83295125): total 9 jam sibuk baseline = 29.690 kend (55,6% dari LHR 53.410 kend/hr); rata-rata 7 hari terekonsiliasi tepat pada 53.409 kend/hr.",
+      refs: [REF_CATALOG.pedomanFs2026, REF_CATALOG.pkji2023, REF_CATALOG.gmaps_traffic],
     },
   };
 
