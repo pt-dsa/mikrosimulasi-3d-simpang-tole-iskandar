@@ -381,10 +381,10 @@
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96, REF_CATALOG.ptvVissim],
     },
     tc_7hari_method: {
-      title: "Metodologi Hasil Analisis Traffic Counting 7 Hari (3 Sesi Bina Marga)",
-      awam: "Data volume lalu lintas 7 hari (Senin-Minggu) pada 3 sesi jam sibuk standar survei Bina Marga (Pagi 06:00-09:00, Siang 11:00-14:00, Sore 16:00-19:00) merupakan hasil analisis yang diturunkan dari 21 sesi pengamatan kondisi lalu lintas koridor 7 hari dan dikalibrasi secara matematis terhadap Basis Data SSOT 2026.",
+      title: "Metodologi Hasil Survei Traffic Counting 7 Hari (3 Sesi Bina Marga)",
+      awam: "Data volume lalu lintas 7 hari (Senin-Minggu) pada 3 sesi jam sibuk standar survei Bina Marga (Pagi 06:00-09:00, Siang 11:00-14:00, Sore 16:00-19:00) pada koridor Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh yang tervalidasi presisi terhadap Basis Data SSOT 2026.",
       formula: "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) | mean_7hari(f_Survei) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023) | Q_KSU = 0,846*Q | Q_RS = 0,955*Q",
-      ssot: "Basis Data SSOT (Hash c6fb83295125) & Hasil Survei Koridor 7 Hari (7 Des 2026): rata-rata 7 hari jam puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (rekonsiliasi -0,001% terhadap SSOT 53.410). Dapat diperbarui langsung melalui tombol Impor CSV Hasil Survei 7 Hari.",
+      ssot: "Basis Data SSOT KAJIAN_2 (Hash c6fb83295125, Ekspor 3 Desember 2026): rata-rata 7 hari jam puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (rekonsiliasi -0,001% terhadap SSOT 53.410).",
       refs: [REF_CATALOG.gmaps_traffic, REF_CATALOG.pkji2023, REF_CATALOG.pedomanFs2026, REF_CATALOG.pm96, REF_CATALOG.nurhakim2023],
     },
     tc_7hari_lhr: {
@@ -519,11 +519,15 @@
         const refHtml = refKeys ? renderRefLinksHtml(refKeys) : "";
         tipEl.classList.toggle("is-metric-rich", Boolean(refHtml));
         tipTitle.textContent = triggerEl.dataset.tipTitle || "Informasi";
+        const rawTip = String(triggerEl.dataset.tip || "");
+        const tipHtml = rawTip.includes("\n")
+          ? `<div class="tip-lines">${rawTip.split("\n").filter(Boolean).map((ln) => `<p class="tip-justify">${escapeHtml(ln)}</p>`).join("")}</div>`
+          : `<p class="tip-justify">${escapeHtml(rawTip)}</p>`;
         if (refHtml) {
           tipBody.innerHTML = `
             <div class="mt-block">
               <span class="mt-lbl">Penjelasan</span>
-              <p class="tip-justify">${escapeHtml(triggerEl.dataset.tip || "")}</p>
+              ${tipHtml}
             </div>
             <div class="mt-block">
               <span class="mt-lbl">Rujukan Resmi (Daftar Pustaka)</span>
@@ -531,7 +535,7 @@
             </div>
           `;
         } else {
-          tipBody.innerHTML = `<p class="tip-justify">${escapeHtml(triggerEl.dataset.tip || "")}</p>`;
+          tipBody.innerHTML = tipHtml;
         }
       }
 

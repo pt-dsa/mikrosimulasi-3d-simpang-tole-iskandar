@@ -234,7 +234,7 @@
           <label class="toggle-row"><input type="checkbox" id="chkLabelsDetail" /><span>Label Detail (Halte &amp; Sekitar)</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkBuildings" checked /><span>Bangunan 3D</span></label>
           <label class="toggle-row"><input type="checkbox" id="chkHeatmap" checked /><span>Indikator Antrean &amp; Spillback</span></label>
-          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan (Hasil Survei)</span></label>
+          <label class="toggle-row"><input type="checkbox" id="chkGmapsTraffic" checked /><span>Pola Kemacetan Koridor (24 Jam)</span></label>
         </div>
 
         <div class="panel-section" id="gmapsTrafficPanel">
@@ -250,8 +250,8 @@
                 <option value="weekend">Akhir Pekan</option>
               </select>
               <select id="selGmapsMode" aria-label="Pilih Mode Tampilan Layer Kemacetan">
-                <option value="scenario" selected>Hasil Analisis ALT</option>
-                <option value="observed">Hasil Survei</option>
+                <option value="scenario" selected>Skenario Aktif (ALT)</option>
+                <option value="observed">Baseline Eksisting (ALT-0)</option>
               </select>
             </div>
             <div class="gmaps-ctrl-row gmaps-tc-row">
@@ -750,7 +750,7 @@
                 <p id="cctvOverlayDesc"></p>
                 <div class="cctv-overlay-actions">
                   <button type="button" id="btnCctvRetryHls" class="btn btn-neu btn-sm">Coba Muat Ulang Stream</button>
-                  <button type="button" id="btnCctvSwitchPortal" class="btn btn-primary btn-sm">Buka Tab Portal Resmi Dishub</button>
+                  <button type="button" id="btnCctvSwitchPortal" class="btn btn-primary btn-sm">Tampilkan Portal di Popup</button>
                 </div>
               </div>
             </div>
@@ -759,7 +759,8 @@
 
           <div id="cctvPanePortal" class="cctv-pane" role="tabpanel" hidden>
             <div class="cctv-portal-bar">
-              <span>Portal resmi <strong>dishub.depok.go.id/cctv</strong>: ketik nama kamera (mis. <code id="cctvPortalHint">SP RADEN SALEH</code>) pada kolom cari kanan atas portal.</span>
+              <span>Portal resmi <strong>dishub.depok.go.id/cctv</strong>: ketik nama kamera (mis. <code id="cctvPortalHint">SP KSU TOLE ISKANDAR 2</code>) pada kolom cari kanan atas portal.</span>
+              <button type="button" id="btnCctvCopyName" class="btn btn-neu btn-sm">Salin Nama Kamera</button>
             </div>
             <iframe id="cctvPortalFrame" class="cctv-portal-frame" title="Portal CCTV Dishub Kota Depok" loading="lazy" referrerpolicy="no-referrer"></iframe>
           </div>

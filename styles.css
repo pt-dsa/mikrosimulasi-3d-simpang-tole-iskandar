@@ -2786,6 +2786,11 @@ abbr.abbr-term:focus-visible {
   color: var(--text-secondary);
 }
 .cctv-portal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
   font-size: 0.73rem;
   padding: 0.4rem 0.6rem;
   border-radius: var(--radius-sm);
@@ -3192,12 +3197,27 @@ abbr.abbr-term:focus-visible {
   color: var(--text-muted);
   font-weight: 600;
 }
+.gm-read-guide {
+  font-size: 0.67rem;
+  line-height: 1.38;
+  color: var(--text-muted);
+  background: var(--bg-soft, rgba(148, 163, 184, 0.1));
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.tip-lines p {
+  margin: 0 0 0.32rem 0;
+}
+.tip-lines p:last-child {
+  margin-bottom: 0;
+}
 .gm-ses-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  min-inline-size: 86px;
+  min-inline-size: 102px;
   padding: 3px 7px;
   border: 0;
   border-radius: 6px;

@@ -421,11 +421,11 @@
       ctx.textAlign = "left";
       ctx.font = "700 10px Calibri, sans-serif";
       ctx.fillStyle = "#dc2626";
-      ctx.fillText("- ALT-0 (Hasil Survei)", pad.l, 15);
+      ctx.fillText("- ALT-0 Eksisting (Without Project)", pad.l, 15);
       ctx.fillStyle = "#0d9488";
-      ctx.fillText("- ALT-2 (Hasil Analisis)", pad.l + 132, 15);
+      ctx.fillText("- ALT-2 Rekomendasi (With Project)", pad.l + 184, 15);
       ctx.fillStyle = tc.muted;
-      ctx.fillText("○ Node Irisan & Jam Sibuk (Arahkan Kursor)", pad.l + 266, 15);
+      ctx.fillText("○ Node Jam Sibuk", pad.l + 370, 15);
     }
 
     function updateHoverTip(hr, clientX, clientY) {
@@ -438,8 +438,8 @@
       const tag = keyNodeMeta[hr] || (hr >= 6 && hr <= 19 ? "Periode Operasional" : "Periode Lengang");
       tipEl.innerHTML = `
         <div class="cht-head"><span>Pukul ${String(hr).padStart(2, "0")}:00 WIB</span><span class="cht-tag">${tag}</span></div>
-        <div class="cht-row"><span style="color:#dc2626;font-weight:700">ALT-0 (Hasil Survei)</span><strong>${fmtId(p0.avgSpeedKmh, 1)} km/j (CI ${fmtId(p0.avgCi, 2)})</strong></div>
-        <div class="cht-row"><span style="color:#0d9488;font-weight:700">ALT-2 (Hasil Analisis)</span><strong>${fmtId(p2.avgSpeedKmh, 1)} km/j (CI ${fmtId(p2.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span style="color:#dc2626;font-weight:700">ALT-0 Eksisting (Without)</span><strong>${fmtId(p0.avgSpeedKmh, 1)} km/j (CI ${fmtId(p0.avgCi, 2)})</strong></div>
+        <div class="cht-row"><span style="color:#0d9488;font-weight:700">ALT-2 Rekomendasi (With)</span><strong>${fmtId(p2.avgSpeedKmh, 1)} km/j (CI ${fmtId(p2.avgCi, 2)})</strong></div>
         <div class="cht-row"><span>Kenaikan Kecepatan</span><strong style="color:var(--accent-green)">${diff >= 0 ? "+" : ""}${fmtId(diff, 1)} km/j (${diff >= 0 ? "+" : ""}${pct}%)</strong></div>
         <div class="cht-foot">Klik node jam untuk sinkronisasi langsung ke peta 3D</div>`;
       tipEl.hidden = false;
@@ -993,6 +993,9 @@
       }
 
       const lvlWord = (l) => (l >= 4 ? "Macet" : l === 3 ? "Padat" : l === 2 ? "Ramai" : "Lancar");
+      const lvlLong = (l) => (l >= 4 ? "Macet Parah (CI > 2,60)" : l === 3 ? "Padat (CI 1,76-2,60)" : l === 2 ? "Ramai (CI 1,26-1,75)" : "Lancar (CI <= 1,25)");
+      const lvlFromCi = (ci) => (ci <= 1.25 ? 1 : ci <= 1.75 ? 2 : ci <= 2.60 ? 3 : 4);
+      const escAttr = (s) => String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const sesDefs = [
         { id: "pagi", label: "Pagi (06-09)", hours: [6, 7, 8], jump: 7 },
         { id: "siang", label: "Siang (11-14)", hours: [11, 12, 13], jump: 12 },
@@ -1005,34 +1008,60 @@
       if (matrixViewMode === "sessions") {
         matrixHeadHtml = `<tr><th>Ruas &amp; Arah Koridor</th>${sesDefs.map((s) => `<th class="${s.hours.includes(curHr) ? "col-active-year" : ""}">${s.label}</th>`).join("")}</tr>`;
         matrixBodyHtml = segs.map((sd) => {
+          const vbKmh = Number(sd.freeFlowKmh || 38);
           const cells = sesDefs.map((s) => {
-            let spdSum = 0, ciSum = 0, maxL = 1;
-            let spd0Sum = 0;
+            let spdSum = 0, ciSum = 0, spd0Sum = 0, spd2Sum = 0;
+            const hrParts = [];
             for (const h of s.hours) {
               const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
               const sn0 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario");
+              const sn2 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario");
               const c = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 35, ci: 1.0 };
               const c0 = sn0?.segments?.[sd.id] || c;
-              spdSum += c.spdKmh; ciSum += c.ci; spd0Sum += c0.spdKmh;
-              if (c.lvl > maxL) maxL = c.lvl;
+              const c2 = sn2?.segments?.[sd.id] || c;
+              spdSum += c.spdKmh; ciSum += c.ci; spd0Sum += c0.spdKmh; spd2Sum += c2.spdKmh;
+              hrParts.push(`${String(h).padStart(2, "0")}:00 (${fmtId(c.spdKmh, 1)} km/j)`);
             }
             const avgSpd = Math.round(spdSum / s.hours.length);
             const avgSpd0 = Math.round(spd0Sum / s.hours.length);
-            const avgCi = (ciSum / s.hours.length).toFixed(2).replace(".", ",");
+            const avgSpd2 = Math.round(spd2Sum / s.hours.length);
+            const avgCiNum = ciSum / s.hours.length;
+            const avgCi = avgCiNum.toFixed(2).replace(".", ",");
+            const sesLvl = lvlFromCi(avgCiNum);
+            const diff02 = avgSpd2 - avgSpd0;
             const isNow = s.hours.includes(curHr) ? " is-now" : "";
-            const tip = `${sd.friendlyName || sd.nama} | ${s.label}: ${lvlWord(maxL)} (${avgSpd} km/j, CI ${avgCi} vs Eksisting ${avgSpd0} km/j). Klik untuk sinkron peta 3D.`;
-            return `<td><button type="button" class="gm-ses-pill lvl${maxL}${isNow}" data-jump-hour="${s.jump}" title="${tip}"><span>${lvlWord(maxL)}</span>&middot;<strong>${avgSpd}</strong></button></td>`;
+            const tipTitle = `${sd.friendlyName || sd.nama} - ${s.label}`;
+            const tipBody = [
+              `Arti angka "${lvlWord(sesLvl)} · ${avgSpd} km/j": kecepatan rerata kendaraan ${avgSpd} km/jam (turun dari arus bebas ${fmtId(vbKmh, 1)} km/jam), menghasilkan Indeks Kemacetan CI = ${avgCi} -> ${lvlLong(sesLvl)}.`,
+              `Rincian per jam: ${hrParts.join(" · ")}.`,
+              `Perbandingan: ALT-0 Eksisting (Without Project) ${avgSpd0} km/j dibanding ALT-2 Rekomendasi (With Project) ${avgSpd2} km/j (${diff02 >= 0 ? "+" : ""}${diff02} km/j).`,
+              `Klik tombol ini untuk menyinkronkan peta 3D ke sesi ${s.label}.`,
+            ].join("\n");
+            return `<td><button type="button" class="gm-ses-pill lvl${sesLvl}${isNow} status-tip" data-jump-hour="${s.jump}" data-tip-title="${escAttr(tipTitle)}" data-tip="${escAttr(tipBody)}" data-tip-refs="pkji2023,pm96"><span>${lvlWord(sesLvl)}</span>&middot;<strong>${avgSpd} km/j</strong></button></td>`;
           }).join("");
           return `<tr><td><div class="gm-seg-title"><strong>${sd.friendlyName || sd.short}</strong><small>${sd.dirLabel || ""}</small></div></td>${cells}</tr>`;
         }).join("");
       } else {
         matrixHeadHtml = `<tr><th>Ruas Koridor</th>${keyHours.map((h) => `<th class="${h === curHr ? "col-active-year" : ""}">${String(h).padStart(2, "0")}</th>`).join("")}</tr>`;
         matrixBodyHtml = segs.map((sd) => {
+          const vbKmh = Number(sd.freeFlowKmh || 38);
           const cells = keyHours.map((h) => {
             const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
+            const sn0 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt0", "scenario");
+            const sn2 = window.SIM3D.App?.getGmapsSnapshot?.(h, "alt2", "scenario");
             const cell = sn?.segments?.[sd.id] || { lvl: 1, spdKmh: 35, ci: 1.0 };
+            const c0 = sn0?.segments?.[sd.id] || cell;
+            const c2 = sn2?.segments?.[sd.id] || cell;
+            const cLvl = lvlFromCi(cell.ci);
+            const diff02 = Number((c2.spdKmh - c0.spdKmh).toFixed(1));
             const nowCls = h === curHr ? " is-now" : "";
-            return `<td><button type="button" class="gm-matrix-cell lvl${cell.lvl}${nowCls}" data-jump-hour="${h}" title="${sd.friendlyName || sd.nama} (${String(h).padStart(2, "0")}:00 WIB): ${lvlWord(cell.lvl)} ${cell.spdKmh} km/j, CI ${cell.ci}">${Math.round(cell.spdKmh)}</button></td>`;
+            const tipTitle = `${sd.friendlyName || sd.nama} - Pukul ${String(h).padStart(2, "0")}:00 WIB`;
+            const tipBody = [
+              `Kecepatan operasional: ${fmtId(cell.spdKmh, 1)} km/jam dari arus bebas ${fmtId(vbKmh, 1)} km/jam (CI = ${fmtId(cell.ci, 2)} -> ${lvlLong(cLvl)}).`,
+              `Perbandingan: ALT-0 Eksisting (Without Project) ${fmtId(c0.spdKmh, 1)} km/j dibanding ALT-2 Rekomendasi (With Project) ${fmtId(c2.spdKmh, 1)} km/j (${diff02 >= 0 ? "+" : ""}${fmtId(diff02, 1)} km/j).`,
+              `Klik sel ini untuk memutar simulasi 3D ke pukul ${String(h).padStart(2, "0")}:00 WIB.`,
+            ].join("\n");
+            return `<td><button type="button" class="gm-matrix-cell lvl${cLvl}${nowCls} status-tip" data-jump-hour="${h}" data-tip-title="${escAttr(tipTitle)}" data-tip="${escAttr(tipBody)}" data-tip-refs="pkji2023,pm96">${Math.round(cell.spdKmh)}</button></td>`;
           }).join("");
           return `<tr><td><strong>${sd.friendlyName || sd.short}</strong></td>${cells}</tr>`;
         }).join("");
@@ -1168,22 +1197,22 @@
 
       const isPrimaryTc = Boolean(wk7?.isPrimary);
       const tcStatusBadge = isPrimaryTc
-        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Data Hasil Survei Primer (${wk7.primaryCount} slot)</span>`
-        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Analisis Terkalibrasi (Survei 7 Hari &amp; SSOT)</span>`;
+        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Survei Traffic Counting 7 Hari (CSV Diunggah: ${wk7.primaryCount} slot)</span>`
+        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Survei Traffic Counting 7 Hari (Basis SSOT c6fb83295125 &middot; 3 Des 2026)</span>`;
 
       const scCode = window.SIM3D.SSOT?.formatAltCode?.(appCfg.scenario || "alt0") || "ALT-0";
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Profil Hasil Survei &amp; Analisis</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
-            <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 22, 1)} km/j (vs Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 16, 1)})</strong></div>
+            <div class="dash-kpi"><span>Profil Pola Kemacetan 24 Jam</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
+            <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 22, 1)} km/j (ALT-0 Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 16, 1)})</strong></div>
             <div class="dash-kpi"><span>Indeks Kemacetan (CI) Aktif</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.8 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (ALT-2: ${fmtId(gmAlt2?.avgCi ?? 1.2, 2)})</strong></div>
-            <div class="dash-kpi"><span>Validasi Hasil Survei &amp; SSOT</span><strong>${mTip("tc_7hari_method", "21 Sesi 7 Hari | Deviasi -0,001%")}</strong></div>
+            <div class="dash-kpi"><span>Validasi TC 7 Hari &amp; SSOT</span><strong>${mTip("tc_7hari_method", "21 Sesi 7 Hari | Deviasi -0,001%")}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card dash-card-flex">
               <div class="dash-card-head-row">
-                <h3>Kurva Kecepatan Timeseries 24 Jam (ALT-0 Hasil Survei vs ALT-2 Hasil Analisis)</h3>
+                <h3>Kurva Kecepatan 24 Jam (ALT-0 Eksisting dibanding ALT-2 Rekomendasi)</h3>
                 <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm">Unduh CSV Timeseries</button>
               </div>
               <div class="chart-stage" id="stageGmapsTs">
@@ -1208,6 +1237,7 @@
                   <button type="button" class="gm-mode-btn${matrixViewMode === "hourly" ? " active" : ""}" data-matrix-mode="hourly">Rinci 12 Jam</button>
                 </div>
               </div>
+              <div class="gm-read-guide">Cara membaca: <strong>Status &middot; Kecepatan Rerata (km/jam)</strong>. Arahkan kursor pada tombol untuk arti angka, rincian per jam, dan perbandingan ALT-0 dibanding ALT-2.</div>
               <div class="table-wrapper is-full-fit" tabindex="0" role="region" aria-label="Tabel Pola Kemacetan Koridor">
                 <table class="dash-table" id="tblCongestionMatrix">
                   <thead>${matrixHeadHtml}</thead>
@@ -1227,7 +1257,7 @@
           <div class="dash-card" id="tc7dSectionCard" style="margin-top:0.75rem">
             <div class="tc7d-toolbar">
               <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-                <h3 style="margin:0">Rekap Hasil Survei &amp; Analisis Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)</h3>
+                <h3 style="margin:0">Rekap Hasil Survei Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)</h3>
                 <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="gmaps_traffic,pkji2023,pedomanFs2026,pm96,nurhakim2023" aria-label="Detail Metodologi Perhitungan Traffic Counting 7 Hari">i</button>
                 ${tcStatusBadge}
               </div>
