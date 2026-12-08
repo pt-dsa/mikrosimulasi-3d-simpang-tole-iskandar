@@ -66,6 +66,10 @@
   let lastHudUpdate = -1;
   let lastSsotLiveRefresh = -1;
   let lastCycle24Hour = 17;
+  let lastSigVisualKey = "";
+  let lastCompassDeg = "";
+  let dtSmooth = 0.0167;
+  const frameSamplesMs = [];
   let telemetryHistory = [];
   let cameraDirty = true;
   let fpsFrames = 0;
@@ -197,32 +201,39 @@
     window.SIM3D.Glossary?.decorate?.(el);
   }
 
-  function updateSignalVisuals() {
+  const SIG_ON_COL_OBJS = [new THREE.Color(0xff2a2a), new THREE.Color(0xffb800), new THREE.Color(0x22ff66)];
+  const SIG_OFF_COL_OBJS = [new THREE.Color(0x3b0a0a), new THREE.Color(0x3b2a00), new THREE.Color(0x063b17)];
+  const SIG_ON_COLS = [0xff2a2a, 0xffb800, 0x22ff66];
+  const SIG_OFF_COLS = [0x3b0a0a, 0x3b2a00, 0x063b17];
+
+  function updateSignalVisuals(force = false) {
     if (!worldRefs || !engine) return;
     const apillOn = CFG.scenario === "alt2" || CFG.scenario === "alt3";
-    const onColObjs = [new THREE.Color(0xff2a2a), new THREE.Color(0xffb800), new THREE.Color(0x22ff66)];
-    const offColObjs = [new THREE.Color(0x3b0a0a), new THREE.Color(0x3b2a00), new THREE.Color(0x063b17)];
-    const onCols = [0xff2a2a, 0xffb800, 0x22ff66];
-    const offCols = [0x3b0a0a, 0x3b2a00, 0x063b17];
+    const sKsuMain = engine.getSignalState(CFG, "ksu", "main");
+    const sKsuMin = engine.getSignalState(CFG, "ksu", "minor");
+    const sRsMain = engine.getSignalState(CFG, "rs", "main");
+    const sRsMin = engine.getSignalState(CFG, "rs", "minor");
+    const sPel = engine.getSignalState(CFG, "pelican", "midblock");
+    const ms = engine.state.marshalState || {};
+    const visKey = apillOn
+      ? `A|${sKsuMain.state}:${sKsuMain.rem}|${sKsuMin.state}:${sKsuMin.rem}|${sRsMain.state}:${sRsMain.rem}|${sRsMin.state}:${sRsMin.rem}|${sPel.state}:${sPel.pedActive ? Math.ceil(sPel.pedRem) : 0}|${sKsuMain.pedActive ? 1 : 0}|${sRsMain.pedActive ? 1 : 0}`
+      : `M|${CFG.scenario}|${ms.ksu?.phase || ""}|${ms.rs?.phase || ""}|${ms.yogya?.phase || ""}`;
+    if (!force && visKey === lastSigVisualKey) return;
+    lastSigVisualKey = visKey;
+
     const applyGantry = (list, st) => {
       if (!list || !list.length) return;
       const idx = st === "OFF" ? -1 : { RED: 0, AMBER: 1, GREEN: 2 }[st];
       list.forEach((bulbs) => bulbs.forEach((b, i) => {
         const isLit = i === idx;
         if (b && b.inst && typeof b.index === "number") {
-          b.inst.setColorAt(b.index, isLit ? onColObjs[i] : offColObjs[i]);
+          b.inst.setColorAt(b.index, isLit ? SIG_ON_COL_OBJS[i] : SIG_OFF_COL_OBJS[i]);
           if (b.inst.instanceColor) b.inst.instanceColor.needsUpdate = true;
         } else if (b && b.material) {
-          b.material.color.setHex(isLit ? onCols[i] : offCols[i]);
+          b.material.color.setHex(isLit ? SIG_ON_COLS[i] : SIG_OFF_COLS[i]);
         }
       }));
     };
-
-    const sKsuMain = engine.getSignalState(CFG, "ksu", "main");
-    const sKsuMin = engine.getSignalState(CFG, "ksu", "minor");
-    const sRsMain = engine.getSignalState(CFG, "rs", "main");
-    const sRsMin = engine.getSignalState(CFG, "rs", "minor");
-    const sPel = engine.getSignalState(CFG, "pelican", "midblock");
 
     applyGantry(worldRefs.signalBulbs.ksuMain, sKsuMain.state);
     applyGantry(worldRefs.signalBulbs.ksuMinor, sKsuMin.state);
@@ -732,8 +743,26 @@
     drawLiveChart();
     if (lastSsotLiveRefresh < 0 || engine.state.simTime - lastSsotLiveRefresh >= 1.2) {
       lastSsotLiveRefresh = engine.state.simTime;
-      renderSSOTBox();
+      updateSsotLivePill();
     }
+  }
+
+  function updateSsotLivePill() {
+    const spdEl = document.getElementById("ssotLiveSpeedVal");
+    const adjEl = document.getElementById("ssotLiveAdjVal");
+    if (!spdEl || !adjEl) {
+      renderSSOTBox();
+      return;
+    }
+    const lt = engine?.state?.liveTelemetry;
+    const lastHist = telemetryHistory[telemetryHistory.length - 1];
+    const spdLive = lt?.speedKmh ?? lastHist?.kecepatan_kmj ?? null;
+    const dlyLive = lt?.rsWaitS ?? lastHist?.tundaan_rs_det ?? null;
+    const dynAdj = window.SIM3D.SSOT.computeDynamicAdjustmentFactor?.(CFG.scenario, CFG.frictionPct, CFG.weatherMode, CFG) ?? 1.0;
+    spdEl.textContent = spdLive !== null
+      ? `${Number(spdLive).toFixed(1).replace(".", ",")} km/j · ${Number(dlyLive || 0).toFixed(1).replace(".", ",")} det`
+      : "Siap";
+    adjEl.textContent = `${dynAdj.toFixed(2).replace(".", ",")}x (HS ${CFG.frictionPct}%)`;
   }
 
   function drawLiveChart() {
@@ -808,8 +837,8 @@
     const dlyLive = lt?.rsWaitS ?? lastHist?.tundaan_rs_det ?? null;
     const liveStrip = `
       <div class="ssot-live-row">
-        <div class="ssot-live-pill"><span>Live Simulasi 3D</span><strong>${spdLive !== null ? `${Number(spdLive).toFixed(1).replace(".", ",")} km/j &middot; ${Number(dlyLive || 0).toFixed(1).replace(".", ",")} det` : "Siap"}</strong></div>
-        <div class="ssot-live-pill"><span>Koreksi HS &amp; Cuaca</span><strong>${dynAdj.toFixed(2).replace(".", ",")}x (HS ${CFG.frictionPct}%)</strong></div>
+        <div class="ssot-live-pill"><span>Live Simulasi 3D</span><strong id="ssotLiveSpeedVal">${spdLive !== null ? `${Number(spdLive).toFixed(1).replace(".", ",")} km/j &middot; ${Number(dlyLive || 0).toFixed(1).replace(".", ",")} det` : "Siap"}</strong></div>
+        <div class="ssot-live-pill"><span>Koreksi HS &amp; Cuaca</span><strong id="ssotLiveAdjVal">${dynAdj.toFixed(2).replace(".", ",")}x (HS ${CFG.frictionPct}%)</strong></div>
       </div>`;
     const periodNote = `Beban ${snap.year} &middot; ${snap.periodLabel}: ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.corridorSmpHr).toLocaleString("id-ID")} smp/j)`;
 
@@ -1429,6 +1458,7 @@
     const ease = 1 - Math.pow(1 - t, 3);
     camera.position.lerpVectors(activeCamAnim.fromPos, activeCamAnim.toPos, ease);
     controls.target.lerpVectors(activeCamAnim.fromTgt, activeCamAnim.toTgt, ease);
+    cameraDirty = true;
     if (t >= 1) activeCamAnim = null;
   }
 
@@ -2227,13 +2257,13 @@
     renderer.shadowMap.autoUpdate = false;
 
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 2.5, 1850);
+    camera = new THREE.PerspectiveCamera(44, cachedWrapW / cachedWrapH, 1.4, 1850);
 
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI * 0.485;
-    controls.minDistance = 16;
+    controls.minDistance = 10;
     controls.maxDistance = 680;
     controls.screenSpacePanning = false;
     controls.addEventListener("change", () => { cameraDirty = true; });
@@ -2314,17 +2344,17 @@
 
     function animate(now) {
       requestAnimationFrame(animate);
-      const dtReal = Math.min(0.05, Math.max(0.001, (now - lastSimWallTime) / 1000));
+      const rawMs = Math.max(1, now - lastSimWallTime);
       lastSimWallTime = now;
+      if (frameSamplesMs.length >= 180) frameSamplesMs.shift();
+      frameSamplesMs.push(rawMs);
+
+      const dtClamped = Math.min(0.05, Math.max(0.001, rawMs / 1000));
+      dtSmooth = CFG.speedMul <= 1.1 ? (dtSmooth * 0.72 + dtClamped * 0.28) : dtClamped;
+      const dtReal = Math.min(0.05, dtSmooth);
 
       stepCameraAnim(now);
       controls.update();
-
-      const compassEl = document.getElementById("compassNeedle");
-      if (compassEl) {
-        const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
-        compassEl.style.transform = `rotate(${(az * 180) / Math.PI}deg)`;
-      }
 
       if (!CFG.paused && !CFG.freezeRender) {
         const simDt = dtReal * CFG.speedMul;
@@ -2335,12 +2365,21 @@
           stats = engine.step(simDt / subSteps, CFG, worldRefs, false, s < subSteps - 1);
         }
         window.SIM3D.World.updateWeatherVisuals(worldRefs, dtReal, CFG.weatherMode, CFG.scenario, controls.target, lights, scene, CFG.lighting);
-        updateSignalVisuals();
+        updateSignalVisuals(false);
         if (stats) updateLiveHud(stats);
       }
 
       if (!CFG.freezeRender) {
-        if (cameraDirty || !CFG.paused) {
+        if (cameraDirty) {
+          const compassEl = document.getElementById("compassNeedle");
+          if (compassEl) {
+            const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z);
+            const degStr = ((az * 180) / Math.PI).toFixed(1);
+            if (degStr !== lastCompassDeg) {
+              lastCompassDeg = degStr;
+              compassEl.style.transform = `rotate(${degStr}deg)`;
+            }
+          }
           updateAllOverlays();
           cameraDirty = false;
         }
@@ -2377,6 +2416,17 @@
       calls: renderer?.info?.render?.calls ?? 0,
       triangles: renderer?.info?.render?.triangles ?? 0,
     }),
+    getFrameTiming: () => {
+      if (!frameSamplesMs.length) return { count: 0, avgMs: 0, p95Ms: 0, maxMs: 0 };
+      const sorted = frameSamplesMs.slice().sort((a, b) => a - b);
+      const sum = sorted.reduce((a, b) => a + b, 0);
+      return {
+        count: sorted.length,
+        avgMs: Number((sum / sorted.length).toFixed(2)),
+        p95Ms: Number(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))].toFixed(2)),
+        maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
+      };
+    },
     renderOnce: () => {
       if (renderer && scene && camera) {
         const wrapEl = renderer.domElement?.parentElement;

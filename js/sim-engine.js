@@ -97,20 +97,33 @@
     const vehTintedMat = VM.createMaskedVehicleMaterial({ usePaintMask: true, roughness: 0.28, metalness: 0.34, envMapIntensity: 1.18 });
     const vehFixedMat = VM.createMaskedVehicleMaterial({ usePaintMask: false, roughness: 0.30, metalness: 0.28, envMapIntensity: 1.10 });
     const wheelMat = VM.createMaskedVehicleMaterial({ usePaintMask: false, roughness: 0.50, metalness: 0.36, envMapIntensity: 1.05 });
+    const glassMat = VM.createGlassMaterial();
 
     const variants = {};
     for (const vKey of VARIANT_KEYS) {
       const spec = VEHICLE_SPECS[vKey];
       const useTinted = vKey.startsWith("sm_") || vKey.startsWith("mp_");
-      const geo = VM.buildVariantGeometry(vKey);
-      const im = new THREE.InstancedMesh(geo, useTinted ? vehTintedMat : vehFixedMat, spec.poolCap);
+      const bundle = VM.buildVariantBundle(vKey);
+      const im = new THREE.InstancedMesh(bundle.bodyGeo, useTinted ? vehTintedMat : vehFixedMat, spec.poolCap);
       im.count = 0;
       im.castShadow = true;
       im.receiveShadow = false;
       im.frustumCulled = false;
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       vehicleGroup.add(im);
-      variants[vKey] = { im, count: 0, cap: spec.poolCap };
+
+      let glassIm = null;
+      if (bundle.glassGeo) {
+        glassIm = new THREE.InstancedMesh(bundle.glassGeo, glassMat, spec.poolCap);
+        glassIm.count = 0;
+        glassIm.castShadow = false;
+        glassIm.receiveShadow = false;
+        glassIm.frustumCulled = false;
+        glassIm.renderOrder = 6;
+        glassIm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        vehicleGroup.add(glassIm);
+      }
+      variants[vKey] = { im, glassIm, count: 0, cap: spec.poolCap };
     }
 
     // 2 Shared Spinning Alloy Wheel Pools (+2 Draw Calls total for all spinning/steering wheels!)
@@ -205,7 +218,7 @@
       variants,
       wheels: { wheelCar, wheelMoto },
       lights: { headSpot, headBeam, tailBrake, amberSignal, amberHalo, interiorCab },
-      mats: { headBeamMat, interiorCabMat, amberHaloMat, vehTintedMat, vehFixedMat, wheelMat },
+      mats: { headBeamMat, interiorCabMat, amberHaloMat, vehTintedMat, vehFixedMat, wheelMat, glassMat },
     };
     return POOL;
   }
@@ -845,7 +858,7 @@
       variantCounts: { SM: 0, MP: 0, AU: 0, BUS: 0, KB: 0 },
       perVariantCounts: {},
       lightMetrics: { headSpot: 0, headBeam: 0, tailBrake: 0, amberSignal: 0, amberHalo: 0, interiorCab: 0 },
-      dynamicsMetrics: { maxAbsRoll: 0, maxAbsPitch: 0, maxWheelSpin: 0, activeCarWheels: 0, activeMotoWheels: 0 },
+      dynamicsMetrics: { maxAbsRoll: 0, maxAbsPitch: 0, maxWheelSpin: 0, activeCarWheels: 0, activeMotoWheels: 0, activeGlassCount: 0 },
       blinkerAudit: { checked: 0, wrongSide: 0 },
       maxJuncStallSec: 0,
       queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
@@ -997,6 +1010,7 @@
         ngetemTimer: 0,
         ngetemCooldown: 8 + Math.random() * 14,
         _pos: new THREE.Vector3(),
+        _visPos: new THREE.Vector3(),
         _dir: new THREE.Vector3(),
         _yaw: 0,
         _renderYaw: 0,
@@ -1010,6 +1024,7 @@
         _heavePhase: Math.random() * Math.PI * 2,
       };
       sampleRouteInto(route.poly, v.s, effectiveRouteLat(v, v.s), v._pos, v._dir);
+      v._visPos.copy(v._pos);
       v._yaw = Math.atan2(v._dir.x, v._dir.z);
       v._renderYaw = v._yaw;
       return v;
@@ -1868,8 +1883,18 @@
           veh._yaw = Math.atan2(veh._dir.x, veh._dir.z);
         }
 
-        // Dynamic visual kinematics: smooth steering yaw, suspension pitch, car roll / motorcycle lean, & wheel spin
+        // Dynamic visual kinematics: smooth position/steering damping, suspension pitch, car roll / moto lean, & wheel spin
         const safeDt = Math.max(0.008, dt);
+        const dpX = veh._pos.x - veh._visPos.x;
+        const dpZ = veh._pos.z - veh._visPos.z;
+        if (dpX * dpX + dpZ * dpZ > 12.0) {
+          veh._visPos.copy(veh._pos);
+        } else {
+          const posAlpha = 1.0 - Math.exp(-24.0 * safeDt);
+          veh._visPos.x += dpX * posAlpha;
+          veh._visPos.y = veh._pos.y;
+          veh._visPos.z += dpZ * posAlpha;
+        }
         let dYaw = veh._yaw - veh._renderYaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -2220,7 +2245,7 @@
       if (pool.mats.amberHaloMat) pool.mats.amberHaloMat.opacity = isNight ? 0.82 : 0.64;
 
       let cSpot = 0, cBeam = 0, cTail = 0, cAmb = 0, cHalo = 0, cCab = 0;
-      let cCarW = 0, cMotoW = 0;
+      let cCarW = 0, cMotoW = 0, cGlass = 0;
       let maxAbsRoll = 0, maxAbsPitch = 0, maxWheelSpin = 0;
       let blinkChecked = 0, blinkWrong = 0;
       const lm = pool.lights;
@@ -2235,20 +2260,25 @@
         const idx = slot.count++;
         groupCounts[v.group] = (groupCounts[v.group] || 0) + 1;
 
+        const vPos = v._visPos || v._pos;
         const rYaw = v._renderYaw ?? v._yaw;
         const rPitch = v._pitch || 0;
         const rRoll = v._roll || 0;
-        const heaveY = v.v > 0.4 ? Math.sin(v._heavePhase || 0) * (v.spec.isMoto ? 0.005 : 0.009) : 0;
+        const heaveY = v.v > 0.4 ? Math.sin(v._heavePhase || 0) * (v.spec.isMoto ? 0.004 : 0.007) : 0;
 
         if (Math.abs(rRoll) > maxAbsRoll) maxAbsRoll = Math.abs(rRoll);
         if (Math.abs(rPitch) > maxAbsPitch) maxAbsPitch = Math.abs(rPitch);
         if (v._wheelSpin > maxWheelSpin) maxWheelSpin = v._wheelSpin;
 
-        _dummy.position.set(v._pos.x, v._pos.y + heaveY, v._pos.z);
+        _dummy.position.set(vPos.x, vPos.y + heaveY, vPos.z);
         _dummy.rotation.set(rPitch, rYaw, rRoll, "YXZ");
         _dummy.scale.set(1, 1, 1);
         _dummy.updateMatrix();
         slot.im.setMatrixAt(idx, _dummy.matrix);
+        if (slot.glassIm) {
+          slot.glassIm.setMatrixAt(idx, _dummy.matrix);
+          cGlass++;
+        }
         if (v.variant.startsWith("sm_") || v.variant.startsWith("mp_")) {
           slot.im.setColorAt(idx, v.tintColor);
         }
@@ -2256,7 +2286,7 @@
         // Spinning & Steering Alloy Wheels (car wheels planted flat on road; moto wheels lean with bike!)
         const wSpecs = v.spec.wheels || [];
         if (wSpecs.length > 0 && wm) {
-          _wBase.position.copy(v._pos);
+          _wBase.position.copy(vPos);
           _wBase.rotation.set(0, rYaw, v.spec.isMoto ? rRoll : 0, "YXZ");
           _wBase.scale.set(1, 1, 1);
           _wBase.updateMatrix();
@@ -2295,20 +2325,20 @@
         if (headOn && cSpot + 2 <= lm.headSpot.instanceMatrix.count) {
           const zF = zFront + 0.03;
           if (v.group === "SM") {
-            _dummy.position.set(v._pos.x + sinY * zF, v._pos.y + headY, v._pos.z + cosY * zF);
+            _dummy.position.set(vPos.x + sinY * zF, vPos.y + headY, vPos.z + cosY * zF);
             _dummy.scale.set(0.92, 0.92, 1.0);
             _dummy.updateMatrix();
             lm.headSpot.setMatrixAt(cSpot++, _dummy.matrix);
           } else {
             for (const sgn of [-1, 1]) {
-              _dummy.position.set(v._pos.x + sinY * zF + rightX * lampHalfW * sgn, v._pos.y + headY, v._pos.z + cosY * zF + rightZ * lampHalfW * sgn);
+              _dummy.position.set(vPos.x + sinY * zF + rightX * lampHalfW * sgn, vPos.y + headY, vPos.z + cosY * zF + rightZ * lampHalfW * sgn);
               _dummy.scale.set(1.05, 0.85, 1.0);
               _dummy.updateMatrix();
               lm.headSpot.setMatrixAt(cSpot++, _dummy.matrix);
             }
           }
           if (beamOn && cBeam < lm.headBeam.instanceMatrix.count) {
-            _dummy.position.set(v._pos.x + sinY * (zFront + 0.05), 0.145, v._pos.z + cosY * (zFront + 0.05));
+            _dummy.position.set(vPos.x + sinY * (zFront + 0.05), 0.145, vPos.z + cosY * (zFront + 0.05));
             _dummy.scale.set(v.group === "SM" ? 0.62 : 1.12, 1, v.group === "SM" ? 0.78 : 1.05);
             _dummy.updateMatrix();
             lm.headBeam.setMatrixAt(cBeam++, _dummy.matrix);
@@ -2319,14 +2349,14 @@
           const zB = zRear - 0.03;
           _tmpCol.copy(v.braking ? _brakeHiCol : _brakeLoCol);
           if (v.group === "SM") {
-            _dummy.position.set(v._pos.x + sinY * zB, v._pos.y + tailY, v._pos.z + cosY * zB);
+            _dummy.position.set(vPos.x + sinY * zB, vPos.y + tailY, vPos.z + cosY * zB);
             _dummy.scale.set(0.85, 0.85, 1);
             _dummy.updateMatrix();
             lm.tailBrake.setColorAt(cTail, _tmpCol);
             lm.tailBrake.setMatrixAt(cTail++, _dummy.matrix);
           } else {
             for (const sgn of [-1, 1]) {
-              _dummy.position.set(v._pos.x + sinY * zB + rightX * lampHalfW * sgn, v._pos.y + tailY, v._pos.z + cosY * zB + rightZ * lampHalfW * sgn);
+              _dummy.position.set(vPos.x + sinY * zB + rightX * lampHalfW * sgn, vPos.y + tailY, vPos.z + cosY * zB + rightZ * lampHalfW * sgn);
               _dummy.scale.set(1.08, 0.90, 1);
               _dummy.updateMatrix();
               lm.tailBrake.setColorAt(cTail, _tmpCol);
@@ -2344,11 +2374,11 @@
             for (const end of [-1, 1]) {
               if (cAmb >= lm.amberSignal.instanceMatrix.count) break;
               const endZ = end > 0 ? zFront + 0.02 : zRear - 0.02;
-              const by = v._pos.y + (end > 0 ? headY : tailY) + 0.04;
-              const bx = v._pos.x + sinY * endZ + rightX * sideDist * side;
-              const bz = v._pos.z + cosY * endZ + rightZ * sideDist * side;
+              const by = vPos.y + (end > 0 ? headY : tailY) + 0.04;
+              const bx = vPos.x + sinY * endZ + rightX * sideDist * side;
+              const bz = vPos.z + cosY * endZ + rightZ * sideDist * side;
               if (isTurning && sgn !== 0) {
-                const dotRight = (bx - v._pos.x) * rightX + (bz - v._pos.z) * rightZ;
+                const dotRight = (bx - vPos.x) * rightX + (bz - vPos.z) * rightZ;
                 blinkChecked++;
                 if (dotRight * sgn <= 0) blinkWrong++;
               }
@@ -2368,7 +2398,7 @@
         if ((isNight || isSunset) && v.spec.hasCabinGlow && cCab < lm.interiorCab.instanceMatrix.count) {
           const scaleZ = v.group === "BUS" ? 2.4 : 1.0;
           const scaleY = v.group === "BUS" ? 1.55 : 0.95;
-          _dummy.position.set(v._pos.x, v._pos.y + (v.group === "BUS" ? 2.02 : 1.38), v._pos.z);
+          _dummy.position.set(vPos.x, vPos.y + (v.group === "BUS" ? 2.02 : 1.38), vPos.z);
           _dummy.scale.set(v.group === "BUS" ? 1.32 : 0.95, scaleY, scaleZ);
           _dummy.updateMatrix();
           lm.interiorCab.setMatrixAt(cCab++, _dummy.matrix);
@@ -2383,6 +2413,10 @@
         if (s.count > 0) {
           s.im.instanceMatrix.needsUpdate = true;
           if (s.im.instanceColor) s.im.instanceColor.needsUpdate = true;
+        }
+        if (s.glassIm) {
+          s.glassIm.count = s.count;
+          if (s.count > 0) s.glassIm.instanceMatrix.needsUpdate = true;
         }
       }
 
@@ -2409,6 +2443,7 @@
         maxWheelSpin: Number(maxWheelSpin.toFixed(2)),
         activeCarWheels: cCarW,
         activeMotoWheels: cMotoW,
+        activeGlassCount: cGlass,
       };
       if (blinkChecked > 0) {
         state.blinkerAudit.checked += blinkChecked;
@@ -2634,7 +2669,7 @@
 
     function setEnvironmentMap(envMap) {
       if (!pool || !pool.mats) return;
-      [pool.mats.vehTintedMat, pool.mats.vehFixedMat, pool.mats.wheelMat].forEach((m) => {
+      [pool.mats.vehTintedMat, pool.mats.vehFixedMat, pool.mats.wheelMat, pool.mats.glassMat].forEach((m) => {
         if (!m) return;
         m.envMap = envMap || null;
         m.needsUpdate = true;
