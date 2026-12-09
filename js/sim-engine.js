@@ -866,10 +866,10 @@
     };
 
     const SCENARIO_DYNAMICS = {
-      alt0: { demandMul: 1.38, maxVehMul: 1.56, seedStepMul: 0.54, speedMul: 0.52, ngetemBoost: 2.15, queueVisualScale: 1.35 },
-      alt1: { demandMul: 0.98, maxVehMul: 1.06, seedStepMul: 0.84, speedMul: 0.78, ngetemBoost: 0.45, queueVisualScale: 0.96 },
-      alt2: { demandMul: 0.68, maxVehMul: 0.78, seedStepMul: 1.12, speedMul: 1.10, ngetemBoost: 0.0,  queueVisualScale: 0.70 },
-      alt3: { demandMul: 0.58, maxVehMul: 0.68, seedStepMul: 1.24, speedMul: 1.22, ngetemBoost: 0.0,  queueVisualScale: 0.56 },
+      alt0: { demandMul: 1.44, maxVehMul: 1.64, seedStepMul: 0.48, speedMul: 1.00, ngetemBoost: 2.30, queueVisualScale: 1.35 },
+      alt1: { demandMul: 1.02, maxVehMul: 1.08, seedStepMul: 0.80, speedMul: 1.04, ngetemBoost: 0.55, queueVisualScale: 0.96 },
+      alt2: { demandMul: 0.70, maxVehMul: 0.80, seedStepMul: 1.10, speedMul: 1.12, ngetemBoost: 0.0,  queueVisualScale: 0.70 },
+      alt3: { demandMul: 0.60, maxVehMul: 0.70, seedStepMul: 1.22, speedMul: 1.18, ngetemBoost: 0.0,  queueVisualScale: 0.56 },
     };
     function getScDyn(sc) { return SCENARIO_DYNAMICS[sc] || SCENARIO_DYNAMICS.alt0; }
 
@@ -1170,7 +1170,7 @@
       };
 
       const demandScale = Math.max(0.7, Math.min(1.5, Number(cfg.volScale || 1.0) * (cfg.year === "2046" ? 1.35 : cfg.year === "2041" ? 1.2 : 1.0)));
-      const alt0HoldMul = sc === "alt0" ? 1.32 : 1.0;
+      const alt0HoldMul = sc === "alt0" ? 1.48 : 1.0;
       stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, (10.5 / demandScale), (8.2 * alt0HoldMul) * Math.min(1.25, demandScale));
       stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, (9.5 / demandScale), (9.0 * alt0HoldMul) * Math.min(1.25, demandScale));
 
@@ -1477,20 +1477,17 @@
       const sc = cfg.scenario || "alt0";
       const scDyn = getScDyn(sc);
       const frictionPct = Number(cfg.frictionPct ?? 75);
-      // PKJI 2023 FVBHS side-friction speed reduction + per-scenario discharge efficiency
-      const frictionMul = Math.max(0.58, 1.0 - (frictionPct / 100) * 0.36);
+      // Natural free-flow speed on open road; congestion forms organically from bottlenecks, marshals & tight queues!
+      const frictionMul = Math.max(0.84, 1.0 - (frictionPct / 100) * 0.16);
       let maxAllowedV = veh.maxV * envFactor * frictionMul * scDyn.speedMul;
 
-      // Side-friction slowdown in commercial Yogya / KSU / RS zones & connecting 261.99 m corridor
-      if (frictionPct > 15) {
-        const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 56;
-        const nearKsu = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 46;
-        const nearRs = Math.hypot(veh._pos.x - worldRefs.rsXY[0], veh._pos.z - (-worldRefs.rsXY[1])) < 44;
-        const inLink262 = sc === "alt0" && veh._pos.x >= worldRefs.ksuXY[0] - 25 && veh._pos.x <= worldRefs.rsXY[0] + 25;
-        if (nearYogya || nearKsu || (sc === "alt0" && (nearRs || inLink262))) {
+      // Localized side-friction slowdown ONLY right at commercial Yogya Depok friction spot (24 m), not open road!
+      if (frictionPct > 25) {
+        const nearYogyaSpot = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 24;
+        if (nearYogyaSpot) {
           const zoneSlow = sc === "alt0"
-            ? Math.max(0.42, 1.0 - (frictionPct / 100) * 0.48)
-            : Math.max(0.56, 1.0 - (frictionPct / 100) * 0.30);
+            ? Math.max(0.76, 1.0 - (frictionPct / 100) * 0.24)
+            : Math.max(0.84, 1.0 - (frictionPct / 100) * 0.16);
           maxAllowedV *= zoneSlow;
           if (veh.ngetemTimer > 0) {
             return { targetV: 0, mustBrake: true, hardStop: true };
@@ -1559,9 +1556,9 @@
               shouldStop = true;
             } else if (st.marshalControl === "minor" && ms.phase !== "MINOR_GO") {
               shouldStop = true;
-            } else if (distToStop > 0 && distToStop < 18) {
-              // Marshal waves traffic through with cautious unsignalized speed through conflict apex
-              targetV = Math.min(targetV, sc === "alt0" ? 3.8 : 6.4);
+            } else if (distToStop > 0 && distToStop < 14) {
+              // Marshal waves traffic through with cautious unsignalized speed ONLY inside conflict apex
+              targetV = Math.min(targetV, sc === "alt0" ? 6.2 : 8.2);
             }
           }
         }
@@ -1588,21 +1585,22 @@
         hardStop = true;
       }
 
-      // 3. Same-route leader headway
+      // 3. Tight realistic Indonesian same-route leader headway (bumper-to-bumper queuing, brisk open-road flow)
+      const stopGap = veh.group === "SM" ? 0.62 : 0.85;
       for (let i = 0; i < state.vehicles.length; i++) {
         const other = state.vehicles[i];
         if (other === veh || !other.visible) continue;
         if (other.route === veh.route && other.s > veh.s) {
           const gap = (other.s - other.len * 0.5) - (veh.s + veh.len * 0.5);
-          const safeGap = 1.85 + (veh.v * 0.95);
-          if (gap < safeGap + 24) {
-            if (gap <= 1.45) {
+          const safeGap = stopGap + (veh.v * 0.62);
+          if (gap < safeGap + 22) {
+            if (gap <= stopGap) {
               targetV = 0;
               mustBrake = true;
               hardStop = true;
             } else {
-              const kinV = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.05, gap - 1.35)));
-              const followV = Math.min(Math.max(0, (gap - 1.45) / 1.05), kinV);
+              const kinV = Math.sqrt(Math.max(0, 2 * veh.dec * Math.max(0.04, gap - stopGap + 0.06)));
+              const followV = Math.min(Math.max(0, (gap - stopGap) / 0.62), kinV);
               if (followV < targetV) {
                 targetV = followV;
                 if (followV < veh.v - 0.3) mustBrake = true;
@@ -1781,7 +1779,7 @@
         } else if (targetV < veh.v) {
           veh.v = Math.max(targetV, veh.v - veh.dec * dt);
         } else {
-          veh.v = Math.min(targetV, veh.v + veh.acc * dt);
+          veh.v = Math.min(targetV, veh.v + veh.acc * 1.18 * dt);
         }
         if (targetV <= 0.05 && veh.v < 0.75) veh.v = 0;
         veh.braking = mustBrake || veh.v < 0.75;
@@ -1953,7 +1951,7 @@
         state.dynamicHour
       ) || 3960;
       const scaleRate = Math.max(0.25, Math.min(2.10, (demandVehH / 3960) * scDyn.maxVehMul));
-      const entryClearM = cfg.scenario === "alt0" ? 9.4 : cfg.scenario === "alt1" ? 14.5 : 18.5;
+      const entryClearM = cfg.scenario === "alt0" ? 7.6 : cfg.scenario === "alt1" ? 12.5 : 17.5;
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const rt = routes[rIdx];
@@ -2645,8 +2643,8 @@
 
       const scDyn = getScDyn(cfg.scenario || "alt0");
       const baseYrStep = cfg.year === "2046" ? 24 : cfg.year === "2041" ? 27 : cfg.year === "2036" ? 31 : 35;
-      const yrScale = Math.max(12.5, baseYrStep * scDyn.seedStepMul);
-      const minGapSq = cfg.scenario === "alt0" ? 8.8 * 8.8 : 13.5 * 13.5;
+      const yrScale = Math.max(10.0, baseYrStep * scDyn.seedStepMul);
+      const minGapSq = cfg.scenario === "alt0" ? 6.8 * 6.8 : 11.5 * 11.5;
       for (const rt of routes) {
         const stepS = rt.isMajor ? yrScale : yrScale + 6;
         for (let s = 18; s < rt.poly.totalLen - 35; s += stepS) {
