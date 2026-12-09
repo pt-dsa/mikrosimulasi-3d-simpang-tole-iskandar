@@ -74,7 +74,10 @@
     "PSV": { full: "Parking / Stopping Vehicles", desc: "Komponen hambatan samping kendaraan parkir atau berhenti/ngetem di badan jalan (bobot 1,0)." },
     "EEV": { full: "Entry / Exit Vehicles", desc: "Komponen hambatan samping kendaraan keluar-masuk akses toko/SPBU/perumahan (bobot 0,7)." },
     "SMV": { full: "Slow Moving Vehicles", desc: "Komponen hambatan samping kendaraan lambat di tepi jalan (bobot 0,4)." },
-    "SSOT": { full: "Single Source of Truth (Sumber Data Tunggal Terverifikasi)", desc: "Satu basis data acuan resmi yang terkunci (Hash c6fb83295125) sehingga seluruh angka lalu lintas, kinerja Simpang Ganda, ekonomi 20 tahun, dan visualisasi 3D konsisten." },
+    "Database Kajian": {
+      full: "Hasil Analisis Berbagai Sumber",
+      desc: "Basis data acuan resmi terkunci (Hash c6fb83295125) hasil sintesis berbagai sumber terverifikasi: Nurhakim (2023, PTDI-STTD Bekasi), Dishub Kota Depok & BPTJ Kemenhub (Biskita Trans Depok & ATCS), BPS Kota Depok (2025), BBPJN DKI-Jabar (Preservasi Hotmix 2026), audit geometri satelit/OSM, serta pedoman PKJI 2023 & Pd T-19-2005-B.",
+    },
     "Pd T-19-2005-B": { full: "Pedoman Studi Kelayakan Proyek Jalan dan Jembatan", desc: "Pedoman evaluasi kelayakan ekonomi 20 tahun proyek jalan (kriteria NPV > 0, BCR > 1,0, IRR > SDR 10%)." },
     "Pd T-15-2005-B": { full: "Pedoman Perhitungan Biaya Operasi Kendaraan (BOK)", desc: "Pedoman resmi perhitungan biaya bahan bakar, pelumas, ban, perawatan, dan penyusutan kendaraan sebagai manfaat ekonomi." },
     "EIRR": { full: "Economic Internal Rate of Return", desc: "Tingkat pengembalian ekonomi internal proyek terhadap masyarakat (%); layak jika > SDR 10%." },
@@ -113,7 +116,7 @@
     "PV": { full: "Present Value (Nilai Sekarang)", desc: "Nilai seluruh arus biaya atau manfaat sepanjang 20 tahun yang didiskonto ke tahun dasar 2026 dengan SDR 10%." },
     "FPS": { full: "Frames Per Second (Kecepatan Render 3D)", desc: "Jumlah bingkai visual 3D WebGL per detik di layar pengguna." },
     "CSV": { full: "Comma-Separated Values", desc: "Format berkas tabel teks terbuka untuk olah data Excel atau analisis statistik." },
-    "JSON": { full: "JavaScript Object Notation", desc: "Format berkas pertukaran data terstruktur standar web dan basis data SSOT." },
+    "JSON": { full: "JavaScript Object Notation", desc: "Format berkas pertukaran data terstruktur standar web dan Database Kajian." },
     "YOLO": { full: "You Only Look Once (Deteksi Objek Vision)", desc: "Model visi komputer opsional untuk mencacah 5 golongan kendaraan secara otomatis dari rekaman video." },
     "ALT-0": { full: "Alternatif 0 (Eksisting Tanpa Penanganan)", desc: "Kondisi eksisting Simpang Ganda Jl. Tole Iskandar - KSU - Raden Saleh tanpa APILL, dengan pengaturan Juru Parkir pada 3 titik padat dan hambatan samping tinggi (75%)." },
     "ALT-1": { full: "Alternatif 1 (MRLL & Teluk Halte)", desc: "Penataan Manajemen & Rekayasa Lalu Lintas (MRLL) berupa rambu larangan parkir 25 m, 2 Teluk Halte, dan marka pendukung tanpa pembebasan lahan (investasi Rp1,26 M, 2 Juru Parkir simpang)." },
@@ -227,7 +230,7 @@
     bpbd_depok: { label: "BPBD Kota Depok - Inventarisasi Titik Genangan & Evakuasi Medis", url: REF_URLS.bpbd_depok },
     petabencana: { label: "PetaBencana.id - Laporan Kejadian Genangan & Banjir Jabodetabek", url: REF_URLS.petabencana },
     dishub_depok: { label: "Dishub Kota Depok - Portal CCTV Pemantauan Lalu Lintas ATCS Resmi", url: REF_URLS.dishub_depok },
-    gmaps_traffic: { label: "Hasil Survei & Analisis Lalu Lintas Koridor Jl. Tole Iskandar - KSU - Raden Saleh (21 Sesi Pengamatan 7 Hari)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
+    gmaps_traffic: { label: "Observasi Typical Traffic & Direction Koridor Jl. Tole Iskandar - KSU - Raden Saleh (9 Desember 2026)", url: "https://www.google.com/maps/@-6.4041,106.8400,17z/data=!5m1!1e1" },
   };
 
   function resolveAbbrRefKey(abbr) {
@@ -247,7 +250,7 @@
     if (["Pd T-15-2005-B", "BOK"].includes(t)) return "pdt15";
     if (t === "VOT") return "umkDepok";
     if (["RAB", "AHSP"].includes(t)) return "pupr8";
-    if (["SSOT", "MCA", "LHR", "TC", "Biskita"].includes(t)) return "pedomanFs2026";
+    if (["Database Kajian", "MCA", "LHR", "TC", "Biskita"].includes(t)) return "pedomanFs2026";
     if (["PTV VISSIM", "VISSIM", "Wiedemann-74"].includes(t)) return "ptvVissim";
     if (t === "GEH") return "tagM31";
     if (["BMKG", "adm4"].includes(t)) return "bmkg_depok";
@@ -286,112 +289,112 @@
       title: "Derajat Kejenuhan Simpang Ganda (DJ)",
       awam: "Menunjukkan seberapa penuh kapasitas Simpang Raden Saleh atau Simpang KSU terpakai. Nilai <= 0,85 berarti simpang mengalir sehat; > 1,00 berarti volume telah melampaui kapasitas simpang.",
       formula: "DJ = Q / C  |  C = J x (WH / S)  |  Batas ideal desain perkotaan <= 0,85",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Simpang Raden Saleh Alt 0 0,858 -> Alt 2 0,596 (2026) & 1,491 -> 1,035 (2046); Simpang KSU Alt 2 0,512 -> 0,890.",
+      ssot: "Database Kajian (Hash c6fb83295125): Simpang Raden Saleh Alt 0 0,858 -> Alt 2 0,596 (2026) & 1,491 -> 1,035 (2046); Simpang KSU Alt 2 0,512 -> 0,890.",
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96, REF_CATALOG.nurhakim2023],
     },
     tundaan: {
       title: "Tundaan Rata-Rata Simpang (T) & LOS",
       awam: "Rata-rata waktu tunggu (detik/smp) yang dialami kendaraan di simpang sebagai dasar penentuan Tingkat Pelayanan (LOS) A sampai F.",
       formula: "T = TLL + TG (det/smp)  |  LOS PM 96/2015: A (<=5d), B (>5-15d), C (>15-25d), D (>25-40d), E (>40-60d), F (>60d)",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Evaluasi Simpang Raden Saleh & Simpang KSU periode 2026-2046.",
+      ssot: "Database Kajian (Hash c6fb83295125): Evaluasi Simpang Raden Saleh & Simpang KSU periode 2026-2046.",
       refs: [REF_CATALOG.pm96, REF_CATALOG.pkji2023],
     },
     antrean: {
       title: "Panjang Antrean (PA) & Batas Spillback 261,99 m",
       awam: "Estimasi panjang ekor antrean (meter). Karena jarak antar-pusat Simpang KSU dan Raden Saleh hanya 261,99 m, antrean > 261,99 m memicu spillback yang mengunci kedua simpang.",
       formula: "PA = Nq x 20 / Lebar Efektif (m)  |  Syarat bebas spillback: PA < 261,99 m",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Tahun 2046 Simpang Raden Saleh Alt 0 PA = 397,2 m (spillback!) dibanding Alt 2 Rekomendasi PA = 163,5 m (aman).",
+      ssot: "Database Kajian (Hash c6fb83295125): Tahun 2046 Simpang Raden Saleh Alt 0 PA = 397,2 m (spillback!) dibanding Alt 2 Rekomendasi PA = 163,5 m (aman).",
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96, REF_CATALOG.nurhakim2023],
     },
     volume_lhr: {
       title: "Volume Lalu Lintas & Proyeksi +20 Tahun (2026-2046)",
       awam: "Banyaknya kendaraan yang melintas per jam atau per hari di koridor Jl. Tole Iskandar, diproyeksikan tumbuh +2,8% per tahun selama 20 tahun.",
       formula: "Q_t = Q_2026 x (1 + 0,028)^(t - 2026)  |  Faktor Ekspansi 3 Sesi = 2,033",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): LHR 2026 = 53.410 kend/hari (32.046,0 smp/hari), Puncak Sore = 3.960 kend/jam (2.376,0 smp/jam).",
+      ssot: "Database Kajian (Hash c6fb83295125): LHR 2026 = 53.410 kend/hari (32.046,0 smp/hari), Puncak Sore = 3.960 kend/jam (2.376,0 smp/jam).",
       refs: [REF_CATALOG.pedomanFs2026, REF_CATALOG.bpsDepok, REF_CATALOG.nurhakim2023],
     },
     ruas_vc: {
       title: "Kinerja Segmen Ruas 2/2-TT Jl. Tole Iskandar (V/C & VB)",
       awam: "Perbandingan volume terhadap kapasitas jalan 2/2-TT tanpa median pada segmen penghubung antara KSU dan Raden Saleh.",
       formula: "V/C = Q / C  |  C = C0 x FCLJ x FCPA x FCHS x FCUK  (C0 = 2.800 smp/jam untuk tipe 2/2-TT)",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Segmen Penghubung 261,99 m V/C = 0,802 (LOS D) pada puncak sore 2026.",
+      ssot: "Database Kajian (Hash c6fb83295125): Segmen Penghubung 261,99 m V/C = 0,802 (LOS D) pada puncak sore 2026.",
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pupr5_2023],
     },
     hambatan_samping: {
       title: "Skor & Kelas Hambatan Samping (KHS)",
       awam: "Ukuran gangguan tepi jalan akibat parkir 25 m dekat simpang, angkot ngetem depan Yogya Depok, antrean SPBU, serta akses pejalan kaki.",
       formula: "Skor HS = 0,5*PED + 1,0*PSV + 0,7*EEV + 0,4*SMV (per 200 m per jam)",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Hambatan Samping terkelola turun melalui rambu larangan parkir 25 m & 2 Teluk Halte pada Alt 1-3.",
+      ssot: "Database Kajian (Hash c6fb83295125): Hambatan Samping terkelola turun melalui rambu larangan parkir 25 m & 2 Teluk Halte pada Alt 1-3.",
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96],
     },
     ekonomi_npv: {
       title: "Net Present Value (NPV) Horizon 20 Tahun",
       awam: "Selisih bersih manfaat ekonomi bagi masyarakat (hemat waktu & BOK) dikurangi biaya konstruksi serta O&M selama 20 tahun. Positif (> Rp0) berarti layak.",
       formula: "NPV = Sum_{t=0..20} [ (Manfaat_t - Biaya_t) / (1 + SDR)^t ]  |  SDR = 10%/thn",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Alt 2 PV Manfaat Rp13,72 M - PV Biaya Rp4,02 M = NPV Rp9,70 M (Alt 3 NPV -Rp4,09 M).",
+      ssot: "Database Kajian (Hash c6fb83295125): Alt 2 PV Manfaat Rp13,72 M - PV Biaya Rp4,02 M = NPV Rp9,70 M (Alt 3 NPV -Rp4,09 M).",
       refs: [REF_CATALOG.pdt19, REF_CATALOG.pedomanFs2026, REF_CATALOG.pdt15, REF_CATALOG.umkDepok],
     },
     ekonomi_bcr: {
       title: "Benefit-Cost Ratio (BCR) & IRR (20 Tahun)",
       awam: "Perbandingan setiap Rp1 biaya APBD terhadap nilai manfaat ekonomi yang kembali ke masyarakat. BCR Alt 2 = 3,41 menghasilkan Rp3,41 manfaat tiap Rp1 investasi.",
       formula: "BCR = PV Manfaat / PV Biaya (Layak > 1,0)  |  IRR = r saat NPV(r) = 0 (Layak > SDR 10%)",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Alt 1 BCR 4,05 / IRR 32,9%; Alt 2 BCR 3,41 / IRR 28,7%; Alt 3 BCR 0,81 / IRR 7,8% (Tidak Layak).",
+      ssot: "Database Kajian (Hash c6fb83295125): Alt 1 BCR 4,05 / IRR 32,9%; Alt 2 BCR 3,41 / IRR 28,7%; Alt 3 BCR 0,81 / IRR 7,8% (Tidak Layak).",
       refs: [REF_CATALOG.pdt19, REF_CATALOG.pedomanFs2026],
     },
     sensitivitas: {
       title: "Uji Sensitivitas 6 Skenario Ketidakpastian",
       awam: "Uji ketahanan proyek apabila biaya konstruksi naik (+15% s.d. +25%) atau manfaat turun (-15% s.d. -25%). Alt 2 tetap layak di seluruh 6 skenario (BCR min 2,52).",
       formula: "Evaluasi NPV & BCR pada skenario Dasar, Biaya +15%/+25%, Manfaat -15%/-25%, & Kombinasi Pesimis",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): 6/6 Uji Sensitivitas Alt 2 berstatus LAYAK EKONOMI (BCR terendah 2,52).",
+      ssot: "Database Kajian (Hash c6fb83295125): 6/6 Uji Sensitivitas Alt 2 berstatus LAYAK EKONOMI (BCR terendah 2,52).",
       refs: [REF_CATALOG.pdt19, REF_CATALOG.pedomanFs2026],
     },
     rab_investasi: {
       title: "Estimasi Investasi Awal (RAB & Pengadaan Lahan)",
       awam: "Perkiraan biaya fisik, DED/supervisi/kontingensi, PPN 11%, serta pengadaan lahan khusus Alt 3 (1.450 m2 senilai Rp15,23 M).",
       formula: "Investasi = Pekerjaan Fisik + Jasa DED/Kontingensi + PPN 11% + Lahan (0 m2 untuk Alt 1-2)",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Alt 1 Rp1,26 M; Alt 2 Rp3,42 M (0 m2 lahan); Alt 3 Rp20,32 M (1.450 m2 lahan).",
+      ssot: "Database Kajian (Hash c6fb83295125): Alt 1 Rp1,26 M; Alt 2 Rp3,42 M (0 m2 lahan); Alt 3 Rp20,32 M (1.450 m2 lahan).",
       refs: [REF_CATALOG.pupr8, REF_CATALOG.se47, REF_CATALOG.lkpp3, REF_CATALOG.asbDepok],
     },
     mca_skor: {
       title: "Skor Evaluasi Multi-Kriteria (MCA 7 Kriteria)",
       awam: "Penilaian komprehensif (skala 1-5) menimbang lalu lintas, keselamatan, ekonomi APBD, geometrik, sosial/lahan, drainase, dan kemudahan konstruksi.",
       formula: "Skor MCA = Sum(Bobot_i x Nilai_i)  |  Peringkat #1 Alt 2 = 4,51 / 5,00",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Alt 2 = 4,51 (#1 Rekomendasi), Alt 3 = 3,79, Alt 1 = 3,75.",
+      ssot: "Database Kajian (Hash c6fb83295125): Alt 2 = 4,51 (#1 Rekomendasi), Alt 3 = 3,79, Alt 1 = 3,75.",
       refs: [REF_CATALOG.pedomanFs2026, REF_CATALOG.pdgj2021],
     },
     vissim_geh: {
       title: "Kalibrasi Mikrosimulasi 3D & PTV VISSIM (GEH < 5)",
       awam: "Standar pengujian internasional agar aliran lalu lintas model sesuai dengan kondisi lapangan sebelum desain rinci disusun.",
       formula: "GEH = sqrt( 2 x (M - C)^2 / (M + C) ) < 5,0  |  Wiedemann-74 Urban (ax = 2,0 m; bx_add = 2,0; bx_mult = 3,0)",
-      ssot: "Basis Data SSOT (Hash c6fb83295125) & paket ekspor .inpx/.ZIP WebApp 3D (5 random seed).",
+      ssot: "Database Kajian (Hash c6fb83295125) & paket ekspor .inpx/.ZIP WebApp 3D (5 random seed).",
       refs: [REF_CATALOG.tagM31, REF_CATALOG.ptvVissim],
     },
     pelican_apill: {
       title: "ATCS Green Wave (S=80d, Offset 22d) & Pelican Yogya",
       awam: "Pengaturan sinyal hijau berurutan antara Simpang KSU dan Simpang Raden Saleh agar kendaraan tidak tertahan di segmen penghubung 261,99 m, dilengkapi Pelican depan Yogya Depok.",
       formula: "Alt 2: S = 80d (Mayor 42d, Minor 23d, Lost 10d, Pelican 5d, Offset KSU->RS 22d) + Pelican Midblock 46d",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): Alt 0-1 tak bersinyal; Alt 2-3 APILL ATCS Green Wave + RHK + YBJ.",
+      ssot: "Database Kajian (Hash c6fb83295125): Alt 0-1 tak bersinyal; Alt 2-3 APILL ATCS Green Wave + RHK + YBJ.",
       refs: [REF_CATALOG.pm49, REF_CATALOG.pm34],
     },
     telemetri_live: {
       title: "Telemetri Real-Time Mikrosimulasi 3D",
       awam: "Pengukuran langsung pergerakan kendaraan 3D di layar (jumlah aktif, keluaran arus, kecepatan, tundaan, dan antrean kedua simpang).",
       formula: "Throughput = (Kend_Keluar / Waktu_Simulasi) x 3600  |  Kecepatan = Rerata(v_i) x 3,6 km/j",
-      ssot: "Disuplai langsung oleh profil arus 24 jam & pertumbuhan 20 tahun SSOT (Hash c6fb83295125).",
+      ssot: "Disuplai langsung oleh profil arus 24 jam & pertumbuhan 20 tahun Database Kajian (Hash c6fb83295125).",
       refs: [REF_CATALOG.pkji2023, REF_CATALOG.pm96, REF_CATALOG.ptvVissim],
     },
     tc_7hari_method: {
-      title: "Metodologi Hasil Survei Traffic Counting 7 Hari (3 Sesi Bina Marga)",
-      awam: "Data volume lalu lintas 7 hari (Senin-Minggu) pada 3 sesi jam sibuk standar survei Bina Marga (Pagi 06:00-09:00, Siang 11:00-14:00, Sore 16:00-19:00) pada koridor Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh yang tervalidasi presisi terhadap Basis Data SSOT 2026.",
-      formula: "Q(hari,jam) = Q_SSOT(jam) x f_Survei(hari,sesi) | mean_7hari(f_Survei) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023) | Q_KSU = 0,846*Q | Q_RS = 0,955*Q",
-      ssot: "Basis Data SSOT KAJIAN_2 (Hash c6fb83295125, Ekspor 3 Desember 2026): rata-rata 7 hari jam puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (rekonsiliasi -0,001% terhadap SSOT 53.410).",
+      title: "Metodologi Pola Kemacetan & Estimasi Volume 5 Golongan",
+      awam: "Bagian pola kemacetan & kecepatan bersumber dari Observasi Typical Traffic & Direction (9 Des 2026) pada koridor Jl. Tole Iskandar - KSU - Raden Saleh. Bagian profil volume 5 golongan (7 hari x 3 sesi, 63 slot) diturunkan dari Analisis Database Kajian yang terekonsiliasi presisi.",
+      formula: "Q(hari,jam) = Q_Basis(jam) x f_Profil(hari,sesi) | mean_7hari(f_Profil) = 1,000 | SMP = 0,20*SM + 1,00*MP + 1,00*AU + 1,80*BUS + 1,80*KB (EMP PKJI 2023) | Q_KSU = 0,846*Q | Q_RS = 0,955*Q",
+      ssot: "Analisis Database Kajian (Hash c6fb83295125): rata-rata 7 hari jam puncak 17:00 = 3.960 kend/j (2.376 smp/j) & LHR = 53.409 kend/hr (rekonsiliasi -0,001% terhadap 53.410).",
       refs: [REF_CATALOG.gmaps_traffic, REF_CATALOG.pkji2023, REF_CATALOG.pedomanFs2026, REF_CATALOG.pm96, REF_CATALOG.nurhakim2023],
     },
     tc_7hari_lhr: {
       title: "Ekspansi 3 Sesi Jam Sibuk (9 Jam) ke LHR 24 Jam",
-      awam: "Konversi total volume 9 jam sibuk harian (Pagi 06-09, Siang 11-14, Sore 16-19) menjadi estimasi Lalu Lintas Harian Rata-rata (LHR 24 jam) untuk memvalidasi konsistensi harian terhadap beban desain koridor SSOT.",
-      formula: "LHR_24J(hari) = Sum_9Jam(hari) x (53.410 / 29.690) = Sum_9Jam(hari) x 1,7989 | Faktor Ekspansi Lapangan 3-Sesi Bina Marga (paket_survey_tc) = 2,033",
-      ssot: "Basis Data SSOT (Hash c6fb83295125): total 9 jam sibuk baseline = 29.690 kend (55,6% dari LHR 53.410 kend/hr); rata-rata 7 hari terekonsiliasi tepat pada 53.409 kend/hr.",
+      awam: "Konversi total volume 9 jam sibuk harian (Pagi 06-09, Siang 11-14, Sore 16-19) menjadi estimasi Lalu Lintas Harian Rata-rata (LHR 24 jam) untuk memvalidasi konsistensi harian terhadap beban desain Database Kajian.",
+      formula: "LHR_24J(hari) = Sum_9Jam(hari) x (53.410 / 29.690) = Sum_9Jam(hari) x 1,7989 | Faktor Ekspansi 3-Sesi Bina Marga = 2,033",
+      ssot: "Analisis Database Kajian (Hash c6fb83295125): total 9 jam sibuk baseline = 29.690 kend (55,6% dari LHR 53.410 kend/hr); rata-rata 7 hari terekonsiliasi tepat pada 53.409 kend/hr.",
       refs: [REF_CATALOG.pedomanFs2026, REF_CATALOG.pkji2023, REF_CATALOG.gmaps_traffic],
     },
   };
@@ -483,7 +486,7 @@
           <p class="mt-formula">${escapeHtml(meta.formula)}</p>
         </div>
         <div class="mt-block">
-          <span class="mt-lbl">3. Database (SSOT - Single Source of Truth)</span>
+          <span class="mt-lbl">3. Database Kajian (Hasil Analisis Berbagai Sumber)</span>
           <p>${escapeHtml(meta.ssot)}</p>
         </div>
         <div class="mt-block">
@@ -680,7 +683,7 @@
     },
     {
       target: "#btnDashboard",
-      title: "Mini Dashboard Analitik 5 Tab (Dinamis SSOT)",
+      title: "Mini Dashboard Analitik 6 Tab (Dinamis Database Kajian)",
       body: "Buka Mini Dashboard untuk meninjau proyeksi 20 tahun (2026-2046), kinerja ruas 2/2-TT & hambatan samping, ekonomi 20 tahun & 6 uji sensitivitas, evaluasi MCA, serta parameter PTV VISSIM.",
     },
     {

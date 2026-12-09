@@ -313,8 +313,37 @@
   /* ------------------------------------------------------------------------
      Time / Year / Period Context + Auto Lighting
      ------------------------------------------------------------------------ */
+  function mapHourToPeriod(hr) {
+    const h = Math.max(0, Math.min(23, Math.round(Number(hr) || 0)));
+    if (h >= 6 && h <= 8) return { period: "pagi", session: "pagi" };
+    if (h >= 11 && h <= 13) return { period: "siang", session: "siang" };
+    if (h >= 16 && h <= 18) return { period: "sore", session: "sore" };
+    return { period: "cycle24", session: "all" };
+  }
+
+  function syncPeriodFromGmapsHour(hr, opts = {}) {
+    const h = Math.max(0, Math.min(23, Math.round(Number(hr) || 0)));
+    CFG.gmapsHour = h;
+    const mapped = mapHourToPeriod(h);
+    if (!opts.keepSession) CFG.gmapsSession = mapped.session;
+    CFG.period = mapped.period;
+    const perSel = document.getElementById("periodSelect");
+    if (perSel && perSel.value !== CFG.period) perSel.value = CFG.period;
+    if (engine) {
+      engine.state.dynamicHour = h;
+      lastCycle24Hour = h;
+    }
+    applyTimeContext({ reseed: false, syncTrafficHour: false });
+  }
+
   function applyTimeContext(opts = {}) {
-    const dynHr = engine?.state?.dynamicHour ?? window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 17);
+    const repHr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, engine?.state?.dynamicHour ?? 17);
+    const dynHr = CFG.period === "cycle24" ? (engine?.state?.dynamicHour ?? repHr) : repHr;
+    if (engine && CFG.period !== "cycle24") {
+      engine.state.dynamicHour = repHr;
+    }
+    const perSel = document.getElementById("periodSelect");
+    if (perSel && perSel.value !== CFG.period) perSel.value = CFG.period;
     const snap = window.SIM3D.SSOT.getPeriodSnapshot(CFG.year, CFG.period, CFG.volScale, dynHr);
     const yrEl = document.getElementById("lblTimeYear");
     const pdEl = document.getElementById("lblTimePeriod");
@@ -330,24 +359,35 @@
         const lSel = document.getElementById("lightSelect");
         if (lSel) lSel.value = CFG.lighting;
         window.SIM3D.World.applySceneLighting(CFG.lighting, scene, lights, worldRefs, CFG.weatherMode);
-    if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
-      engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
-    }
+        if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
+          engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
+        }
       }
     }
 
     if (opts.reseed && engine && worldRefs) {
       const hr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, dynHr);
       const st = engine.reseedForContext(CFG, worldRefs, hr, 52);
+      lastCycle24Hour = Math.floor(hr);
       lastHudUpdate = -1;
       if (st) updateLiveHud(st);
     }
     renderSSOTBox();
     renderScenarioSpotlight(CFG.scenario);
-    if (opts.syncTrafficHour !== false && CFG.period !== "cycle24") {
-      CFG.gmapsHour = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, dynHr);
-    } else if (CFG.period === "cycle24") {
-      CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(dynHr)));
+    if (opts.syncTrafficHour !== false) {
+      if (CFG.period === "pagi") {
+        CFG.gmapsHour = 7;
+        CFG.gmapsSession = "pagi";
+      } else if (CFG.period === "siang") {
+        CFG.gmapsHour = 12;
+        CFG.gmapsSession = "siang";
+      } else if (CFG.period === "sore") {
+        CFG.gmapsHour = 17;
+        CFG.gmapsSession = "sore";
+      } else {
+        CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(dynHr)));
+        CFG.gmapsSession = "all";
+      }
     }
     updateGmapsTrafficOverlay();
     window.SIM3D.Dashboard?.refresh?.();
@@ -637,7 +677,7 @@
       if (lblC) lblC.textContent = `Indeks CI: ${snap.avgCi.toFixed(2).replace(".", ",")}`;
       if (lblTc) lblTc.textContent = `TC (${snap.dayKey === "all" ? "Rata2 7H" : snap.dayLabel}): ${snap.tcKend.toLocaleString("id-ID")} kend/j (${Math.round(snap.tcSmp).toLocaleString("id-ID")} smp/j)`;
       if (lblSrc) {
-        lblSrc.textContent = snap.isPrimaryTc ? "Primer CSV" : "Terkalibrasi SSOT";
+        lblSrc.textContent = snap.isPrimaryTc ? "Primer CSV" : "Analisis Database Kajian";
         lblSrc.classList.toggle("is-primary", Boolean(snap.isPrimaryTc));
       }
       if (worldRefs && window.SIM3D.World?.updateGmapsTrafficLayer) {
@@ -904,15 +944,16 @@
     if (badgeTxt) {
       const srcShort = store.isCustomOverride
         ? store.customLabel
-        : `SSOT ${meta.version_hash || "c6fb83295125"} | Simpang Ganda OSM 2/2-TT`;
+        : `Database Kajian ${meta.version_hash || "c6fb83295125"} | Simpang Ganda OSM 2/2-TT`;
       badgeTxt.textContent = `${srcShort} | Puncak: ${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/j | Jarak: 261,99 m`;
+      window.SIM3D.Glossary?.decorate?.(badgeTxt);
     }
     syncDot?.classList.toggle("custom", store.isCustomOverride);
     if (statusDot) statusDot.style.background = store.isCustomOverride ? "var(--accent-amber)" : "var(--accent-green)";
 
     document.getElementById("syncSourceLabel").textContent = store.isCustomOverride
       ? store.customLabel
-      : meta.source_label || ssot.status_sumber || "SSOT Baseline 2026-2046";
+      : "Analisis Database Kajian (2026-2046)";
     document.getElementById("syncVersionHash").textContent = meta.version_hash || "-";
     document.getElementById("syncTimestamp").textContent = meta.exported_at_iso ? meta.exported_at_iso.replace("T", " ").slice(0, 19) : "-";
     document.getElementById("syncPeakFlow").textContent = `${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/jam (${ssot.totals_24h.total_kend.toLocaleString("id-ID")}/hr)`;
@@ -1666,7 +1707,7 @@
           : sc === "alt1"
             ? "Pemasangan rambu Larangan Parkir 25 m & papan RPPJ hijau tanpa APILL menurunkan hambatan samping di kaki KSU."
             : `Master APILL ATCS Green Wave (offset 0d, siklus ${CFG.cycleLen}d) + YBJ + RHK Motor + zebra cross/tactile + kanalisasi.`,
-        impact: `SSOT ${yrLbl}: DJ KSU = ${fmt(met.ksu.djEff, 3)} (LOS ${met.ksu.losEff}) | Tundaan ${fmt(met.ksu.tEff, 2)} det | Antrean ${fmt(met.ksu.qEff, 1)} m.`,
+        impact: `Database Kajian ${yrLbl}: DJ KSU = ${fmt(met.ksu.djEff, 3)} (LOS ${met.ksu.losEff}) | Tundaan ${fmt(met.ksu.tEff, 2)} det | Antrean ${fmt(met.ksu.qEff, 1)} m.`,
         refs: sc === "alt0" || sc === "alt1" ? ["pm13", "pm96", "pkji2023"] : ["pm49", "pkji2023", "pm34"],
       },
       {
@@ -1688,7 +1729,7 @@
           : sc === "alt1"
             ? "Penertiban parkir 25 m dan rambu RPPJ belum memisahkan konflik belok kanan keluar Jl. Raden Saleh."
             : `Slave APILL ATCS Green Wave (offset ${CFG.offsetSec}d) + RHK Motor + YBJ + kanalisasi mengurai simpul paling kritis.`,
-        impact: `SSOT ${yrLbl}: DJ RS = ${fmt(met.rs.djEff, 3)} (LOS ${met.rs.losEff}) | Antrean ${fmt(met.rs.qEff, 1)} m (< 261,99 m bebas spillback).`,
+        impact: `Database Kajian ${yrLbl}: DJ RS = ${fmt(met.rs.djEff, 3)} (LOS ${met.rs.losEff}) | Antrean ${fmt(met.rs.qEff, 1)} m (< 261,99 m bebas spillback).`,
         refs: ["pkji2023", "pm49", "nurhakim2023"],
       },
       {
@@ -1765,8 +1806,9 @@
       return "ramai namun masih terkendali pada jam sibuk";
     };
 
+    const hrTag = `${String(snap.hour).padStart(2, "0")}:00`;
     const kondisiTxt =
-      `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel}</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi koridor 2/2-TT antara ${locBtn("ksu", "Simpang KSU")} dan ${locBtn("rs", "Simpang Raden Saleh")} yang berjarak <strong>261,99&nbsp;m</strong>. Arus di Simpang Raden Saleh terpantau <strong>${flowState(cur.rs.djEff, cur.rs.losEff)}</strong>, melewati segmen komersial ${locBtn("link", "Yogya Depok")} hingga ${locBtn("sugutamu", "Jembatan Sugutamu")}.`;
+      `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel} (${hrTag})</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi koridor 2/2-TT antara ${locBtn("ksu", "Simpang KSU")} dan ${locBtn("rs", "Simpang Raden Saleh")} yang berjarak <strong>261,99&nbsp;m</strong>. Arus di Simpang Raden Saleh terpantau <strong>${flowState(cur.rs.djEff, cur.rs.losEff)}</strong>, melewati segmen komersial ${locBtn("link", "Yogya Depok")} hingga ${locBtn("sugutamu", "Jembatan Sugutamu")}.`;
 
     const solusiMap = {
       alt0: "Skenario <strong>ALT-0 Tanpa Penanganan</strong> membiarkan Simpang KSU, mulut Raden Saleh, dan penyeberangan Yogya Depok beroperasi tak bersinyal dengan pengaturan 3 Juru Parkir serta hambatan samping tinggi (75%).",
@@ -1804,7 +1846,7 @@
         </div>`;
 
     box.innerHTML = `
-      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel}</span><span class="nar-pill">${altCode}</span></div>
+      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel} (${hrTag})</span><span class="nar-pill">${altCode}</span></div>
       <div class="nar-block"><span class="nar-lbl">Kondisi Lalu Lintas Koridor</span><p class="nar-txt">${kondisiTxt}</p></div>
       <div class="nar-block"><span class="nar-lbl">Penanganan Pada Skenario Ini</span><p class="nar-txt">${solusiMap[sc] || solusiMap.alt0}</p></div>
       <div class="nar-block"><span class="nar-lbl">Dampak Dibandingkan Kondisi Eksisting (ALT-0)</span>${dampakHtml}<div class="nar-hover-hint">Arahkan kursor pada angka bergaris bawah untuk melihat rumus &amp; rujukan resminya.</div></div>`;
@@ -2204,18 +2246,25 @@
       window.SIM3D.Dashboard?.refresh?.();
     });
     document.getElementById("selGmapsSession")?.addEventListener("change", (e) => {
+      if (gmapsSweepTimer) {
+        clearInterval(gmapsSweepTimer);
+        gmapsSweepTimer = null;
+        const b = document.getElementById("btnGmapsSweep");
+        if (b) b.textContent = "Putar 24J";
+      }
       const ses = e.target.value || "all";
       CFG.gmapsSession = ses;
-      if (ses === "pagi") CFG.gmapsHour = 7;
-      else if (ses === "siang") CFG.gmapsHour = 12;
-      else if (ses === "sore") CFG.gmapsHour = 17;
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      const nextHr = ses === "pagi" ? 7 : ses === "siang" ? 12 : ses === "sore" ? 17 : CFG.gmapsHour;
+      syncPeriodFromGmapsHour(nextHr, { keepSession: true });
     });
     document.getElementById("rngTrafficHour")?.addEventListener("input", (e) => {
-      CFG.gmapsHour = Math.max(0, Math.min(23, Number(e.target.value) || 0));
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      if (gmapsSweepTimer) {
+        clearInterval(gmapsSweepTimer);
+        gmapsSweepTimer = null;
+        const b = document.getElementById("btnGmapsSweep");
+        if (b) b.textContent = "Putar 24J";
+      }
+      syncPeriodFromGmapsHour(Number(e.target.value) || 0);
     });
     document.getElementById("btnGmapsSweep")?.addEventListener("click", (e) => {
       const btn = e.currentTarget;
@@ -2230,9 +2279,8 @@
       if (chk) chk.checked = true;
       btn.textContent = "Hentikan";
       gmapsSweepTimer = setInterval(() => {
-        CFG.gmapsHour = CFG.gmapsHour >= 22 ? 6 : CFG.gmapsHour + 1;
-        updateGmapsTrafficOverlay();
-        window.SIM3D.Dashboard?.refresh?.();
+        const nextHr = CFG.gmapsHour >= 22 ? 6 : CFG.gmapsHour + 1;
+        syncPeriodFromGmapsHour(nextHr);
       }, 650);
     });
     document.getElementById("btnOpenTimeseriesTab")?.addEventListener("click", () => {
@@ -2265,7 +2313,7 @@
       updateSignalVisuals();
       renderSSOTBox();
       const altCode = window.SIM3D.SSOT.formatAltCode?.(CFG.scenario) || CFG.scenario.toUpperCase();
-      showToast(`Pengaturan APILL dikembalikan ke desain SSOT ${altCode}.`);
+      showToast(`Pengaturan APILL dikembalikan ke desain Database Kajian ${altCode}.`);
     });
 
     // SSOT Benchmark Mini Tabs
@@ -2433,7 +2481,12 @@
       }
     });
 
-    const initStats = engine.reseedForContext(CFG, worldRefs, 17.0, 52);
+    const domPeriod = document.getElementById("periodSelect")?.value;
+    if (domPeriod && ["pagi", "siang", "sore", "cycle24"].includes(domPeriod)) CFG.period = domPeriod;
+    const domYear = document.getElementById("yearSelect")?.value;
+    if (domYear) CFG.year = domYear;
+    const initHr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 17);
+    const initStats = engine.reseedForContext(CFG, worldRefs, initHr, 52);
     updateLiveHud(initStats);
     updateSignalVisuals();
     refreshDataStatusUI();
@@ -2584,11 +2637,8 @@
     },
     setGmapsSession: (sesKey) => {
       CFG.gmapsSession = sesKey || "all";
-      if (sesKey === "pagi") CFG.gmapsHour = 7;
-      else if (sesKey === "siang") CFG.gmapsHour = 12;
-      else if (sesKey === "sore") CFG.gmapsHour = 17;
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      const nextHr = sesKey === "pagi" ? 7 : sesKey === "siang" ? 12 : sesKey === "sore" ? 17 : CFG.gmapsHour;
+      syncPeriodFromGmapsHour(nextHr, { keepSession: true });
     },
     setGmapsTrafficVisible: (on) => {
       CFG.showGmapsTraffic = Boolean(on);
@@ -2597,10 +2647,23 @@
       updateGmapsTrafficOverlay();
     },
     setGmapsHour: (hr) => {
-      CFG.gmapsHour = Math.max(0, Math.min(23, Number(hr) || 0));
-      updateGmapsTrafficOverlay();
-      window.SIM3D.Dashboard?.refresh?.();
+      syncPeriodFromGmapsHour(hr);
     },
+    getRoutePolylines: () =>
+      (engine?.routes || []).map((r) => ({
+        id: r.id,
+        pts: (r.poly?.pts || []).map((p) => [Number(p.x.toFixed(2)), Number((-p.z).toFixed(2))]),
+      })),
+    getIslandAuditPolys: () => worldRefs?.islandAuditPolys || [],
+    getGmapsTrafficRibbonMeta: () => worldRefs?.gmapsTrafficRibbonMeta || [],
+    getPedWaitCoords: () =>
+      (worldRefs?.zebraMeta || []).map((z) => ({
+        id: z.id,
+        waitA: [Number(z.pA.x.toFixed(2)), Number((-z.pA.z).toFixed(2))],
+        waitB: [Number(z.pB.x.toFixed(2)), Number((-z.pB.z).toFixed(2))],
+        curbA: [Number(z.curbA.x.toFixed(2)), Number((-z.curbA.z).toFixed(2))],
+        curbB: [Number(z.curbB.x.toFixed(2)), Number((-z.curbB.z).toFixed(2))],
+      })),
     openCctvModal,
     applyResponsiveLayout: () => window._simApplyResponsive?.(),
   };

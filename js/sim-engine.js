@@ -498,79 +498,79 @@
     const sYogya = worldRefs.sYogyaOnTole;
     const yogyaWestS = Math.max(sKsu + 30, sYogya - 23.0);
 
-    // 1. TOLE_EB (West -> East, LHT North half +2.05m)
-    const polyEb = buildStraightPolyline(toleH, 0, toleH.totalLen, 2.05);
-    const ebStopKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
-    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.05));
-    const ebStopYogyaExist = findClosestS(polyEb, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
-    const ebStopPelican = findClosestS(polyEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
-    const ebStopRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
-    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 6.0, 2.05));
+    // 1. TOLE_EB (West -> East, LHT North half +2.15m for >= 1.86m teardrop island clearance)
+    const polyEb = buildStraightPolyline(toleH, 0, toleH.totalLen, 2.15);
+    const ebStopKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
+    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.15));
+    const ebStopYogyaExist = findClosestS(polyEb, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.15));
+    const ebStopPelican = findClosestS(polyEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
+    const ebStopRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
+    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 6.0, 2.15));
 
-    // 2. TOLE_WB (East -> West, LHT South half +2.05m on reversed slice)
-    const polyWb = buildStraightPolyline(toleH, toleH.totalLen, 0, 2.05);
-    const wbStopRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
-    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 6.0, -2.05));
-    const wbStopPelican = findClosestS(polyWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
-    const wbStopYogyaExist = findClosestS(polyWb, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
-    const wbStopKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
-    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.05));
+    // 2. TOLE_WB (East -> West, LHT South half +2.15m on reversed slice)
+    const polyWb = buildStraightPolyline(toleH, toleH.totalLen, 0, 2.15);
+    const wbStopRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
+    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 6.0, -2.15));
+    const wbStopPelican = findClosestS(polyWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
+    const wbStopYogyaExist = findClosestS(polyWb, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.15));
+    const wbStopKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
+    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.15));
 
     // 3. KSU_TO_EB (South KSU -> Tole Eastbound, right turn tangent Bezier)
-    const rKsuEb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.2, 1.55, toleH, sKsu + 10.5, toleH.totalLen, 2.05);
+    const rKsuEb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.2, 1.55, toleH, sKsu + 10.5, toleH.totalLen, 2.15);
     const ksuEbStop = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
     const ksuEbUnsig = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 6.2, 1.55));
-    const ksuEbStopYogyaExist = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
-    const ksuEbStopPelican = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
-    const ksuEbStopRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
-    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.05));
+    const ksuEbStopYogyaExist = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.15));
+    const ksuEbStopPelican = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
+    const ksuEbStopRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
+    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.15));
 
-    // 4. KSU_TO_WB (South KSU -> Tole Westbound, left turn tangent Bezier)
-    const rKsuWb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.0, 1.55, toleH, sKsu - 10.5, 0, 2.05);
+    // 4. KSU_TO_WB (South KSU -> Tole Westbound, left turn tangent Bezier cleared >= 2.0m from inner curb!)
+    const rKsuWb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 6.8, 1.55, toleH, sKsu - 7.2, 0, 2.15);
     const ksuWbStop = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
     const ksuWbUnsig = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 6.2, 1.55));
 
-    // 5. RS_TO_WB (South Raden Saleh -> Tole Westbound, left turn tangent Bezier)
-    const rRsWb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs - 10.5, 0, 2.05);
+    // 5. RS_TO_WB (South Raden Saleh -> Tole Westbound, left turn tangent Bezier cleared >= 1.57m from inner curb!)
+    const rRsWb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 5.5, 1.25, toleH, sRs - 6.5, 0, 2.15);
     const rsWbStop = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
     const rsWbUnsig = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 5.8, 1.25));
-    const rsWbStopPelican = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
-    const rsWbStopYogyaExist = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
-    const rsWbStopKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
-    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.05));
+    const rsWbStopPelican = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
+    const rsWbStopYogyaExist = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.15));
+    const rsWbStopKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
+    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.15));
 
     // 6. RS_TO_EB (South Raden Saleh -> Tole Eastbound, right turn tangent Bezier)
-    const rRsEb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs + 10.5, toleH.totalLen, 2.05);
+    const rRsEb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs + 10.5, toleH.totalLen, 2.15);
     const rsEbStop = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
     const rsEbUnsig = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 5.8, 1.25));
 
     // 7. TOLE_EB_TO_KSU (Tole Eastbound -> South KSU, right turn tangent Bezier)
-    const rEbKsu = buildTangentTurnPolyline(toleH, 0, sKsu - 10.5, 2.05, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
-    const ebKsuStop = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
-    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.05));
+    const rEbKsu = buildTangentTurnPolyline(toleH, 0, sKsu - 10.5, 2.15, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
+    const ebKsuStop = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
+    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.15));
 
     // 8. TOLE_WB_TO_KSU (Tole Westbound -> South KSU, left turn tangent Bezier)
-    const rWbKsu = buildTangentTurnPolyline(toleH, toleH.totalLen, sKsu + 10.5, 2.05, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
-    const wbKsuStopRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
-    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.05));
-    const wbKsuStopPelican = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.05));
-    const wbKsuStopYogyaExist = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.05));
-    const wbKsuStopKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.05));
-    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.05));
+    const rWbKsu = buildTangentTurnPolyline(toleH, toleH.totalLen, sKsu + 10.5, 2.15, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
+    const wbKsuStopRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
+    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.15));
+    const wbKsuStopPelican = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
+    const wbKsuStopYogyaExist = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.15));
+    const wbKsuStopKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
+    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.15));
 
     // 9. TOLE_EB_TO_RS (Tole Eastbound -> South Raden Saleh, right turn tangent Bezier)
-    const rEbRs = buildTangentTurnPolyline(toleH, 0, sRs - 10.2, 2.05, rsH, rsH.totalLen - 9.5, 0, 1.25);
-    const ebRsStopKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.05));
-    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.05));
-    const ebRsStopYogyaExist = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.05));
-    const ebRsStopPelican = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.05));
-    const ebRsStopRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.05));
-    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.05));
+    const rEbRs = buildTangentTurnPolyline(toleH, 0, sRs - 10.2, 2.15, rsH, rsH.totalLen - 9.5, 0, 1.25);
+    const ebRsStopKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
+    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.15));
+    const ebRsStopYogyaExist = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.15));
+    const ebRsStopPelican = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
+    const ebRsStopRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
+    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.15));
 
-    // 10. TOLE_WB_TO_RS (Tole Westbound -> South Raden Saleh, left turn tangent Bezier)
-    const rWbRs = buildTangentTurnPolyline(toleH, toleH.totalLen, sRs + 10.2, 2.05, rsH, rsH.totalLen - 9.5, 0, 1.25);
-    const wbRsStop = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.05));
-    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.05));
+    // 10. TOLE_WB_TO_RS (Tole Westbound -> South Raden Saleh, left turn tangent Bezier cleared >= 1.69m from inner curb!)
+    const rWbRs = buildTangentTurnPolyline(toleH, toleH.totalLen, sRs + 6.5, 2.15, rsH, rsH.totalLen - 5.5, 0, 1.25);
+    const wbRsStop = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
+    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.15));
 
     return [
       {
@@ -930,13 +930,23 @@
       },
     ];
 
-    function pickVariantKey() {
+    // Narrow Jl. Raden Saleh (5.5m 2/2-TT) restricts heavy buses/trucks (Biskita Trans Depok operates straight along Jl. Tole Iskandar)
+    const NARROW_RS_ROUTES = new Set(["RS_TO_WB", "RS_TO_EB", "TOLE_WB_TO_RS", "TOLE_EB_TO_RS"]);
+
+    function pickVariantKey(routeId = "") {
       const comp = window.SIM3D.SSOT?.getComposition?.() || { sm: 0.54, mp: 0.36, au: 0.06, bus: 0.003, kb: 0.037 };
-      const r = Math.random();
-      const cSm = Number(comp.sm ?? comp.SM ?? 0.54);
-      const cMp = cSm + Number(comp.mp ?? comp.MP ?? 0.36);
-      const cAu = cMp + Number(comp.au ?? comp.AU ?? 0.06);
-      const cBus = cAu + Number(comp.bus ?? comp.BUS ?? 0.003);
+      const narrowOnly = NARROW_RS_ROUTES.has(routeId);
+      const rSm = Number(comp.sm ?? comp.SM ?? 0.54);
+      const rMp = Number(comp.mp ?? comp.MP ?? 0.36);
+      const rAu = Number(comp.au ?? comp.AU ?? 0.06);
+      const rBus = narrowOnly ? 0 : Number(comp.bus ?? comp.BUS ?? 0.003);
+      const rKb = narrowOnly ? 0 : Number(comp.kb ?? comp.KB ?? 0.037);
+      const tot = rSm + rMp + rAu + rBus + rKb || 1.0;
+      const r = Math.random() * tot;
+      const cSm = rSm;
+      const cMp = cSm + rMp;
+      const cAu = cMp + rAu;
+      const cBus = cAu + rBus;
       if (r < cSm) {
         const u = Math.random();
         if (u < 0.30) return "sm_compact";
@@ -954,7 +964,7 @@
         if (u < 0.88) return "mp_sedan";
         return "mp_pickup";
       }
-      if (r < cAu) return "au";
+      if (r < cAu || narrowOnly) return "au";
       if (r < cBus) return "bus";
       return KB_KEYS[Math.floor(Math.random() * KB_KEYS.length)];
     }
@@ -1962,7 +1972,7 @@
         }
         if (entryBlocked || activeOnRoute >= Math.round(rt.maxVeh * scaleRate)) continue;
 
-        const vKey = pickVariantKey();
+        const vKey = pickVariantKey(rt.id);
         const spec = VEHICLE_SPECS[vKey];
         if (pool.variants[vKey].count >= spec.poolCap - 2) continue;
         const nv = createVehicleData(rt, vKey, scDyn.speedMul, 1.5);
@@ -2644,7 +2654,7 @@
             if (dx * dx + dz * dz < minGapSq) { tooClose = true; break; }
           }
           if (tooClose) continue;
-          const vKey = pickVariantKey();
+          const vKey = pickVariantKey(rt.id);
           const v = createVehicleData(rt, vKey, scDyn.speedMul, s);
           state.vehicles.push(v);
         }

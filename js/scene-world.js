@@ -995,6 +995,16 @@
       const m = createUnifiedPolygonMesh(pDict, 0.064, refs.asphaltMat, 0.07);
       if (m) asphMeshes.push(m);
     });
+    // Smooth asphalt apron bridging RADIUS_CLIP (472m) seam into Sugutamu Bridge extension
+    const bridgeApronCoords = [];
+    for (let s = Math.max(20, sBridge - 115); s <= Math.min(toleHelper.totalLen - 10, sBridge - 25); s += 4.5) {
+      const sp = toleHelper.sampleAtS(s).pos;
+      bridgeApronCoords.push([sp.x, -sp.z]);
+    }
+    if (bridgeApronCoords.length >= 2) {
+      const apronMesh = createSolidRibbon(bridgeApronCoords, 9.4, 0.064, refs.asphaltMat, 1);
+      if (apronMesh) asphMeshes.push(apronMesh);
+    }
     const mergedAsph = mergeMeshesToSingle(asphMeshes, refs.asphaltMat, 1, true);
     if (mergedAsph) scene.add(mergedAsph);
 
@@ -2022,19 +2032,49 @@
     });
     refs.laybyGroup.add(mergeStaticPartsToMesh(laybyParts, 0.7, 0.1));
 
-    // 8B. Slim Aligned Teardrop Channelization Islands (Alt 2 & Alt 3)
+    // 8B. Slim Curved Teardrop Channelization Islands following exact Tole Iskandar curve (Alt 2 & Alt 3, >= 1.86m bus clearance!)
     const islandParts = [];
-    const islOuterGeo = createTeardropIsland(15.5, 0.82, 0.22);
-    const islInnerGeo = createTeardropIsland(14.0, 0.46, 0.28);
-    const bolGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.72, 8);
-    [sKsuOnTole - 28, sKsuOnTole + 28, sRsOnTole - 27, sRsOnTole + 27].forEach((is) => {
-      const smp = toleHelper.sampleAtS(is);
-      const iM = makeGroupMatrix(new THREE.Vector3(smp.pos.x, 0.055, smp.pos.z), rotYFromTangent(smp.dir.x, smp.dir.z));
+    refs.islandAuditPolys = [];
+    const bolGeo = new THREE.CylinderGeometry(0.08, 0.10, 0.72, 8);
+    function buildCurvedIslandGeometry(sCenter, halfLen, halfW, heightY) {
+      const steps = 12;
+      const left2d = [];
+      const right2d = [];
+      for (let i = 0; i <= steps; i++) {
+        const u = -1.0 + (2.0 * i) / steps;
+        const s = Math.max(2, Math.min(toleHelper.totalLen - 2, sCenter + u * halfLen));
+        const smp = toleHelper.sampleAtS(s);
+        const lv = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+        const w = halfW * Math.sqrt(Math.max(0.0, 1.0 - u * u));
+        const pL = smp.pos.clone().addScaledVector(lv, w);
+        const pR = smp.pos.clone().addScaledVector(lv, -w);
+        left2d.push([pL.x, -pL.z]);
+        right2d.push([pR.x, -pR.z]);
+      }
+      const ring = [...left2d, ...right2d.reverse()];
+      const sh = new THREE.Shape();
+      ring.forEach(([rx, ry], idx) => (idx === 0 ? sh.moveTo(rx, ry) : sh.lineTo(rx, ry)));
+      sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: heightY, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      return { geo, ring };
+    }
+    [
+      ["ISL_KSU_W", sKsuOnTole - 28],
+      ["ISL_KSU_E", sKsuOnTole + 28],
+      ["ISL_RS_W", sRsOnTole - 27],
+      ["ISL_RS_E", sRsOnTole + 27],
+    ].forEach(([islId, is]) => {
+      const outer = buildCurvedIslandGeometry(is, 6.5, 0.28, 0.22);
+      const inner = buildCurvedIslandGeometry(is, 5.6, 0.16, 0.27);
+      refs.islandAuditPolys.push({ id: islId, ring: outer.ring.map(([x, y]) => [Number(x.toFixed(2)), Number(y.toFixed(2))]) });
+      const pStart = toleHelper.sampleAtS(is - 5.9).pos;
+      const pEnd = toleHelper.sampleAtS(is + 5.9).pos;
       islandParts.push(
-        { geo: islOuterGeo, color: 0xe2e8f0, parentMatrix: iM },
-        { geo: islInnerGeo, color: 0x10b981, parentMatrix: iM },
-        { geo: bolGeo, x: -6.9, y: 0.45, color: 0xfacc15, parentMatrix: iM },
-        { geo: bolGeo, x: 6.9, y: 0.45, color: 0xfacc15, parentMatrix: iM }
+        { geo: outer.geo, y: 0.055, color: 0xe2e8f0 },
+        { geo: inner.geo, y: 0.055, color: 0x10b981 },
+        { geo: bolGeo, x: pStart.x, y: 0.45, z: pStart.z, color: 0xfacc15 },
+        { geo: bolGeo, x: pEnd.x, y: 0.45, z: pEnd.z, color: 0xfacc15 }
       );
     });
     refs.islandsGroup.add(mergeStaticPartsToMesh(islandParts, 0.72, 0.06));
@@ -2223,51 +2263,134 @@
     [qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs].forEach((m) => { if (m) refs.heatmapGroup.add(m); });
     refs.heatmapGroup.userData = { qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs };
 
-    // 8F. Google Maps Directional Traffic Congestion Pattern Layer (8 Segments, Free Audited Timeseries)
-    function buildGmapsSegmentRibbon(segId, helper, s0, s1, latLeft, ribbonW = 1.35) {
-      const lo = Math.max(2, Math.min(helper.totalLen - 2, Math.min(s0, s1)));
-      const hi = Math.max(2, Math.min(helper.totalLen - 2, Math.max(s0, s1)));
-      if (hi - lo < 6) return null;
-      const coords = [];
-      const step = 4.2;
-      for (let s = lo; s < hi; s += step) {
-        const smp = helper.sampleAtS(s);
-        const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
-        const p = smp.pos.clone().addScaledVector(leftV, latLeft);
-        coords.push([p.x, -p.z]);
-      }
-      const smpEnd = helper.sampleAtS(hi);
-      const leftEnd = new THREE.Vector3(smpEnd.dir.z, 0, -smpEnd.dir.x);
-      const pEnd = smpEnd.pos.clone().addScaledVector(leftEnd, latLeft);
-      coords.push([pEnd.x, -pEnd.z]);
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0x22c55e,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2.2,
-        polygonOffsetUnits: -4.4,
-        side: THREE.DoubleSide,
-      });
-      const mesh = createSolidRibbon(coords, ribbonW, 0.091, mat, 5);
-      if (mesh) {
-        mesh.name = `gmaps_seg_${segId}`;
-        refs.gmapsTrafficGroup.add(mesh);
-        refs.gmapsTrafficMeshes[segId] = mesh;
-      }
-      return mesh;
-    }
+    // 8F. Directional Traffic Congestion Pattern Layer (8 Corridor Segments merged into 1 Vertex-Color Mesh = +1 Draw Call, 100.00% Inside Asphalt!)
+    refs.gmapsTrafficRanges = {};
+    refs.gmapsTrafficRibbonMeta = [];
+    {
+      const gmPos = [];
+      const gmCol = [];
+      const gmIdx = [];
+      let vCursor = 0;
 
-    // Outer shoulder hugging bands (+3.55m EB north edge, -3.55m WB south edge) so queue chevrons remain crisp inside lane
-    buildGmapsSegmentRibbon("tole_barat_eb", toleHelper, 10, sKsuOnTole - 10, 3.55, 1.35);
-    buildGmapsSegmentRibbon("tole_barat_wb", toleHelper, 10, sKsuOnTole - 10, -3.55, 1.35);
-    buildGmapsSegmentRibbon("ksu_nb", ksuHelper, 14, ksuHelper.totalLen - 11, 2.75, 1.25);
-    buildGmapsSegmentRibbon("link_eb", toleHelper, sKsuOnTole + 11, sRsOnTole - 11, 3.55, 1.35);
-    buildGmapsSegmentRibbon("link_wb", toleHelper, sKsuOnTole + 11, sRsOnTole - 11, -3.55, 1.35);
-    buildGmapsSegmentRibbon("rs_nb", rsHelper, 14, rsHelper.totalLen - 10, 2.15, 1.15);
-    buildGmapsSegmentRibbon("tole_timur_eb", toleHelper, sRsOnTole + 11, toleHelper.totalLen - 12, 3.55, 1.35);
-    buildGmapsSegmentRibbon("tole_timur_wb", toleHelper, sRsOnTole + 11, toleHelper.totalLen - 12, -3.55, 1.35);
+      // Exact piecewise-linear OSM centerline helper (avoids Catmull-Rom overshoot on 146m straight segment east of Raden Saleh)
+      const buildLinearBandHelper = (coords2D) => {
+        const pts3 = (coords2D || []).map(([dx, dy]) => pt(dx, dy, 0.09));
+        const cum = [0];
+        const segs = [];
+        for (let i = 0; i < pts3.length - 1; i++) {
+          const d = new THREE.Vector3().subVectors(pts3[i + 1], pts3[i]);
+          const L = Math.max(1e-5, d.length());
+          cum.push(cum[cum.length - 1] + L);
+          segs.push({ p0: pts3[i], p1: pts3[i + 1], dir: d.divideScalar(L), len: L });
+        }
+        const totalLen = cum[cum.length - 1] || 0;
+        const sampleAtS = (s) => {
+          const cl = Math.max(0, Math.min(totalLen, s));
+          for (let i = 0; i < segs.length; i++) {
+            if (cl <= cum[i + 1] + 1e-6 || i === segs.length - 1) {
+              const t = (cl - cum[i]) / segs[i].len;
+              return { pos: new THREE.Vector3().lerpVectors(segs[i].p0, segs[i].p1, t), dir: segs[i].dir };
+            }
+          }
+          return { pos: new THREE.Vector3(), dir: new THREE.Vector3(1, 0, 0) };
+        };
+        const closestS = (dx, dy) => {
+          const target = pt(dx, dy, 0.09);
+          let bestS = 0, bestD = 1e9;
+          for (let s = 0; s <= totalLen; s += 1.5) {
+            const d = sampleAtS(s).pos.distanceTo(target);
+            if (d < bestD) { bestD = d; bestS = s; }
+          }
+          return bestS;
+        };
+        return { totalLen, sampleAtS, closestS };
+      };
+
+      const toleLinH = buildLinearBandHelper(toleCoords);
+      const ksuLinH = buildLinearBandHelper(ksuCoords);
+      const rsLinH = buildLinearBandHelper(rsCoords);
+      const sKsuLin = toleLinH.closestS(ksuXY[0], ksuXY[1]);
+      const sRsLin = toleLinH.closestS(rsXY[0], rsXY[1]);
+
+      const appendTrafficBand = (segId, helper, s0, s1, latLeft, ribbonW = 0.66) => {
+        if (!helper || helper.totalLen < 10) return;
+        const lo = Math.max(2, Math.min(helper.totalLen - 2, Math.min(s0, s1)));
+        const hi = Math.max(2, Math.min(helper.totalLen - 2, Math.max(s0, s1)));
+        if (hi - lo < 6) return;
+        const pts = [];
+        const step = 4.2;
+        for (let s = lo; s < hi; s += step) {
+          const smp = helper.sampleAtS(s);
+          const leftV = new THREE.Vector3(smp.dir.z, 0, -smp.dir.x);
+          pts.push({ p: smp.pos.clone().addScaledVector(leftV, latLeft), leftV });
+        }
+        const smpEnd = helper.sampleAtS(hi);
+        const leftEnd = new THREE.Vector3(smpEnd.dir.z, 0, -smpEnd.dir.x);
+        pts.push({ p: smpEnd.pos.clone().addScaledVector(leftEnd, latLeft), leftV: leftEnd });
+
+        const n = pts.length;
+        if (n < 2) return;
+        const startVertex = vCursor;
+        const halfW = ribbonW * 0.5;
+        const yBand = 0.090;
+        const leftEdge2d = [];
+        const rightEdge2d = [];
+        for (let i = 0; i < n; i++) {
+          const { p, leftV } = pts[i];
+          const pL = p.clone().addScaledVector(leftV, halfW);
+          const pR = p.clone().addScaledVector(leftV, -halfW);
+          gmPos.push(pL.x, yBand, pL.z, pR.x, yBand, pR.z);
+          leftEdge2d.push([Number(pL.x.toFixed(2)), Number((-pL.z).toFixed(2))]);
+          rightEdge2d.push([Number(pR.x.toFixed(2)), Number((-pR.z).toFixed(2))]);
+          gmCol.push(0.133, 0.773, 0.369, 0.133, 0.773, 0.369);
+          if (i < n - 1) {
+            const a = vCursor + i * 2;
+            gmIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+          }
+        }
+        const count = n * 2;
+        vCursor += count;
+        if (!refs.gmapsTrafficRanges[segId]) refs.gmapsTrafficRanges[segId] = [];
+        refs.gmapsTrafficRanges[segId].push({ startVertex, count });
+        refs.gmapsTrafficMeshes[segId] = true;
+        refs.gmapsTrafficRibbonMeta.push({
+          segId,
+          ring: [...leftEdge2d, ...rightEdge2d.reverse()],
+        });
+      };
+
+      // Slim inner-edge bands (0.62-0.66m) strictly inside white edge line & 100.00% inside asphalt
+      appendTrafficBand("tole_barat_eb", toleLinH, 14, sKsuLin - 10, 3.05, 0.66);
+      appendTrafficBand("tole_barat_wb", toleLinH, 14, sKsuLin - 10, -3.05, 0.66);
+      appendTrafficBand("ksu_nb", ksuLinH, 14, ksuLinH.totalLen - 11, 2.35, 0.64);
+      appendTrafficBand("link_eb", toleLinH, sKsuLin + 11, sRsLin - 11, 3.05, 0.66);
+      appendTrafficBand("link_wb", toleLinH, sKsuLin + 11, sRsLin - 11, -3.05, 0.66);
+      appendTrafficBand("rs_nb", rsLinH, 14, rsLinH.totalLen - 10, 1.85, 0.62);
+      appendTrafficBand("tole_timur_eb", toleLinH, sRsLin + 11, toleLinH.totalLen - 14, 3.05, 0.66);
+      appendTrafficBand("tole_timur_wb", toleLinH, sRsLin + 11, toleLinH.totalLen - 14, -3.05, 0.66);
+
+      if (gmIdx.length > 0) {
+        const gmGeo = new THREE.BufferGeometry();
+        gmGeo.setAttribute("position", new THREE.Float32BufferAttribute(gmPos, 3));
+        gmGeo.setAttribute("color", new THREE.Float32BufferAttribute(gmCol, 3));
+        gmGeo.setIndex(gmIdx);
+        const gmMat = new THREE.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.84,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2.4,
+          polygonOffsetUnits: -4.8,
+          side: THREE.DoubleSide,
+        });
+        const gmMesh = new THREE.Mesh(gmGeo, gmMat);
+        gmMesh.name = "gmaps_traffic_merged_ti";
+        gmMesh.renderOrder = 6;
+        refs.gmapsTrafficGroup.add(gmMesh);
+        refs.gmapsTrafficMesh = gmMesh;
+      }
+    }
 
     // Build GPU-light Rain System (2 Draw Calls Total)
     buildRainSystem(refs);
@@ -2755,18 +2878,36 @@
     4: 0x7f1d1d, // Macet Parah (Merah Tua)
   };
 
+  const GMAPS_LEVEL_RGB = {
+    1: [0.133, 0.773, 0.369], // Lancar (#22c55e)
+    2: [0.961, 0.620, 0.043], // Ramai (#f59e0b)
+    3: [0.863, 0.149, 0.149], // Padat (#dc2626)
+    4: [0.498, 0.114, 0.114], // Macet Parah (#7f1d1d)
+  };
+
   function updateGmapsTrafficLayer(refs, segmentStates, visible = true) {
     if (!refs || !refs.gmapsTrafficGroup) return;
     refs.gmapsTrafficGroup.visible = Boolean(visible);
-    if (!segmentStates || !refs.gmapsTrafficMeshes) return;
-    Object.keys(refs.gmapsTrafficMeshes).forEach((segId) => {
-      const mesh = refs.gmapsTrafficMeshes[segId];
+    if (!segmentStates || !refs.gmapsTrafficMesh || !refs.gmapsTrafficRanges) return;
+    const colAttr = refs.gmapsTrafficMesh.geometry?.getAttribute?.("color");
+    if (!colAttr) return;
+    let maxLvl = 1;
+    Object.keys(refs.gmapsTrafficRanges).forEach((segId) => {
       const st = segmentStates[segId];
-      if (!mesh || !mesh.material || !st) return;
-      const lvl = Math.max(1, Math.min(4, Number(st.lvl || 1)));
-      mesh.material.color.setHex(GMAPS_LEVEL_COLORS[lvl] || 0x22c55e);
-      mesh.material.opacity = lvl >= 4 ? 0.90 : lvl === 3 ? 0.84 : lvl === 2 ? 0.78 : 0.64;
+      const lvl = Math.max(1, Math.min(4, Number(st?.lvl || 1)));
+      if (lvl > maxLvl) maxLvl = lvl;
+      const rgb = GMAPS_LEVEL_RGB[lvl] || GMAPS_LEVEL_RGB[1];
+      const ranges = refs.gmapsTrafficRanges[segId] || [];
+      for (const r of ranges) {
+        for (let v = r.startVertex; v < r.startVertex + r.count; v++) {
+          colAttr.setXYZ(v, rgb[0], rgb[1], rgb[2]);
+        }
+      }
     });
+    colAttr.needsUpdate = true;
+    if (refs.gmapsTrafficMesh.material) {
+      refs.gmapsTrafficMesh.material.opacity = maxLvl >= 4 ? 0.88 : maxLvl === 3 ? 0.84 : maxLvl === 2 ? 0.80 : 0.74;
+    }
   }
 
   function setSatelliteVisible(refs, visible) {

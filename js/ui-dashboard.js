@@ -1124,8 +1124,8 @@
           tot9k += sK; tot9s += sS;
         }
         return {
-          id: "avg7", label: "Rata-rata 7 Hari (Senin-Minggu)", kind: "Rekonsiliasi Basis Data SSOT",
-          auditNote: "Rata-rata 7 hari (21 sesi hasil survei koridor) terekonsiliasi presisi pada Basis Data SSOT (Puncak 17:00 = 3.960 kend/j, LHR = 53.410 kend/hari, deviasi -0,001%).",
+          id: "avg7", label: "Rata-rata 7 Hari (Senin-Minggu)", kind: "Analisis Database Kajian",
+          auditNote: "Estimasi profil volume 5 golongan 7 hari (21 sesi) diturunkan dari Analisis Database Kajian (Puncak 17:00 = 3.960 kend/j, LHR = 53.410 kend/hari, deviasi -0,001%).",
           total_9h_kend: tot9k, total_9h_smp: Number(tot9s.toFixed(1)),
           lhr_est_kend: Math.round(tot9k * ratio24), lhr_est_smp: Number((tot9s * ratio24).toFixed(1)),
           sessions: sessionsAvg,
@@ -1191,30 +1191,79 @@
             <td colspan="6">${mTip("tc_7hari_lhr", `Estimasi LHR 24 Jam (${dayView.label})`)}</td>
             <td>${mTip("tc_7hari_lhr", `${lhrK.toLocaleString("id-ID")} kend/hr`)}</td>
             <td>${mTip("tc_7hari_lhr", `${fmtId(lhrS, 1)} smp/hr`)}</td>
-            <td colspan="2">SSOT: 53.410/hr</td>
+            <td colspan="2">Database Kajian: 53.410/hr</td>
           </tr>`);
       }
 
       const isPrimaryTc = Boolean(wk7?.isPrimary);
+      const obsDateTxt = gmData?.directions_observations?.observation_date_label || gmData?.meta?.tanggal_observasi_label || "9 Des 2026";
+      const obsDirRoutes = gmData?.directions_observations?.routes || [];
+      const obsBadgeHtml = `<span class="tc7d-badge" id="gmapsObsBadge">Observasi Typical Traffic &amp; Direction &middot; ${obsDateTxt}</span>`;
       const tcStatusBadge = isPrimaryTc
-        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Survei Traffic Counting 7 Hari (CSV Diunggah: ${wk7.primaryCount} slot)</span>`
-        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Hasil Survei Traffic Counting 7 Hari (Basis SSOT c6fb83295125 &middot; 3 Des 2026)</span>`;
+        ? `<span class="tc7d-badge is-primary metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Data Primer CSV (${wk7.primaryCount} slot)</span>`
+        : `<span class="tc7d-badge metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="tc7dStatusBadge">Analisis Database Kajian (c6fb83295125)</span>`;
+
+      const dirObsCardHtml = obsDirRoutes.length
+        ? `<div class="dash-card" id="gmapsDirectionsCard" style="margin-top:0.65rem">
+            <div class="dash-card-head-row" style="flex-wrap:wrap;gap:0.4rem">
+              <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
+                <h3 style="margin:0">Rekap Pengukuran Rute A &rarr; B (Observasi Typical Traffic &amp; Direction)</h3>
+                ${obsBadgeHtml}
+              </div>
+              <span style="font-size:0.68rem;color:var(--text-muted)">Jarak aktual (m), rentang waktu tempuh (mnt), kecepatan operasional (V = jarak / waktu), &amp; CI = VB / V</span>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Pengukuran Rute Directions Koridor">
+              <table class="dash-table" id="tblDirectionsObs">
+                <thead>
+                  <tr>
+                    <th>Rute &amp; Arah</th>
+                    <th>Jarak</th>
+                    <th>Arus Bebas 03:00 (VB)</th>
+                    <th>Rabu Pagi 07:30</th>
+                    <th>Rabu Siang 12:30</th>
+                    <th>Rabu Sore 17:25</th>
+                    <th>Jumat Sore 17:25</th>
+                    <th>Akhir Pekan (Sab/Min)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${obsDirRoutes.map((rt) => {
+                    const fmtSlot = (sl) => sl ? `<strong>${fmtId(sl.v_kmh, 1)} km/j</strong><br/><span style="font-size:0.64rem;color:var(--text-muted)">${sl.time_txt} &middot; CI ${fmtId(sl.ci, 2)}</span>` : "-";
+                    const wknd = rt.sabtu_1725 || rt.sabtu_1230 || rt.minggu_1725;
+                    const wkndSub = rt.minggu_1725 ? `Min 17:25: ${fmtId(rt.minggu_1725.v_kmh, 1)} km/j` : "";
+                    return `<tr>
+                      <td><strong>${rt.code}</strong> &middot; ${rt.name}<br/><span style="font-size:0.64rem;color:var(--text-muted)">${rt.origin_label} &rarr; ${rt.dest_label}</span></td>
+                      <td>${Number(rt.distance_m || 0).toLocaleString("id-ID")} m</td>
+                      <td><strong>${fmtId(rt.vb_kmh, 1)} km/j</strong><br/><span style="font-size:0.64rem;color:var(--text-muted)">${rt.freeflow_time_txt || "-"}</span></td>
+                      <td>${fmtSlot(rt.rabu_0730)}</td>
+                      <td>${fmtSlot(rt.rabu_1230)}</td>
+                      <td>${fmtSlot(rt.rabu_1725)}</td>
+                      <td>${fmtSlot(rt.jumat_1725)}</td>
+                      <td>${wknd ? `<strong>${fmtId(wknd.v_kmh, 1)} km/j</strong><br/><span style="font-size:0.64rem;color:var(--text-muted)">Sab: ${wknd.time_txt}${wkndSub ? ` | ${wkndSub}` : ""}</span>` : "-"}</td>
+                    </tr>`;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>`
+        : "";
 
       const scCode = window.SIM3D.SSOT?.formatAltCode?.(appCfg.scenario || "alt0") || "ALT-0";
       body.innerHTML = `
         <div class="dash-pane">
           <div class="dash-kpi-strip">
-            <div class="dash-kpi"><span>Profil Pola Kemacetan 24 Jam</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB)</strong></div>
+            <div class="dash-kpi"><span>Bagian 1 · Observasi Typical Traffic &amp; Direction</span><strong>${prof?.short || "Puncak Aktual"} (${String(curHr).padStart(2, "0")}:00 WIB &middot; ${obsDateTxt})</strong></div>
             <div class="dash-kpi"><span>Kecepatan Koridor (${scCode})</span><strong style="color:var(--accent-green)">${fmtId(gmSnap?.avgSpeedKmh ?? 22, 1)} km/j (ALT-0 Eksisting ${fmtId(gmBase?.avgSpeedKmh ?? 16, 1)})</strong></div>
             <div class="dash-kpi"><span>Indeks Kemacetan (CI) Aktif</span><strong style="color:${(gmSnap?.avgCi ?? 1.5) > 1.8 ? "var(--accent-red)" : "var(--accent-green)"}">${fmtId(gmSnap?.avgCi ?? 1.5, 2)} (ALT-2: ${fmtId(gmAlt2?.avgCi ?? 1.2, 2)})</strong></div>
-            <div class="dash-kpi"><span>Validasi TC 7 Hari &amp; SSOT</span><strong>${mTip("tc_7hari_method", "21 Sesi 7 Hari | Deviasi -0,001%")}</strong></div>
+            <div class="dash-kpi"><span>Bagian 2 · Profil Volume 5 Golongan</span><strong>${mTip("tc_7hari_method", "Analisis Database Kajian | Deviasi -0,001%")}</strong></div>
           </div>
           <div class="dash-grid-2">
             <div class="dash-card dash-card-flex">
               <div class="dash-card-head-row">
-                <h3>Kurva Kecepatan 24 Jam (ALT-0 Eksisting dibanding ALT-2 Rekomendasi)</h3>
+                <h3>Bagian 1 · Kurva Kecepatan 24 Jam (ALT-0 Eksisting dibanding ALT-2 Rekomendasi)</h3>
                 <button type="button" id="btnExportGmapsCsv" class="btn btn-teal btn-sm">Unduh CSV Timeseries</button>
               </div>
+              <div style="margin-bottom:0.35rem">${obsBadgeHtml}</div>
               <div class="chart-stage" id="stageGmapsTs">
                 <canvas id="chartGmapsTs" class="dash-canvas"></canvas>
                 <div class="chart-hover-tip" id="tipGmapsTs" hidden></div>
@@ -1237,7 +1286,7 @@
                   <button type="button" class="gm-mode-btn${matrixViewMode === "hourly" ? " active" : ""}" data-matrix-mode="hourly">Rinci 12 Jam</button>
                 </div>
               </div>
-              <div class="gm-read-guide">Cara membaca: <strong>Status &middot; Kecepatan Rerata (km/jam)</strong>. Arahkan kursor pada tombol untuk arti angka, rincian per jam, dan perbandingan ALT-0 dibanding ALT-2.</div>
+              <div class="gm-read-guide">Cara membaca: <strong>Status &middot; Kecepatan Rerata (km/jam)</strong> berbasis Observasi Typical Traffic &amp; Direction (${obsDateTxt}). Arahkan kursor pada tombol untuk rincian per jam dan perbandingan ALT-0 dibanding ALT-2.</div>
               <div class="table-wrapper is-full-fit" tabindex="0" role="region" aria-label="Tabel Pola Kemacetan Koridor">
                 <table class="dash-table" id="tblCongestionMatrix">
                   <thead>${matrixHeadHtml}</thead>
@@ -1254,25 +1303,27 @@
             </div>
           </div>
 
+          ${dirObsCardHtml}
+
           <div class="dash-card" id="tc7dSectionCard" style="margin-top:0.75rem">
             <div class="tc7d-toolbar">
               <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap">
-                <h3 style="margin:0">Rekap Hasil Survei Traffic Counting 7 Hari (3 Sesi Jam Sibuk Bina Marga)</h3>
-                <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="gmaps_traffic,pkji2023,pedomanFs2026,pm96,nurhakim2023" aria-label="Detail Metodologi Perhitungan Traffic Counting 7 Hari">i</button>
+                <h3 style="margin:0">Bagian 2 · Estimasi Profil Volume 5 Golongan (7 Hari x 3 Sesi Jam Sibuk)</h3>
+                <button type="button" class="info-btn" data-metric-key="tc_7hari_method" data-tip-refs="gmaps_traffic,pkji2023,pedomanFs2026,pm96,nurhakim2023" aria-label="Detail Metodologi Estimasi Profil Volume 5 Golongan">i</button>
                 ${tcStatusBadge}
               </div>
               <div class="tc7d-controls">
-                <select id="selDashTcDay" aria-label="Pilih Hari Rekap Traffic Counting 7 Hari">
-                  <option value="avg7"${selDay === "avg7" ? " selected" : ""}>Rata-rata 7 Hari (SSOT)</option>
+                <select id="selDashTcDay" aria-label="Pilih Hari Estimasi Profil Volume 7 Hari">
+                  <option value="avg7"${selDay === "avg7" ? " selected" : ""}>Rata-rata 7 Hari (Database Kajian)</option>
                   ${dayKeys.map((dk) => `<option value="${dk}"${selDay === dk ? " selected" : ""}>${wk7?.days?.[dk]?.label || dk}</option>`).join("")}
                 </select>
-                <select id="selDashTcNode" aria-label="Pilih Lokasi Rekap Traffic Counting 7 Hari">
+                <select id="selDashTcNode" aria-label="Pilih Lokasi Estimasi Profil Volume 7 Hari">
                   <option value="koridor"${selNode === "koridor" ? " selected" : ""}>Koridor Total</option>
                   <option value="ksu"${selNode === "ksu" ? " selected" : ""}>Simpang KSU (84,6%)</option>
                   <option value="rs"${selNode === "rs" ? " selected" : ""}>Simpang R. Saleh (95,5%)</option>
                 </select>
                 <button type="button" id="btnExportTc7dCsv" class="btn btn-teal btn-sm">Unduh CSV 7 Hari</button>
-                <button type="button" id="btnImportTc7dCsv" class="btn btn-sm" title="Unggah CSV pencacahan survei lapangan (kolom: hari,jam,sm,mp,au,bus,kb)">Impor CSV Survei</button>
+                <button type="button" id="btnImportTc7dCsv" class="btn btn-sm" title="Unggah CSV pencacahan lapangan opsional (kolom: hari,jam,sm,mp,au,bus,kb)">Impor CSV Survei</button>
                 <input type="file" id="inpImportTc7dCsv" accept=".csv,text/csv" hidden />
                 ${isPrimaryTc ? `<button type="button" id="btnResetTc7d" class="btn btn-sm" style="color:var(--accent-red)">Reset Analisis</button>` : ""}
               </div>
@@ -1284,11 +1335,11 @@
                   <div class="chart-hover-tip" id="tipTc7d" hidden></div>
                 </div>
                 <div class="tc7d-audit-box">
-                  <strong>Ringkasan Hasil Survei &amp; Analisis (${dayView?.label || "7 Hari"}):</strong> ${dayView?.auditNote || ""}<br/>
-                  <span style="font-size:0.67rem;color:var(--text-muted)">Arahkan kursor pada batang grafik untuk melihat angka presisi, atau pada ikon <strong>(i)</strong> untuk rincian rumus kalibrasi PKJI 2023 dan rujukan resmi.</span>
+                  <strong>Catatan Pemisahan Sumber (${dayView?.label || "7 Hari"}):</strong> ${dayView?.auditNote || ""} Profil volume 5 golongan di bagian ini bersumber dari <strong>Analisis Database Kajian</strong> (terpisah dari data warna kepadatan &amp; kecepatan Observasi Typical Traffic &amp; Direction pada Bagian 1).<br/>
+                  <span style="font-size:0.67rem;color:var(--text-muted)">Arahkan kursor pada batang grafik untuk angka presisi, atau pada ikon <strong>(i)</strong> untuk rincian rumus PKJI 2023 dan rujukan resmi.</span>
                 </div>
               </div>
-              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel 5 Golongan Traffic Counting 7 Hari">
+              <div class="table-wrapper" tabindex="0" role="region" aria-label="Tabel Estimasi Profil Volume 5 Golongan 7 Hari">
                 <table class="dash-table" id="tblTc7d">
                   <thead>
                     <tr>
@@ -1363,7 +1414,7 @@
         renderTabContent();
       });
       document.getElementById("btnExportGmapsCsv")?.addEventListener("click", () => {
-        const lines = ["jam,profil,skenario,segmen,level_kemacetan,kecepatan_kmj,indeks_ci,volume_ssot_kend"];
+        const lines = ["jam,profil,skenario,segmen,level_kemacetan,kecepatan_kmj,indeks_ci,volume_basis_kend"];
         for (let h = 0; h < 24; h++) {
           const sn = window.SIM3D.App?.getGmapsSnapshot?.(h, appCfg.scenario || "alt0", appCfg.gmapsMode || "scenario");
           if (!sn) continue;
@@ -1384,14 +1435,14 @@
       document.getElementById("btnExportTc7dCsv")?.addEventListener("click", () => {
         if (!wk7?.days) return;
         const lines = ["hari,sesi,jam,sm,mp,au,bus,kb,total_kend,total_smp,ksu_kend,rs_kend,kecepatan_kmj,indeks_ci,status_sumber"];
-        const srcTag = isPrimaryTc ? "DATA_HASIL_SURVEI_PRIMER" : "HASIL_ANALISIS_TERKALIBRASI_SSOT";
+        const srcTag = isPrimaryTc ? "DATA_PRIMER_CSV" : "ANALISIS_DATABASE_KAJIAN";
         for (const dk of dayKeys) {
           const dObj = wk7.days[dk];
           if (!dObj) continue;
           for (const sMeta of wk7.sessions_meta || []) {
             const ses = dObj.sessions?.[sMeta.id];
             for (const sl of ses?.slots || []) {
-              lines.push(`${dk},${sMeta.id},${sl.jam},${sl.sm},${sl.mp},${sl.au},${sl.bus},${sl.kb},${sl.total_kend},${sl.total_smp},${sl.ksu_kend},${sl.rs_kend},${sl.avg_speed_kmj},${sl.avg_ci},${sl.isPrimarySlot ? "DATA_HASIL_SURVEI_PRIMER" : srcTag}`);
+              lines.push(`${dk},${sMeta.id},${sl.jam},${sl.sm},${sl.mp},${sl.au},${sl.bus},${sl.kb},${sl.total_kend},${sl.total_smp},${sl.ksu_kend},${sl.rs_kend},${sl.avg_speed_kmj},${sl.avg_ci},${sl.isPrimarySlot ? "DATA_PRIMER_CSV" : srcTag}`);
             }
           }
         }
@@ -1399,7 +1450,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `Traffic_Counting_7Hari_3Sesi_Tole_Iskandar_${isPrimaryTc ? "Survei_Primer" : "Hasil_Analisis_SSOT"}.csv`;
+        a.download = `Estimasi_Profil_Volume_7Hari_Tole_Iskandar_${isPrimaryTc ? "Data_Primer_CSV" : "Analisis_Database_Kajian"}.csv`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       });

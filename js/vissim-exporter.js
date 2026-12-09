@@ -338,7 +338,7 @@
       },
       random_seeds: [42, 77, 101, 205, 309],
       version_hash: meta.version_hash || "c6fb83295125",
-      sumber_data: ssot.status_sumber || "SSOT 2026",
+      sumber_data: "Analisis Database Kajian (2026)",
     }, null, 2);
 
     const files = [
@@ -554,7 +554,7 @@
           <li><code>${cadInfo.dwgFile}</code> : Berkas biner AutoCAD R2000 (<code>AC1015</code>) 1:1 UTM Zone 48S (<code>EPSG:32748</code>), <strong>${cadInfo.layerCount} layer bersimbologi</strong> ISO 128/Bina Marga</li>
           <li><strong>7 Layout Paper Space A3 Landscape (420x297 mm) siap cetak</strong> : 01 Sampul &amp; Key Plan, 02 Denah Koridor, 03 Detail KSU-Yogya, 04 Detail R. Saleh-Sugutamu, 05 Potongan A-D, 06 Potongan E-H, 07 Detail Konstruksi &amp; RAB</li>
           <li><strong>8 Potongan Melintang Detail (A-A s.d. H-H)</strong> : Tole Barat, KSU, Yogya/Teluk Halte, R. Saleh, Jl. Raden Saleh 5,5 m, Tikungan Baiturrahman, Jl. KSU 7,0 m, &amp; Jembatan Sugutamu (sungai 4,4 m)</li>
-          <li><strong>6 Detail Konstruksi &amp; APILL</strong> : U-Ditch 30x40 HD, Bus Lay-By, Pelican + Tactile, RHK/YBJ, Tiang APILL/PJU, Diagram Fase Green Wave + Tabel SSOT/RAB</li>
+          <li><strong>6 Detail Konstruksi &amp; APILL</strong> : U-Ditch 30x40 HD, Bus Lay-By, Pelican + Tactile, RHK/YBJ, Tiang APILL/PJU, Diagram Fase Green Wave + Tabel Database Kajian/RAB</li>
           <li><code>*.dxf</code> + <code>*.prj</code> + <code>README_PANDUAN_CETAK_A3_CAD.txt</code> : Berkas pendamping siap ArcMap 10.8 &amp; panduan plot A3 (${fmtSizeKb(cadInfo.rarBytes)} .RAR)</li>`;
       } else if (fmt === "cad_all") {
         listEl.innerHTML = `

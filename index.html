@@ -90,7 +90,7 @@
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Periode
-            <button type="button" class="info-btn" data-tip-title="Periode Jam & Siklus 24 Jam" data-tip="Memilih beban arus dari profil 24 jam SSOT: Puncak Pagi (07:00), Siang (12:00), Puncak Sore (17:00), atau Simulasi Dinamis 24 Jam (berputar otomatis per jam)." data-tip-refs="pedomanFs2026,pkji2023,nurhakim2023" aria-label="Informasi Periode">i</button>
+            <button type="button" class="info-btn" data-tip-title="Periode Jam & Siklus 24 Jam" data-tip="Memilih beban arus dari profil 24 jam Database Kajian: Puncak Pagi (07:00), Siang (12:00), Puncak Sore (17:00), atau Simulasi Dinamis 24 Jam (berputar otomatis per jam)." data-tip-refs="pedomanFs2026,pkji2023,nurhakim2023" aria-label="Informasi Periode">i</button>
           </span>
           <select id="periodSelect" aria-label="Pilih Periode Jam">
             <option value="pagi">Puncak Pagi (07:00)</option>
@@ -123,7 +123,7 @@
             <span class="btn-ic" aria-hidden="true">&#9636;</span>
             <span>Mini Dashboard</span>
           </button>
-          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Data SSOT & Input Traffic Counting" hidden>
+          <button id="btnDataSync" type="button" class="btn btn-neu" title="Pembaruan Database Kajian & Input Traffic Counting" hidden>
             <span class="sync-dot" id="headerSyncDot"></span>
             <span>Data &amp; TC</span>
           </button>
@@ -189,18 +189,18 @@
             </span>
             <input type="range" id="rngFriction" min="0" max="100" step="5" value="75" />
           </label>
-          <button type="button" id="btnResetFriction" class="btn-apill-reset" title="Kembalikan pengali arus dan hambatan samping ke desain SSOT skenario aktif">Reset Arus &amp; Hambatan</button>
+          <button type="button" id="btnResetFriction" class="btn-apill-reset" title="Kembalikan pengali arus dan hambatan samping ke desain Database Kajian skenario aktif">Reset Arus &amp; Hambatan</button>
         </div>
 
         <div class="panel-section">
           <div class="sec-head">
             <h2>Komposisi Golongan &amp; Lapisan</h2>
-            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan SSOT, serta pengaturan lapisan citra satelit, CCTV Dishub, kebencanaan, bangunan 3D, dan indikator antrean." data-tip-refs="pedomanFs2026,pkji2023,dishub_depok" aria-label="Informasi Komposisi dan Lapisan">i</button>
+            <button type="button" class="info-btn" data-tip-title="Komposisi Live 3D & Lapisan Koridor" data-tip="Menampilkan persentase dan jumlah kendaraan aktif 5 golongan secara langsung di layar 3D beserta acuan Database Kajian, serta pengaturan lapisan citra satelit, CCTV Dishub, kebencanaan, bangunan 3D, dan indikator antrean." data-tip-refs="pedomanFs2026,pkji2023,dishub_depok" aria-label="Informasi Komposisi dan Lapisan">i</button>
           </div>
           <div class="legend-mini legend-live" id="vehicleLegend" aria-label="Komposisi Golongan Kendaraan Live 3D">
             <div class="leg-head-row">
               <span>Golongan Live 3D</span>
-              <span class="leg-sub-tag" id="legLiveBadge">Live / Acuan <abbr class="abbr-term" tabindex="0" data-abbr="SSOT">SSOT</abbr></span>
+              <span class="leg-sub-tag" id="legLiveBadge">Live / Acuan <abbr class="abbr-term" tabindex="0" data-abbr="Database Kajian">Database Kajian</abbr></span>
             </div>
             <div class="leg-item">
               <div class="leg-row"><span class="leg-name"><span class="dot sm"></span>Sepeda Motor</span><strong id="legSm">-</strong></div>
@@ -283,7 +283,7 @@
             </div>
             <div class="gmaps-tc-vol-line">
               <span class="metric-tip" tabindex="0" data-metric-key="tc_7hari_method" id="lblGmapsTcVol">TC: -</span>
-              <span class="tc-src-mini" id="lblGmapsTcStatus">Terkalibrasi SSOT</span>
+              <span class="tc-src-mini" id="lblGmapsTcStatus">Analisis Database Kajian</span>
             </div>
             <div class="gmaps-legend-bar" aria-label="Legenda Warna Tingkat Kemacetan Koridor">
               <span>Cepat</span>
@@ -360,7 +360,7 @@
             </span>
             <input type="range" id="rngPelican" min="0" max="10" step="1" value="5" />
           </label>
-          <button type="button" id="btnResetApill" class="btn-apill-reset" title="Kembalikan pengaturan APILL & Pelican ke desain SSOT skenario aktif">Reset ke Desain Skenario</button>
+          <button type="button" id="btnResetApill" class="btn-apill-reset" title="Kembalikan pengaturan APILL & Pelican ke desain Database Kajian skenario aktif">Reset ke Desain Skenario</button>
         </div>
       </aside>
 
@@ -381,7 +381,7 @@
         <!-- Top Status & Live Sync Notice -->
         <div class="data-badge" id="dataStatusBadge">
           <span class="status-pill-dot" id="statusPillDot"></span>
-          <span id="dataStatusText">Memuat basis data SSOT &amp; geometri OSM...</span>
+          <span id="dataStatusText">Memuat Database Kajian &amp; geometri OSM...</span>
           <span class="fps-chip" id="lblFps">60 FPS</span>
         </div>
 
@@ -495,7 +495,7 @@
       <!-- Right Panel: Telemetry & SSOT Benchmark -->
       <aside class="panel panel-right" id="rightPanel">
         <div class="mobile-drawer-head">
-          <strong>Telemetri &amp; Benchmark SSOT</strong>
+          <strong>Telemetri &amp; Benchmark Database Kajian</strong>
           <button type="button" class="btn btn-neu btn-sm mobile-drawer-close" aria-label="Tutup panel telemetri">&times; Tutup</button>
         </div>
 
@@ -549,15 +549,15 @@
 
         <div class="panel-section" id="tourTargetSsot">
           <div class="sec-head">
-            <h2>Benchmark SSOT (PKJI 2023)</h2>
-            <button type="button" class="info-btn" data-tip-title="Data Acuan Terverifikasi (SSOT)" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) yang terkunci sebagai sumber data tunggal." data-tip-refs="pkji2023,pdt19,pedomanFs2026" aria-label="Informasi Benchmark SSOT">i</button>
+            <h2>Benchmark Database Kajian (PKJI 2023)</h2>
+            <button type="button" class="info-btn" data-tip-title="Database Kajian Terverifikasi" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) dari Hasil Analisis Berbagai Sumber yang terkunci konsisten." data-tip-refs="pkji2023,pdt19,pedomanFs2026" aria-label="Informasi Benchmark Database Kajian">i</button>
           </div>
-          <div class="ssot-subtabs" role="tablist" aria-label="Pilihan Benchmark SSOT">
+          <div class="ssot-subtabs" role="tablist" aria-label="Pilihan Benchmark Database Kajian">
             <button type="button" class="mini-tab active" data-ssot-node="rs" role="tab" aria-selected="true">Simp. R. Saleh</button>
             <button type="button" class="mini-tab" data-ssot-node="ksu" role="tab" aria-selected="false">Simp. KSU</button>
             <button type="button" class="mini-tab" data-ssot-node="ruas" role="tab" aria-selected="false">Segmen 2/2-TT</button>
           </div>
-          <div id="ssotBox" class="ssot-box">Memuat data SSOT...</div>
+          <div id="ssotBox" class="ssot-box">Memuat Database Kajian...</div>
         </div>
 
         <div class="panel-section actions-row actions-single" id="tourTargetExports">
@@ -585,7 +585,7 @@
       <div class="drawer-title-group">
         <div class="drawer-grip" aria-hidden="true"></div>
         <h2>Mini Dashboard Analitik: Simpang Jl. Tole Iskandar - Jl. KSU - Jl. Raden Saleh (2026-2046 / +20 Thn)</h2>
-        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja Simpang Ganda KSU &amp; Raden Saleh, proyeksi 20 tahun (2026-2046), kinerja ruas 2/2-TT &amp; hambatan samping, ekonomi 20 tahun &amp; uji sensitivitas, serta MCA &amp; spesifikasi PTV VISSIM secara dinamis dari SSOT." data-tip-refs="pedomanFs2026,pkji2023,pdt19,ptvVissim" aria-label="Info Mini Dashboard">i</button>
+        <button type="button" class="info-btn" data-tip-title="Mini Dashboard Terintegrasi" data-tip="Menyajikan kinerja Simpang Ganda KSU &amp; Raden Saleh, proyeksi 20 tahun (2026-2046), kinerja ruas 2/2-TT &amp; hambatan samping, ekonomi 20 tahun &amp; uji sensitivitas, MCA &amp; spesifikasi PTV VISSIM, serta pola kemacetan (Observasi Typical Traffic &amp; Direction) &amp; profil volume 5 golongan (Analisis Database Kajian)." data-tip-refs="pedomanFs2026,pkji2023,pdt19,ptvVissim" aria-label="Info Mini Dashboard">i</button>
       </div>
       <div class="drawer-controls">
         <button type="button" id="btnDrawerDock" class="btn btn-neu btn-sm" title="Ubah posisi drawer (Bawah / Kanan)">Mode Samping</button>
@@ -610,8 +610,8 @@
   <dialog id="dataSyncDialog" class="neu-dialog" closedby="any" aria-labelledby="dataSyncTitle">
     <div class="dialog-head">
       <div class="dialog-title-wrap">
-        <h1 id="dataSyncTitle">Sinkronisasi Data SSOT &amp; Impor Traffic Counting</h1>
-        <button type="button" class="info-btn" data-tip-title="Mekanisme Auto-Update Data" data-tip="WebApp membaca data JSON hasil ekspor Excel SSOT secara langsung. Anda juga dapat mengunggah berkas CSV/JSON hasil pencacahan YOLO-OpenCV atau survei manual 3 sesi untuk menguji arus terbaru." data-tip-refs="pedomanFs2026,pkji2023" aria-label="Info Data Sync">i</button>
+        <h1 id="dataSyncTitle">Sinkronisasi Database Kajian &amp; Impor Traffic Counting</h1>
+        <button type="button" class="info-btn" data-tip-title="Mekanisme Auto-Update Data" data-tip="WebApp membaca data JSON hasil kompilasi Database Kajian secara langsung. Anda juga dapat mengunggah berkas CSV/JSON hasil pencacahan untuk menguji arus terbaru." data-tip-refs="pedomanFs2026,pkji2023" aria-label="Info Data Sync">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
@@ -629,11 +629,11 @@
       <div class="sync-actions-bar">
         <label class="toggle-row">
           <input type="checkbox" id="chkAutoPoll" checked />
-          <span>Auto-Sync berkala (cek pembaruan SSOT tiap 30 detik)</span>
+          <span>Auto-Sync berkala (cek pembaruan Database Kajian tiap 30 detik)</span>
         </label>
         <div class="sync-btn-pair">
-          <button type="button" id="btnReloadSsot" class="btn btn-primary btn-sm">Muat Ulang Data SSOT</button>
-          <button type="button" id="btnExportSsotJson" class="btn btn-neu btn-sm" title="Unduh berkas ssot_sim_data.json yang telah diperbarui">Unduh SSOT JSON</button>
+          <button type="button" id="btnReloadSsot" class="btn btn-primary btn-sm">Muat Ulang Database Kajian</button>
+          <button type="button" id="btnExportSsotJson" class="btn btn-neu btn-sm" title="Unduh berkas JSON Database Kajian yang telah diperbarui">Unduh JSON Database</button>
           <button type="button" id="btnResetBaseline" class="btn btn-neu btn-sm" hidden>Kembalikan ke Baseline</button>
         </div>
       </div>
@@ -674,7 +674,7 @@
           </div>
           <div class="tc-form-actions">
             <button type="button" id="btnFocusTcStation" class="btn btn-neu btn-sm">Tampilkan Lokasi Pos di Peta 3D</button>
-            <button type="submit" id="btnApplyManualTc" class="btn btn-primary btn-sm">Terapkan ke Simulasi &amp; Simpan ke SSOT</button>
+            <button type="submit" id="btnApplyManualTc" class="btn btn-primary btn-sm">Terapkan ke Simulasi &amp; Simpan ke Database Kajian</button>
           </div>
         </form>
         <div id="tcHistoryWrap" class="tc-history-wrap" hidden>
@@ -774,7 +774,7 @@
     <div class="dialog-head">
       <div class="dialog-title-wrap">
         <h1 id="vissimDialogTitle">Download Data, Simulasi &amp; Gambar CAD (.DWG)</h1>
-        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV, PTV VISSIM & Gambar CAD A3" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, komposisi golongan, dan ringkasan kinerja SSOT 20 tahun), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau Gambar Teknik CAD AutoCAD biner (.dwg AC1015 + .dxf + .prj UTM 48S) multi-layout A3 Landscape (7 lembar, 8 potongan melintang A-A s.d. H-H, 6 detail konstruksi) dalam arsip .RAR siap cetak." data-tip-refs="ptvVissim,pkji2023,pdgj2021" aria-label="Info Menu Download">i</button>
+        <button type="button" class="info-btn" data-tip-title="Pusat Unduhan Data CSV, PTV VISSIM & Gambar CAD A3" data-tip="Unduh Data CSV (telemetri simulasi live, profil arus 24 jam, komposisi golongan, dan ringkasan kinerja Database Kajian 20 tahun), paket siap-buka PTV VISSIM (.inpx XML + JSON + panduan), atau Gambar Teknik CAD AutoCAD biner (.dwg AC1015 + .dxf + .prj UTM 48S) multi-layout A3 Landscape (7 lembar, 8 potongan melintang A-A s.d. H-H, 6 detail konstruksi) dalam arsip .RAR siap cetak." data-tip-refs="ptvVissim,pkji2023,pdgj2021" aria-label="Info Menu Download">i</button>
       </div>
       <form method="dialog">
         <button type="submit" class="btn btn-neu btn-sm" aria-label="Tutup dialog">&times;</button>
@@ -793,7 +793,7 @@
           <input type="radio" id="dlOptCsv" name="downloadFormat" value="csv" />
           <div class="dl-opt-body">
             <strong>Data CSV (Telemetri &amp; Profil Arus)</strong>
-            <span>Berkas tabel CSV siap olah Excel: telemetri simulasi live, profil arus 24 jam, komposisi golongan, dan ringkasan kinerja SSOT 20 tahun.</span>
+            <span>Berkas tabel CSV siap olah Excel: telemetri simulasi live, profil arus 24 jam, komposisi golongan, dan ringkasan kinerja Database Kajian 20 tahun.</span>
           </div>
         </label>
         <label class="dl-opt-card" for="dlOptVissim">
@@ -833,7 +833,7 @@
           <li><code>telemetri_simulasi_live.csv</code> : Rekaman telemetri simulasi berjalan (kendaraan aktif, throughput, kecepatan, tundaan, antrean, LOS)</li>
           <li><code>vissim_hourly_profile.csv</code> : Profil arus lalu lintas 24 jam (SM, MP, AU, Bus, KB, Total Kend &amp; SMP)</li>
           <li><code>vissim_corridor_nodes.csv</code> : Ringkasan titik pendekat &amp; ruas koridor Simpang Ganda Jl. Tole Iskandar</li>
-          <li><code>ringkasan_kinerja_ssot_20thn.csv</code> : Ringkasan proyeksi kinerja 20 tahun (2026-2046) &amp; kelayakan ekonomi SSOT</li>
+          <li><code>ringkasan_kinerja_ssot_20thn.csv</code> : Ringkasan proyeksi kinerja 20 tahun (2026-2046) &amp; kelayakan ekonomi Database Kajian</li>
           <li><code>vissim_network_spec.json</code> &amp; <code>README_IMPOR_VISSIM.txt</code> : Spesifikasi parameter teknis (GEH &lt; 5,0) &amp; panduan impor</li>
         </ul>
       </div>

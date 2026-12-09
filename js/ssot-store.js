@@ -683,7 +683,7 @@
     if (period === "peak_am" || period === "pagi") return 7;
     if (period === "off_peak" || period === "siang") return 12;
     if (period === "night" || period === "malam") return 22;
-    if (period === "cycle_24h") return Math.max(0, Math.min(23, Math.floor(dynamicHour)));
+    if (period === "cycle_24h" || period === "cycle24") return Math.max(0, Math.min(23, Math.floor(dynamicHour)));
     return 17;
   }
 
