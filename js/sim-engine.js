@@ -866,10 +866,10 @@
     };
 
     const SCENARIO_DYNAMICS = {
-      alt0: { demandMul: 1.14, maxVehMul: 1.26, seedStepMul: 0.74, speedMul: 0.78, ngetemBoost: 1.45, queueVisualScale: 1.25 },
-      alt1: { demandMul: 0.88, maxVehMul: 0.98, seedStepMul: 0.90, speedMul: 0.92, ngetemBoost: 0.35, queueVisualScale: 0.96 },
-      alt2: { demandMul: 0.62, maxVehMul: 0.76, seedStepMul: 1.12, speedMul: 1.12, ngetemBoost: 0.0,  queueVisualScale: 0.74 },
-      alt3: { demandMul: 0.54, maxVehMul: 0.68, seedStepMul: 1.22, speedMul: 1.20, ngetemBoost: 0.0,  queueVisualScale: 0.60 },
+      alt0: { demandMul: 1.38, maxVehMul: 1.56, seedStepMul: 0.54, speedMul: 0.52, ngetemBoost: 2.15, queueVisualScale: 1.35 },
+      alt1: { demandMul: 0.98, maxVehMul: 1.06, seedStepMul: 0.84, speedMul: 0.78, ngetemBoost: 0.45, queueVisualScale: 0.96 },
+      alt2: { demandMul: 0.68, maxVehMul: 0.78, seedStepMul: 1.12, speedMul: 1.10, ngetemBoost: 0.0,  queueVisualScale: 0.70 },
+      alt3: { demandMul: 0.58, maxVehMul: 0.68, seedStepMul: 1.24, speedMul: 1.22, ngetemBoost: 0.0,  queueVisualScale: 0.56 },
     };
     function getScDyn(sc) { return SCENARIO_DYNAMICS[sc] || SCENARIO_DYNAMICS.alt0; }
 
@@ -1170,8 +1170,9 @@
       };
 
       const demandScale = Math.max(0.7, Math.min(1.5, Number(cfg.volScale || 1.0) * (cfg.year === "2046" ? 1.35 : cfg.year === "2041" ? 1.2 : 1.0)));
-      stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, 11.5 / demandScale, 7.5 * Math.min(1.25, demandScale));
-      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, 10.5 / demandScale, 8.2 * Math.min(1.25, demandScale));
+      const alt0HoldMul = sc === "alt0" ? 1.32 : 1.0;
+      stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, (10.5 / demandScale), (8.2 * alt0HoldMul) * Math.min(1.25, demandScale));
+      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, (9.5 / demandScale), (9.0 * alt0HoldMul) * Math.min(1.25, demandScale));
 
       // Yogya Depok west zebra marshal on ALT-0
       const yog = state.marshalState.yogya;
@@ -1480,13 +1481,17 @@
       const frictionMul = Math.max(0.58, 1.0 - (frictionPct / 100) * 0.36);
       let maxAllowedV = veh.maxV * envFactor * frictionMul * scDyn.speedMul;
 
-      // Side-friction slowdown in commercial Yogya / KSU / RS zones proportional to frictionPct
+      // Side-friction slowdown in commercial Yogya / KSU / RS zones & connecting 261.99 m corridor
       if (frictionPct > 15) {
-        const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 42;
-        const nearKsu = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 34;
-        const nearRs = Math.hypot(veh._pos.x - worldRefs.rsXY[0], veh._pos.z - (-worldRefs.rsXY[1])) < 32;
-        if (nearYogya || nearKsu || (sc === "alt0" && nearRs)) {
-          maxAllowedV *= Math.max(0.52, 1.0 - (frictionPct / 100) * 0.32);
+        const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 56;
+        const nearKsu = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 46;
+        const nearRs = Math.hypot(veh._pos.x - worldRefs.rsXY[0], veh._pos.z - (-worldRefs.rsXY[1])) < 44;
+        const inLink262 = sc === "alt0" && veh._pos.x >= worldRefs.ksuXY[0] - 25 && veh._pos.x <= worldRefs.rsXY[0] + 25;
+        if (nearYogya || nearKsu || (sc === "alt0" && (nearRs || inLink262))) {
+          const zoneSlow = sc === "alt0"
+            ? Math.max(0.42, 1.0 - (frictionPct / 100) * 0.48)
+            : Math.max(0.56, 1.0 - (frictionPct / 100) * 0.30);
+          maxAllowedV *= zoneSlow;
           if (veh.ngetemTimer > 0) {
             return { targetV: 0, mustBrake: true, hardStop: true };
           }
@@ -1554,9 +1559,9 @@
               shouldStop = true;
             } else if (st.marshalControl === "minor" && ms.phase !== "MINOR_GO") {
               shouldStop = true;
-            } else if (distToStop > 0 && distToStop < 16) {
+            } else if (distToStop > 0 && distToStop < 18) {
               // Marshal waves traffic through with cautious unsignalized speed through conflict apex
-              targetV = Math.min(targetV, sc === "alt0" ? 6.2 : 7.6);
+              targetV = Math.min(targetV, sc === "alt0" ? 3.8 : 6.4);
             }
           }
         }
@@ -1947,8 +1952,8 @@
         cfg.volScale ?? 1.0,
         state.dynamicHour
       ) || 3960;
-      const scaleRate = Math.max(0.25, Math.min(1.85, (demandVehH / 3960) * scDyn.maxVehMul));
-      const entryClearM = cfg.scenario === "alt0" ? 13.5 : cfg.scenario === "alt1" ? 16.0 : 19.0;
+      const scaleRate = Math.max(0.25, Math.min(2.10, (demandVehH / 3960) * scDyn.maxVehMul));
+      const entryClearM = cfg.scenario === "alt0" ? 9.4 : cfg.scenario === "alt1" ? 14.5 : 18.5;
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const rt = routes[rIdx];
@@ -2154,7 +2159,7 @@
       const boundedDelay = Math.min(135, Math.max(4.5, (liveRsWait * 0.38 + ssotRsT * 0.62) + liveWaitRatio * 5.2));
       const avgDelayS = Number(boundedDelay.toFixed(2));
       const rawSpeedKmh = vehCnt > 0 ? (spdSum / vehCnt) * 3.6 : 30.0;
-      const avgSpeedKmh = Math.max(8.0, Math.min(52.0, rawSpeedKmh));
+      const avgSpeedKmh = Math.max(4.5, Math.min(52.0, rawSpeedKmh));
 
       state.liveTelemetry = {
         rsWaitS: avgDelayS,
@@ -2197,18 +2202,23 @@
       function applyRibbon(mesh, qMeters, baseCapM) {
         if (!mesh || !mesh.geometry || !mesh.userData) return;
         const segCount = mesh.userData.segCount || 20;
+        if (qMeters < 8) {
+          mesh.visible = false;
+          return;
+        }
+        mesh.visible = true;
         const ratio = Math.max(0.08, Math.min(1.0, (qMeters + 10) / Math.max(40, baseCapM)));
         const drawSegs = Math.max(2, Math.min(segCount, Math.round(segCount * ratio)));
         mesh.geometry.setDrawRange(0, drawSegs * 6);
-        if (qMeters > baseCapM * 0.72) {
-          mesh.material.color.setHex(0xdc2626);
-          mesh.material.opacity = 0.54;
-        } else if (qMeters > baseCapM * 0.42) {
+        if (qMeters > baseCapM * 0.62 || (sc === "alt0" && qMeters > baseCapM * 0.36)) {
+          mesh.material.color.setHex(qMeters > baseCapM * 0.85 ? 0x991b1b : 0xdc2626);
+          mesh.material.opacity = 0.52;
+        } else if (qMeters > baseCapM * 0.24 || sc === "alt0") {
           mesh.material.color.setHex(0xf59e0b);
-          mesh.material.opacity = 0.44;
+          mesh.material.opacity = 0.42;
         } else {
-          mesh.material.color.setHex(0x10b981);
-          mesh.material.opacity = 0.28;
+          mesh.material.color.setHex(0xf59e0b);
+          mesh.material.opacity = 0.22;
         }
       }
 
@@ -2227,14 +2237,14 @@
       if (ud.hmKsu) {
         const sK = 0.80 + Math.min(0.75, ksuLoad * 0.72);
         ud.hmKsu.scale.set(sK, sK, 1);
-        ud.hmKsu.material.color.setHex(ksuLoad > 0.65 ? 0xdc2626 : ksuLoad > 0.36 ? 0xf59e0b : 0x10b981);
-        ud.hmKsu.material.opacity = Math.min(0.48, 0.14 + ksuLoad * 0.32);
+        ud.hmKsu.material.color.setHex(ksuLoad > 0.52 || sc === "alt0" ? 0xdc2626 : 0xf59e0b);
+        ud.hmKsu.material.opacity = Math.min(0.48, 0.16 + ksuLoad * 0.32);
       }
       if (ud.hmRs) {
         const sR = 0.80 + Math.min(0.75, rsLoad * 0.72);
         ud.hmRs.scale.set(sR, sR, 1);
-        ud.hmRs.material.color.setHex(rsLoad > 0.65 ? 0xdc2626 : rsLoad > 0.36 ? 0xf59e0b : 0x10b981);
-        ud.hmRs.material.opacity = Math.min(0.52, 0.16 + rsLoad * 0.34);
+        ud.hmRs.material.color.setHex(rsLoad > 0.52 || sc === "alt0" ? 0xdc2626 : 0xf59e0b);
+        ud.hmRs.material.opacity = Math.min(0.52, 0.18 + rsLoad * 0.34);
       }
     }
 
@@ -2614,7 +2624,7 @@
       return stats;
     }
 
-    function reseedForContext(cfg, wRefs, targetHour = 17.0, prewarmSec = 52) {
+    function reseedForContext(cfg, wRefs, targetHour = 7.0, prewarmSec = 52) {
       state.simTime = 0;
       state.dynamicHour = targetHour;
       state.vehicles = [];
@@ -2634,9 +2644,9 @@
       syncPedestrians(cfg, wRefs);
 
       const scDyn = getScDyn(cfg.scenario || "alt0");
-      const baseYrStep = cfg.year === "2046" ? 26 : cfg.year === "2041" ? 29 : cfg.year === "2036" ? 33 : 37;
-      const yrScale = Math.max(16, baseYrStep * scDyn.seedStepMul);
-      const minGapSq = cfg.scenario === "alt0" ? 11.5 * 11.5 : 14.0 * 14.0;
+      const baseYrStep = cfg.year === "2046" ? 24 : cfg.year === "2041" ? 27 : cfg.year === "2036" ? 31 : 35;
+      const yrScale = Math.max(12.5, baseYrStep * scDyn.seedStepMul);
+      const minGapSq = cfg.scenario === "alt0" ? 8.8 * 8.8 : 13.5 * 13.5;
       for (const rt of routes) {
         const stepS = rt.isMajor ? yrScale : yrScale + 6;
         for (let s = 18; s < rt.poly.totalLen - 35; s += stepS) {

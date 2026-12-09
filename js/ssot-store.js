@@ -679,10 +679,10 @@
     return Math.pow(1 + rate, yDiff);
   }
 
-  function getRepresentativeHour(period, dynamicHour = 17) {
+  function getRepresentativeHour(period, dynamicHour = 7) {
     if (period === "peak_am" || period === "pagi") return 7;
     if (period === "off_peak" || period === "siang") return 12;
-    if (period === "night" || period === "malam") return 22;
+    if (period === "night" || period === "malam") return 20;
     if (period === "cycle_24h" || period === "cycle24") return Math.max(0, Math.min(23, Math.floor(dynamicHour)));
     return 17;
   }
@@ -694,7 +694,7 @@
     return "day";
   }
 
-  function getPeriodHourlyDemand(period, dynamicHour = 17) {
+  function getPeriodHourlyDemand(period, dynamicHour = 7) {
     const ssot = store.activeBundle?.ssot;
     const rows = ssot?.hourly_24h || [];
     if (!rows.length) return 3960;
@@ -702,17 +702,17 @@
     return Number(rows[hr]?.total_kend || ssot?.totals_24h?.peak_kend || 3960);
   }
 
-  function getEffectiveDemandRate(year, period, volScale = 1.0, dynamicHour = 17) {
+  function getEffectiveDemandRate(year, period, volScale = 1.0, dynamicHour = 7) {
     const basePeriod = getPeriodHourlyDemand(period, dynamicHour);
     const yrMul = getYearGrowthFactor(year);
     return basePeriod * yrMul * volScale;
   }
 
-  function getPeriodSnapshot(year, period, volScale = 1.0, dynamicHour = 17) {
+  function getPeriodSnapshot(year, period, volScale = 1.0, dynamicHour = 7) {
     const ssot = store.activeBundle?.ssot;
     const rows = ssot?.hourly_24h || [];
     const hr = getRepresentativeHour(period, dynamicHour);
-    const row = rows[hr] || { jam: "17:00-18:00", periode: "Puncak Sore", total_kend: 3960, total_smp: 2376 };
+    const row = rows[hr] || { jam: "07:00-08:00", periode: "Pagi (06-09)", total_kend: 3960, total_smp: 2376 };
     const peakKend = Number(ssot?.totals_24h?.peak_kend || 3960);
     const yrMul = getYearGrowthFactor(year);
     const baseHourKend = Number(row.total_kend || peakKend);
@@ -721,12 +721,20 @@
     const linkBase = (ssot?.kinerja_ruas_2026 || []).find((r) => String(r.segmen || "").toLowerCase().includes("penghubung"));
     const linkVcPeak = Number(linkBase?.vc || 0.802);
     const linkVcEff = Number((linkVcPeak * ratioPeriod * yrMul * volScale).toFixed(3));
+    const periodLabelMap = {
+      pagi: "Pagi (06-09)",
+      siang: "Siang (11-14)",
+      sore: "Sore (16-19)",
+      malam: "Malam (19-22)",
+      cycle24: `Dinamis 24J (${String(hr).padStart(2, "0")}:00 · ${row.periode || "Normal"})`,
+    };
+    const pLabel = periodLabelMap[period] || row.periode || "Pagi (06-09)";
     return {
       year: String(year || "2026"),
       hour: hr,
       jamLabel: row.jam || `${String(hr).padStart(2, "0")}:00-${String((hr + 1) % 24).padStart(2, "0")}:00`,
-      periodeLabel: row.periode || "Puncak Sore",
-      periodLabel: row.periode || "Puncak Sore",
+      periodeLabel: pLabel,
+      periodLabel: pLabel,
       baseHourKend,
       scaledHourKend: Math.round(baseHourKend * yrMul * volScale),
       scaledHourSmp: Math.round(baseHourSmp * yrMul * volScale),

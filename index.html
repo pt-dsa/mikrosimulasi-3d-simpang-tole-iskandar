@@ -34,7 +34,7 @@
         </div>
       </div>
 
-      <div class="toolbar-controls" id="tourTargetToolbar">
+      <div class="toolbar-controls" id="tourTargetToolbar" role="toolbar" aria-label="Kontrol Simulasi 3D">
         <div class="ctrl-group">
           <span class="ctrl-lbl">
             Skenario
@@ -50,26 +50,15 @@
 
         <div class="ctrl-group">
           <span class="ctrl-lbl">
-            Pencahayaan 3D
-            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Mengatur suasana pencahayaan 3D antara Siang Cerah, Senja Sore, atau Malam dengan lampu penerangan jalan PJU LED, sorot kendaraan, SPBU, dan gedung menyala otomatis." data-tip-refs="pm47_2023" aria-label="Informasi Pencahayaan 3D">i</button>
+            Periode/Sesi
+            <button type="button" class="info-btn" data-tip-title="Periode/Sesi Jam &amp; Siklus 24 Jam" data-tip="Memilih sesi waktu sesuai Pola Kemacetan: Pagi (06-09), Siang (11-14), Sore (16-19), Malam (19-22), atau Dinamis 24 Jam. Pencahayaan 3D dan Pola Kemacetan Koridor otomatis menyesuaikan sesi yang dipilih." data-tip-refs="pedomanFs2026,pkji2023,nurhakim2023" aria-label="Informasi Periode/Sesi">i</button>
           </span>
-          <select id="lightSelect" aria-label="Pencahayaan Scene 3D">
-            <option value="day" selected>Siang Cerah</option>
-            <option value="sunset">Senja Sore</option>
-            <option value="night">Malam</option>
-          </select>
-        </div>
-
-        <div class="ctrl-group">
-          <span class="ctrl-lbl">
-            Cuaca
-            <button type="button" class="info-btn" data-tip-title="Cuaca & Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-3 terkendali oleh U-Ditch 30x40 HD &amp; outfall Sungai Sugutamu." data-tip-refs="bmkg_depok,open_meteo,bpbd_depok,inarisk_bnpb" aria-label="Informasi Cuaca">i</button>
-          </span>
-          <select id="weatherSelect" aria-label="Pilih Kondisi Cuaca 3D">
-            <option value="clear" selected>Cerah</option>
-            <option value="light">Hujan Ringan</option>
-            <option value="heavy">Hujan Deras</option>
-            <option value="live">Ikuti Cuaca Live</option>
+          <select id="periodSelect" aria-label="Pilih Periode atau Sesi Jam">
+            <option value="pagi" selected>Pagi (06-09)</option>
+            <option value="siang">Siang (11-14)</option>
+            <option value="sore">Sore (16-19)</option>
+            <option value="malam">Malam (19-22)</option>
+            <option value="cycle24">Dinamis 24 Jam</option>
           </select>
         </div>
 
@@ -89,14 +78,26 @@
 
         <div class="ctrl-group">
           <span class="ctrl-lbl">
-            Periode
-            <button type="button" class="info-btn" data-tip-title="Periode Jam & Siklus 24 Jam" data-tip="Memilih beban arus dari profil 24 jam Database Kajian: Puncak Pagi (07:00), Siang (12:00), Puncak Sore (17:00), atau Simulasi Dinamis 24 Jam (berputar otomatis per jam)." data-tip-refs="pedomanFs2026,pkji2023,nurhakim2023" aria-label="Informasi Periode">i</button>
+            Cuaca
+            <button type="button" class="info-btn" data-tip-title="Cuaca &amp; Dampak Genangan 3D" data-tip="Mengatur animasi hujan realistis (Cerah, Hujan Ringan, Hujan Deras, atau Ikuti Cuaca Live BMKG/Open-Meteo). Hujan Deras memunculkan genangan di zona GEN_01/GEN_02 dan memperlambat arus pada Alt 0/1, sedangkan Alt 2-3 terkendali oleh U-Ditch 30x40 HD &amp; outfall Sungai Sugutamu." data-tip-refs="bmkg_depok,open_meteo,bpbd_depok,inarisk_bnpb" aria-label="Informasi Cuaca">i</button>
           </span>
-          <select id="periodSelect" aria-label="Pilih Periode Jam">
-            <option value="pagi">Puncak Pagi (07:00)</option>
-            <option value="siang">Siang (12:00)</option>
-            <option value="sore" selected>Puncak Sore (17:00)</option>
-            <option value="cycle24">Dinamis 24 Jam</option>
+          <select id="weatherSelect" aria-label="Pilih Kondisi Cuaca 3D">
+            <option value="clear" selected>Cerah</option>
+            <option value="light">Hujan Ringan</option>
+            <option value="heavy">Hujan Deras</option>
+            <option value="live">Ikuti Cuaca Live</option>
+          </select>
+        </div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-lbl">
+            Pencahayaan
+            <button type="button" class="info-btn" data-tip-title="Pencahayaan Visual 3D" data-tip="Otomatis mengikuti Periode/Sesi (Pagi/Siang = Siang Cerah, Sore = Senja Sore, Malam = Malam dengan lampu penerangan jalan PJU LED, sorot kendaraan, SPBU, dan gedung menyala), atau dapat diatur manual sesuai kebutuhan." data-tip-refs="pm47_2023" aria-label="Informasi Pencahayaan">i</button>
+          </span>
+          <select id="lightSelect" aria-label="Pencahayaan Scene 3D">
+            <option value="day" selected>Siang Cerah</option>
+            <option value="sunset">Senja Sore</option>
+            <option value="night">Malam</option>
           </select>
         </div>
 
@@ -265,18 +266,19 @@
                 <option value="sabtu">Sabtu</option>
                 <option value="minggu">Minggu</option>
               </select>
-              <select id="selGmapsSession" aria-label="Pilih Sesi Jam Sibuk Traffic Counting">
-                <option value="all" selected>Semua 24J</option>
-                <option value="pagi">Pagi 06-09</option>
-                <option value="siang">Siang 11-14</option>
-                <option value="sore">Sore 16-19</option>
+              <select id="selGmapsSession" aria-label="Pilih Sesi Pola Kemacetan">
+                <option value="pagi" selected>Pagi (06-09)</option>
+                <option value="siang">Siang (11-14)</option>
+                <option value="sore">Sore (16-19)</option>
+                <option value="malam">Malam (19-22)</option>
+                <option value="all">Dinamis 24 Jam</option>
               </select>
             </div>
             <div class="gmaps-hour-head">
-              <span>Jam Timeseries: <strong id="lblGmapsHour">17:00 WIB</strong></span>
+              <span>Jam Timeseries: <strong id="lblGmapsHour">07:00 WIB</strong></span>
               <button type="button" id="btnGmapsSweep" class="btn-mini-link" title="Putar animasi timeseries 06:00-22:00">Putar 24J</button>
             </div>
-            <input type="range" id="rngTrafficHour" class="gmaps-hour-slider" min="0" max="23" step="1" value="17" aria-label="Pilih Jam Timeseries Pola Kemacetan" aria-valuetext="17:00 WIB" />
+            <input type="range" id="rngTrafficHour" class="gmaps-hour-slider" min="0" max="23" step="1" value="7" aria-label="Pilih Jam Timeseries Pola Kemacetan" aria-valuetext="07:00 WIB" />
             <div class="gmaps-kpi-line">
               <span id="lblGmapsAvgSpd">Kecepatan: -</span>
               <span id="lblGmapsAvgCi">Indeks CI: -</span>
@@ -550,7 +552,7 @@
         <div class="panel-section" id="tourTargetSsot">
           <div class="sec-head">
             <h2>Benchmark Database Kajian (PKJI 2023)</h2>
-            <button type="button" class="info-btn" data-tip-title="Database Kajian Terverifikasi" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) dari Hasil Analisis Berbagai Sumber yang terkunci konsisten." data-tip-refs="pkji2023,pdt19,pedomanFs2026" aria-label="Informasi Benchmark Database Kajian">i</button>
+            <button type="button" class="info-btn" data-tip-title="Database Kajian Terverifikasi" data-tip="Angka resmi hasil perhitungan PKJI 2023, Kelayakan Ekonomi Pd T-19-2005-B, dan Evaluasi Multikriteria (MCA) yang diolah dan dianalisa dari berbagai sumber terverifikasi." data-tip-refs="pkji2023,pdt19,pedomanFs2026" aria-label="Informasi Benchmark Database Kajian">i</button>
           </div>
           <div class="ssot-subtabs" role="tablist" aria-label="Pilihan Benchmark Database Kajian">
             <button type="button" class="mini-tab active" data-ssot-node="rs" role="tab" aria-selected="true">Simp. R. Saleh</button>
@@ -621,7 +623,7 @@
     <div class="dialog-body">
       <div class="sync-status-grid" id="syncStatusGrid">
         <div class="sync-stat"><span>Sumber Data Aktif</span><strong id="syncSourceLabel">Memuat...</strong></div>
-        <div class="sync-stat"><span>Versi / Hash Data</span><strong id="syncVersionHash">-</strong></div>
+        <div class="sync-stat"><span>Status Basis Data</span><strong id="syncVersionHash">Terverifikasi</strong></div>
         <div class="sync-stat"><span>Pembaruan Terakhir</span><strong id="syncTimestamp">-</strong></div>
         <div class="sync-stat"><span>Arus Puncak &amp; Harian</span><strong id="syncPeakFlow">-</strong></div>
       </div>

@@ -16,7 +16,7 @@
     lightingManualOverride: false,
     weatherMode: "clear",
     year: "2026",
-    period: "sore",
+    period: "pagi",
     speedMul: 1.0,
     volScale: 1.0,
     frictionPct: 75,
@@ -40,8 +40,8 @@
     gmapsProfile: "peak_observed",
     gmapsMode: "scenario",
     gmapsDay: "all",
-    gmapsSession: "all",
-    gmapsHour: 17,
+    gmapsSession: "pagi",
+    gmapsHour: 7,
     tcDashDay: "avg7",
     tcDashNode: "koridor",
     ssotMiniTab: "rs",
@@ -318,6 +318,7 @@
     if (h >= 6 && h <= 8) return { period: "pagi", session: "pagi" };
     if (h >= 11 && h <= 13) return { period: "siang", session: "siang" };
     if (h >= 16 && h <= 18) return { period: "sore", session: "sore" };
+    if (h >= 19 && h <= 22) return { period: "malam", session: "malam" };
     return { period: "cycle24", session: "all" };
   }
 
@@ -327,6 +328,7 @@
     const mapped = mapHourToPeriod(h);
     if (!opts.keepSession) CFG.gmapsSession = mapped.session;
     CFG.period = mapped.period;
+    CFG.lightingManualOverride = false;
     const perSel = document.getElementById("periodSelect");
     if (perSel && perSel.value !== CFG.period) perSel.value = CFG.period;
     if (engine) {
@@ -337,7 +339,7 @@
   }
 
   function applyTimeContext(opts = {}) {
-    const repHr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, engine?.state?.dynamicHour ?? 17);
+    const repHr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, engine?.state?.dynamicHour ?? 7);
     const dynHr = CFG.period === "cycle24" ? (engine?.state?.dynamicHour ?? repHr) : repHr;
     if (engine && CFG.period !== "cycle24") {
       engine.state.dynamicHour = repHr;
@@ -352,7 +354,7 @@
     if (pdEl) pdEl.textContent = `${snap.periodLabel} (${String(snap.hour).padStart(2, "0")}:00)`;
     if (volEl) volEl.textContent = `${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${snap.corridorSmpHr.toLocaleString("id-ID")} smp/j)`;
 
-    if (CFG.period === "cycle24" && !CFG.lightingManualOverride && worldRefs && scene && lights) {
+    if (!CFG.lightingManualOverride && worldRefs && scene && lights) {
       const targetLight = window.SIM3D.SSOT.getLightingForHour(dynHr);
       if (targetLight !== CFG.lighting) {
         CFG.lighting = targetLight;
@@ -362,6 +364,8 @@
         if (engine?.setEnvironmentMap && window.SIM3D.VehicleModels?.getProceduralEnvMap) {
           engine.setEnvironmentMap(window.SIM3D.VehicleModels.getProceduralEnvMap(renderer, CFG.lighting));
         }
+        if (engine?.syncVehicleInstances) engine.syncVehicleInstances(CFG);
+        if (renderer) renderer.shadowMap.needsUpdate = true;
       }
     }
 
@@ -375,15 +379,9 @@
     renderSSOTBox();
     renderScenarioSpotlight(CFG.scenario);
     if (opts.syncTrafficHour !== false) {
-      if (CFG.period === "pagi") {
-        CFG.gmapsHour = 7;
-        CFG.gmapsSession = "pagi";
-      } else if (CFG.period === "siang") {
-        CFG.gmapsHour = 12;
-        CFG.gmapsSession = "siang";
-      } else if (CFG.period === "sore") {
-        CFG.gmapsHour = 17;
-        CFG.gmapsSession = "sore";
+      if (CFG.period === "pagi" || CFG.period === "siang" || CFG.period === "sore" || CFG.period === "malam") {
+        CFG.gmapsHour = Math.floor(repHr);
+        CFG.gmapsSession = CFG.period;
       } else {
         CFG.gmapsHour = Math.max(0, Math.min(23, Math.floor(dynHr)));
         CFG.gmapsSession = "all";
@@ -607,15 +605,17 @@
     let spdSum = 0, ciSum = 0, cnt = 0, maxLvl = 1;
     const segDefs = gmapsTrafficData.segments || [];
     for (const sd of segDefs) {
-      const raw = (daySlot?.segments?.[sd.id]) || row.segments?.[sd.id] || { lvl: 1, sev: 1.0, spdKmh: sd.freeFlowKmh || 38, ci: 1.0 };
+      const vb = Number(sd.freeFlowKmh || 38);
+      const raw = (daySlot?.segments?.[sd.id]) || row.segments?.[sd.id] || { lvl: 1, sev: 1.0, spdKmh: vb, ci: 1.0 };
       const dayScale = dayObj && !daySlot ? Number(dayObj.dayFactor || 1.0) : 1.0;
-      const baseSev = 1.0 + (raw.sev - 1.0) * dayScale;
-      const adjSev = Math.max(1.0, Math.min(4.2, 1.0 + (baseSev - 1.0) * scFactor * yrMul * volMul));
-      const lvl = adjSev >= 3.35 ? 4 : adjSev >= 2.50 ? 3 : adjSev >= 1.62 ? 2 : 1;
-      const spdRatio = Math.max(0.18, Math.min(0.96, 1.14 - adjSev * 0.24));
-      const spdKmh = Number(((sd.freeFlowKmh || 38) * spdRatio).toFixed(1));
-      const ci = Number(Math.max(1.0, (sd.freeFlowKmh || 38) / Math.max(5.0, spdKmh)).toFixed(2));
-      segMap[sd.id] = { lvl, sev: Number(adjSev.toFixed(2)), spdKmh, ci, obsTypicalLvl: raw.obsTypicalLvl ?? null };
+      const rawSpd = Math.max(4.0, Number(raw.spdKmh || vb));
+      const rawCi = Math.max(1.0, Number(raw.ci || (vb / rawSpd)));
+      const baseExcess = Math.max(0, rawCi - 1.0) * dayScale;
+      const adjCi = Number(Math.max(1.0, Math.min(6.0, 1.0 + baseExcess * scFactor * yrMul * volMul)).toFixed(2));
+      const spdKmh = Number(Math.max(4.5, Math.min(vb * 0.95, vb / adjCi)).toFixed(1));
+      const ci = Number(Math.max(1.0, vb / Math.max(4.5, spdKmh)).toFixed(2));
+      const lvl = ci > 2.60 ? 4 : ci > 1.75 ? 3 : ci > 1.25 ? 2 : 1;
+      segMap[sd.id] = { lvl, sev: ci, spdKmh, ci, obsTypicalLvl: raw.obsTypicalLvl ?? null };
       spdSum += spdKmh;
       ciSum += ci;
       if (lvl > maxLvl) maxLvl = lvl;
@@ -865,13 +865,16 @@
     const ssot = window.SIM3D.SSOT.ssot;
     if (!box || !ssot) return;
 
-    const dynHr = engine?.state?.dynamicHour ?? 17;
+    const dynHr = engine?.state?.dynamicHour ?? 7;
     const snap = window.SIM3D.SSOT.getPeriodSnapshot(CFG.year, CFG.period, CFG.volScale, dynHr);
     const yrKey = ["2026", "2031", "2036", "2041", "2046"].includes(CFG.year) ? CFG.year : "2026";
     const yrShort = yrKey.slice(-2);
     const scKeys = ["alt0", "alt1", "alt2", "alt3"];
     const activeScIdx = Math.max(0, scKeys.indexOf(CFG.scenario));
+    const activeScTag = window.SIM3D.SSOT.formatAltCode?.(scKeys[activeScIdx]) || `ALT-${activeScIdx}`;
+    const activeEk = activeScIdx > 0 ? ssot.ekonomi?.[activeScIdx - 1] : null;
     const alt2Ek = ssot.ekonomi?.[1];
+    const activeMca = ssot.mca_totals?.[scKeys[activeScIdx]];
     const mcaAlt2 = ssot.mca_totals?.alt2;
     const dynAdj = window.SIM3D.SSOT.computeDynamicAdjustmentFactor?.(CFG.scenario, CFG.frictionPct, CFG.weatherMode, CFG) ?? 1.0;
     const lt = engine?.state?.liveTelemetry;
@@ -884,12 +887,14 @@
         <div class="ssot-live-pill"><span>Koreksi HS &amp; Cuaca</span><strong id="ssotLiveAdjVal">${dynAdj.toFixed(2).replace(".", ",")}x (HS ${CFG.frictionPct}%)</strong></div>
       </div>`;
     const periodNote = `Beban ${snap.year} &middot; ${snap.periodLabel}: ${snap.corridorKendHr.toLocaleString("id-ID")} kend/j (${Math.round(snap.corridorSmpHr).toLocaleString("id-ID")} smp/j)`;
+    const ruasScMulMap = { alt0: 1.0, alt1: 0.90, alt2: 0.78, alt3: 0.64 };
+    const ruasScMul = ruasScMulMap[CFG.scenario] ?? 1.0;
 
     if (CFG.ssotMiniTab === "ruas") {
       const ruasRows = (ssot.kinerja_ruas_2026 || [])
         .map((r) => {
           const baseVc = Number(r.vc_ratio ?? r.vc ?? 0.802);
-          const vcDyn = Number((baseVc * snap.totalFactor * dynAdj).toFixed(3));
+          const vcDyn = Number((baseVc * snap.totalFactor * dynAdj * ruasScMul).toFixed(3));
           const losDyn = vcDyn <= 0.45 ? "B" : vcDyn <= 0.7 ? "C" : vcDyn <= 0.85 ? "D" : vcDyn <= 1.0 ? "E" : "F";
           return `<tr><td>${String(r.segmen || "").replace("Jl. ", "")}</td><td>${baseVc.toFixed(3).replace(".", ",")}</td><td class="col-active-year">${vcDyn.toFixed(3).replace(".", ",")}</td><td><strong>${losDyn}</strong></td></tr>`;
         })
@@ -897,11 +902,11 @@
       box.innerHTML = `
         ${liveStrip}
         <table>
-          <thead><tr><th>Segmen Ruas</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `V/C ${yrShort}`}</th><th>LOS</th></tr></thead>
+          <thead><tr><th>Segmen Ruas</th><th>Puncak 26</th><th class="col-active-year">${activeScTag} '${yrShort}</th><th>LOS</th></tr></thead>
           <tbody>${ruasRows}</tbody>
         </table>
         <div class="ssot-highlight-pill">
-          ${periodNote}<br/>2/2-TT Real: Segmen Penghubung V/C 2026 = 0,802 (LOS D); Jarak Simpang = 261,99 m.
+          ${periodNote}<br/>${activeScTag}: Segmen Penghubung 261,99 m (HS ${CFG.frictionPct}%, faktor kapasitas ruas ${ruasScMul.toFixed(2).replace(".", ",")}x).
         </div>`;
       window.SIM3D.Glossary?.decorate?.(box);
       return;
@@ -922,13 +927,23 @@
       })
       .join("");
 
+    let econPillHtml = "";
+    if (activeEk) {
+      const npvM = activeEk.npv / 1e9;
+      const npvStr = npvM < 0 ? `-Rp${Math.abs(npvM).toFixed(2).replace(".", ",")} M` : `Rp${npvM.toFixed(2).replace(".", ",")} M`;
+      const statusTag = Number(activeEk.bcr) >= 1 ? "LAYAK" : "TIDAK LAYAK";
+      econPillHtml = `<div class="ssot-highlight-pill">${periodNote}<br/>${activeScTag} (20 Thn): BCR ${activeEk.bcr.toFixed(2).replace(".", ",")} | IRR ${activeEk.irr_pct.toFixed(1).replace(".", ",")}% | NPV ${npvStr} | <strong>${statusTag}</strong> | MCA ${activeMca ? activeMca.toFixed(2).replace(".", ",") : "-"}</div>`;
+    } else if (alt2Ek) {
+      econPillHtml = `<div class="ssot-highlight-pill">${periodNote}<br/>ALT-0 Baseline (Rp0): Tanpa Penanganan | Rekomendasi ALT-2: BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "4,51"}</div>`;
+    }
+
     box.innerHTML = `
       ${liveStrip}
       <table>
         <thead><tr><th>Skenario</th><th>Puncak 26</th><th class="col-active-year">${yrKey === "2026" ? "Aktif 26" : `DJ ${yrShort}`}</th><th>LOS</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
-      ${alt2Ek ? `<div class="ssot-highlight-pill">${periodNote}<br/>ALT-2 (20 Thn): BCR ${alt2Ek.bcr.toFixed(2).replace(".", ",")} | IRR ${alt2Ek.irr_pct.toFixed(1).replace(".", ",")}% | NPV Rp${(alt2Ek.npv / 1e9).toFixed(2).replace(".", ",")} M | MCA ${mcaAlt2 ? mcaAlt2.toFixed(2).replace(".", ",") : "4,51"}</div>` : ""}`;
+      ${econPillHtml}`;
     window.SIM3D.Glossary?.decorate?.(box);
   }
 
@@ -944,7 +959,7 @@
     if (badgeTxt) {
       const srcShort = store.isCustomOverride
         ? store.customLabel
-        : `Database Kajian ${meta.version_hash || "c6fb83295125"} | Simpang Ganda OSM 2/2-TT`;
+        : "Database Kajian | Simpang Ganda OSM 2/2-TT";
       badgeTxt.textContent = `${srcShort} | Puncak: ${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/j | Jarak: 261,99 m`;
       window.SIM3D.Glossary?.decorate?.(badgeTxt);
     }
@@ -954,7 +969,7 @@
     document.getElementById("syncSourceLabel").textContent = store.isCustomOverride
       ? store.customLabel
       : "Analisis Database Kajian (2026-2046)";
-    document.getElementById("syncVersionHash").textContent = meta.version_hash || "-";
+    document.getElementById("syncVersionHash").textContent = store.isCustomOverride ? "Data Kustom" : "Terverifikasi";
     document.getElementById("syncTimestamp").textContent = meta.exported_at_iso ? meta.exported_at_iso.replace("T", " ").slice(0, 19) : "-";
     document.getElementById("syncPeakFlow").textContent = `${ssot.totals_24h.peak_kend.toLocaleString("id-ID")} kend/jam (${ssot.totals_24h.total_kend.toLocaleString("id-ID")}/hr)`;
     document.getElementById("btnResetBaseline").hidden = !store.isCustomOverride;
@@ -1801,14 +1816,15 @@
     const flowState = (dj, los) => {
       if (dj > 1.0) return "melampaui daya tampung jalan dan memicu luapan antrean antar-simpang";
       if (dj > 0.85) return "padat melampaui batas ideal kapasitas simpang (DJ > 0,85)";
-      if (los === "A" || los === "B" || dj <= 0.6) return "lancar dengan antrean pendek";
-      if (los === "C" || dj <= 0.78) return "mengalir stabil dan terkendali";
+      if (dj >= 0.75) return "padat mendekati batas ideal kapasitas simpang dengan antrean panjang";
+      if (dj <= 0.60 && (los === "A" || los === "B")) return "lancar dengan antrean pendek";
+      if (dj <= 0.74) return "mengalir stabil dan terkendali";
       return "ramai namun masih terkendali pada jam sibuk";
     };
 
     const hrTag = `${String(snap.hour).padStart(2, "0")}:00`;
     const kondisiTxt =
-      `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel} (${hrTag})</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi koridor 2/2-TT antara ${locBtn("ksu", "Simpang KSU")} dan ${locBtn("rs", "Simpang Raden Saleh")} yang berjarak <strong>261,99&nbsp;m</strong>. Arus di Simpang Raden Saleh terpantau <strong>${flowState(cur.rs.djEff, cur.rs.losEff)}</strong>, melewati segmen komersial ${locBtn("link", "Yogya Depok")} hingga ${locBtn("sugutamu", "Jembatan Sugutamu")}.`;
+      `Pada <strong>Tahun ${snap.year}, ${snap.periodLabel} &middot; ${hrTag} WIB</strong>, sekitar <strong>${mTip("volume_lhr", `${snap.corridorKendHr.toLocaleString("id-ID")}&nbsp;kend/jam`)}</strong> melintasi koridor 2/2-TT antara ${locBtn("ksu", "Simpang KSU")} dan ${locBtn("rs", "Simpang Raden Saleh")} yang berjarak <strong>261,99&nbsp;m</strong>. Arus di Simpang Raden Saleh terpantau <strong>${flowState(cur.rs.djEff, cur.rs.losEff)}</strong>, melewati segmen komersial ${locBtn("link", "Yogya Depok")} hingga ${locBtn("sugutamu", "Jembatan Sugutamu")}.`;
 
     const solusiMap = {
       alt0: "Skenario <strong>ALT-0 Tanpa Penanganan</strong> membiarkan Simpang KSU, mulut Raden Saleh, dan penyeberangan Yogya Depok beroperasi tak bersinyal dengan pengaturan 3 Juru Parkir serta hambatan samping tinggi (75%).",
@@ -1846,7 +1862,7 @@
         </div>`;
 
     box.innerHTML = `
-      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel} (${hrTag})</span><span class="nar-pill">${altCode}</span></div>
+      <div class="nar-pill-row"><span class="nar-pill">${snap.year}</span><span class="nar-pill">${snap.periodLabel} &middot; ${hrTag}</span><span class="nar-pill">${altCode}</span></div>
       <div class="nar-block"><span class="nar-lbl">Kondisi Lalu Lintas Koridor</span><p class="nar-txt">${kondisiTxt}</p></div>
       <div class="nar-block"><span class="nar-lbl">Penanganan Pada Skenario Ini</span><p class="nar-txt">${solusiMap[sc] || solusiMap.alt0}</p></div>
       <div class="nar-block"><span class="nar-lbl">Dampak Dibandingkan Kondisi Eksisting (ALT-0)</span>${dampakHtml}<div class="nar-hover-hint">Arahkan kursor pada angka bergaris bawah untuk melihat rumus &amp; rujukan resminya.</div></div>`;
@@ -2254,7 +2270,13 @@
       }
       const ses = e.target.value || "all";
       CFG.gmapsSession = ses;
-      const nextHr = ses === "pagi" ? 7 : ses === "siang" ? 12 : ses === "sore" ? 17 : CFG.gmapsHour;
+      if (ses === "all") {
+        CFG.period = "cycle24";
+        CFG.lightingManualOverride = false;
+        applyTimeContext({ reseed: false });
+        return;
+      }
+      const nextHr = ses === "pagi" ? 7 : ses === "siang" ? 12 : ses === "malam" ? 20 : 17;
       syncPeriodFromGmapsHour(nextHr, { keepSession: true });
     });
     document.getElementById("rngTrafficHour")?.addEventListener("input", (e) => {
@@ -2482,10 +2504,10 @@
     });
 
     const domPeriod = document.getElementById("periodSelect")?.value;
-    if (domPeriod && ["pagi", "siang", "sore", "cycle24"].includes(domPeriod)) CFG.period = domPeriod;
+    if (domPeriod && ["pagi", "siang", "sore", "malam", "cycle24"].includes(domPeriod)) CFG.period = domPeriod;
     const domYear = document.getElementById("yearSelect")?.value;
     if (domYear) CFG.year = domYear;
-    const initHr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 17);
+    const initHr = window.SIM3D.SSOT.getRepresentativeHour(CFG.period, 7);
     const initStats = engine.reseedForContext(CFG, worldRefs, initHr, 52);
     updateLiveHud(initStats);
     updateSignalVisuals();
@@ -2637,7 +2659,13 @@
     },
     setGmapsSession: (sesKey) => {
       CFG.gmapsSession = sesKey || "all";
-      const nextHr = sesKey === "pagi" ? 7 : sesKey === "siang" ? 12 : sesKey === "sore" ? 17 : CFG.gmapsHour;
+      if (CFG.gmapsSession === "all") {
+        CFG.period = "cycle24";
+        CFG.lightingManualOverride = false;
+        applyTimeContext({ reseed: false });
+        return;
+      }
+      const nextHr = sesKey === "pagi" ? 7 : sesKey === "siang" ? 12 : sesKey === "malam" ? 20 : 17;
       syncPeriodFromGmapsHour(nextHr, { keepSession: true });
     },
     setGmapsTrafficVisible: (on) => {
