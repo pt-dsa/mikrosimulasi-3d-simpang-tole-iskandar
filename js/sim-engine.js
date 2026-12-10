@@ -501,76 +501,76 @@
     // 1. TOLE_EB (West -> East, LHT North half +2.15m for >= 1.86m teardrop island clearance)
     const polyEb = buildStraightPolyline(toleH, 0, toleH.totalLen, 2.15);
     const ebStopKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
-    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.15));
+    const ebUnsigKsu = findClosestS(polyEb, samplePointOffsetLeft(toleH, sKsu - 16.2, 2.15));
     const ebStopYogyaExist = findClosestS(polyEb, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.15));
     const ebStopPelican = findClosestS(polyEb, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
     const ebStopRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
-    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 6.0, 2.15));
+    const ebUnsigRs = findClosestS(polyEb, samplePointOffsetLeft(toleH, sRs - 15.8, 2.15));
 
     // 2. TOLE_WB (East -> West, LHT South half +2.15m on reversed slice)
     const polyWb = buildStraightPolyline(toleH, toleH.totalLen, 0, 2.15);
     const wbStopRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
-    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 6.0, -2.15));
+    const wbUnsigRs = findClosestS(polyWb, samplePointOffsetLeft(toleH, sRs + 15.8, -2.15));
     const wbStopPelican = findClosestS(polyWb, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
     const wbStopYogyaExist = findClosestS(polyWb, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.15));
     const wbStopKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
-    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.15));
+    const wbUnsigKsu = findClosestS(polyWb, samplePointOffsetLeft(toleH, sKsu + 16.2, -2.15));
 
     // 3. KSU_TO_EB (South KSU -> Tole Eastbound, right turn tangent Bezier)
     const rKsuEb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 10.2, 1.55, toleH, sKsu + 10.5, toleH.totalLen, 2.15);
     const ksuEbStop = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
-    const ksuEbUnsig = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 6.2, 1.55));
+    const ksuEbUnsig = findClosestS(rKsuEb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 15.2, 1.55));
     const ksuEbStopYogyaExist = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.15));
     const ksuEbStopPelican = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
     const ksuEbStopRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
-    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.15));
+    const ksuEbUnsigRs = findClosestS(rKsuEb.poly, samplePointOffsetLeft(toleH, sRs - 15.8, 2.15));
 
     // 4. KSU_TO_WB (South KSU -> Tole Westbound, left turn tangent Bezier cleared >= 2.0m from inner curb!)
     const rKsuWb = buildTangentTurnPolyline(ksuH, 0, ksuH.totalLen - 6.8, 1.55, toleH, sKsu - 7.2, 0, 2.15);
     const ksuWbStop = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 17.0, 1.55));
-    const ksuWbUnsig = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 6.2, 1.55));
+    const ksuWbUnsig = findClosestS(rKsuWb.poly, samplePointOffsetLeft(ksuH, ksuH.totalLen - 15.2, 1.55));
 
     // 5. RS_TO_WB (South Raden Saleh -> Tole Westbound, left turn tangent Bezier cleared >= 1.57m from inner curb!)
     const rRsWb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 5.5, 1.25, toleH, sRs - 6.5, 0, 2.15);
     const rsWbStop = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
-    const rsWbUnsig = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 5.8, 1.25));
+    const rsWbUnsig = findClosestS(rRsWb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 14.5, 1.25));
     const rsWbStopPelican = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
     const rsWbStopYogyaExist = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.15));
     const rsWbStopKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
-    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.15));
+    const rsWbUnsigKsu = findClosestS(rRsWb.poly, samplePointOffsetLeft(toleH, sKsu + 16.2, -2.15));
 
     // 6. RS_TO_EB (South Raden Saleh -> Tole Eastbound, right turn tangent Bezier)
     const rRsEb = buildTangentTurnPolyline(rsH, 0, rsH.totalLen - 9.5, 1.25, toleH, sRs + 10.5, toleH.totalLen, 2.15);
     const rsEbStop = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 16.0, 1.25));
-    const rsEbUnsig = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 5.8, 1.25));
+    const rsEbUnsig = findClosestS(rRsEb.poly, samplePointOffsetLeft(rsH, rsH.totalLen - 14.5, 1.25));
 
     // 7. TOLE_EB_TO_KSU (Tole Eastbound -> South KSU, right turn tangent Bezier)
     const rEbKsu = buildTangentTurnPolyline(toleH, 0, sKsu - 10.5, 2.15, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
     const ebKsuStop = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
-    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.15));
+    const ebKsuUnsig = findClosestS(rEbKsu.poly, samplePointOffsetLeft(toleH, sKsu - 16.2, 2.15));
 
     // 8. TOLE_WB_TO_KSU (Tole Westbound -> South KSU, left turn tangent Bezier)
     const rWbKsu = buildTangentTurnPolyline(toleH, toleH.totalLen, sKsu + 10.5, 2.15, ksuH, ksuH.totalLen - 10.2, 0, 1.55);
     const wbKsuStopRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
-    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.15));
+    const wbKsuUnsigRs = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sRs + 15.8, -2.15));
     const wbKsuStopPelican = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sYogya + 11.5, -2.15));
     const wbKsuStopYogyaExist = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, yogyaWestS + 8.2, -2.15));
     const wbKsuStopKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 18.0, -2.15));
-    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 6.2, -2.15));
+    const wbKsuUnsigKsu = findClosestS(rWbKsu.poly, samplePointOffsetLeft(toleH, sKsu + 16.2, -2.15));
 
     // 9. TOLE_EB_TO_RS (Tole Eastbound -> South Raden Saleh, right turn tangent Bezier)
     const rEbRs = buildTangentTurnPolyline(toleH, 0, sRs - 10.2, 2.15, rsH, rsH.totalLen - 9.5, 0, 1.25);
     const ebRsStopKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 18.0, 2.15));
-    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 6.2, 2.15));
+    const ebRsUnsigKsu = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sKsu - 16.2, 2.15));
     const ebRsStopYogyaExist = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, yogyaWestS - 8.2, 2.15));
     const ebRsStopPelican = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sYogya - 11.5, 2.15));
     const ebRsStopRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 17.5, 2.15));
-    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 6.0, 2.15));
+    const ebRsUnsigRs = findClosestS(rEbRs.poly, samplePointOffsetLeft(toleH, sRs - 15.8, 2.15));
 
     // 10. TOLE_WB_TO_RS (Tole Westbound -> South Raden Saleh, left turn tangent Bezier cleared >= 1.69m from inner curb!)
     const rWbRs = buildTangentTurnPolyline(toleH, toleH.totalLen, sRs + 6.5, 2.15, rsH, rsH.totalLen - 5.5, 0, 1.25);
     const wbRsStop = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 17.5, -2.15));
-    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 6.0, -2.15));
+    const wbRsUnsig = findClosestS(rWbRs.poly, samplePointOffsetLeft(toleH, sRs + 15.8, -2.15));
 
     return [
       {
@@ -655,7 +655,7 @@
           { s: wbKsuStopRs, sSm: wbKsuStopRs + 3.0, sUnsig: wbKsuUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbKsuStopRs + 28 },
           { s: wbKsuStopPelican, sSm: wbKsuStopPelican + 1.5, sUnsig: wbKsuStopPelican, node: "pelican", leg: "midblock", pelicanOnly: true, juncExit: wbKsuStopPelican + 10 },
           { s: wbKsuStopYogyaExist, sSm: wbKsuStopYogyaExist + 1.0, sUnsig: wbKsuStopYogyaExist, node: "yogya_existing", leg: "midblock", existingZebraOnly: true, juncExit: wbKsuStopYogyaExist + 14 },
-          { s: wbKsuStopKsu, sSm: wbKsuStopKsu + 3.0, sUnsig: wbKsuUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbKsuStopKsu + 24 },
+          { s: wbKsuStopKsu, sSm: wbKsuStopKsu + 3.0, sUnsig: wbKsuUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbKsuStopKsu + 24 },
         ],
         juncBoxes: [[wbKsuStopRs + 6.5, wbKsuStopRs + 26.5], [rWbKsu.turnStartS + 0.5, rWbKsu.turnEndS + 2.5]],
         queueKey: { rs: [wbKsuStopRs - 125, wbKsuStopRs + 4] },
@@ -676,7 +676,7 @@
         id: "TOLE_WB_TO_RS", isMajor: true, rateShare: 0.04, maxVeh: 12, poly: rWbRs.poly,
         turnDir: -1, turnSMin: Math.max(0, rWbRs.turnStartS - 30), turnSMax: rWbRs.turnEndS + 3, maxSmLat: 0.25, maxMpLat: 0.06,
         stops: [
-          { s: wbRsStop, sSm: wbRsStop + 3.0, sUnsig: wbRsUnsig, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "minor", juncExit: wbRsStop + 24 },
+          { s: wbRsStop, sSm: wbRsStop + 3.0, sUnsig: wbRsUnsig, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbRsStop + 24 },
         ],
         juncBoxes: [[rWbRs.turnStartS + 0.5, rWbRs.turnEndS + 2.5]],
         queueKey: { rs: [wbRsStop - 125, wbRsStop + 4] },
@@ -861,12 +861,13 @@
       dynamicsMetrics: { maxAbsRoll: 0, maxAbsPitch: 0, maxWheelSpin: 0, activeCarWheels: 0, activeMotoWheels: 0, activeGlassCount: 0 },
       blinkerAudit: { checked: 0, wrongSide: 0 },
       maxJuncStallSec: 0,
+      vanishedCount: 0,
       queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
       liveTelemetry: { rsWaitS: 14.5, ksuWaitS: 11.2, speedKmh: 28.0 },
     };
 
     const SCENARIO_DYNAMICS = {
-      alt0: { demandMul: 1.44, maxVehMul: 1.64, seedStepMul: 0.48, speedMul: 1.00, ngetemBoost: 2.30, queueVisualScale: 1.35 },
+      alt0: { demandMul: 1.48, maxVehMul: 1.68, seedStepMul: 0.44, speedMul: 1.00, ngetemBoost: 2.20, queueVisualScale: 1.38 },
       alt1: { demandMul: 1.02, maxVehMul: 1.08, seedStepMul: 0.80, speedMul: 1.04, ngetemBoost: 0.55, queueVisualScale: 0.96 },
       alt2: { demandMul: 0.70, maxVehMul: 0.80, seedStepMul: 1.10, speedMul: 1.12, ngetemBoost: 0.0,  queueVisualScale: 0.70 },
       alt3: { demandMul: 0.60, maxVehMul: 0.70, seedStepMul: 1.22, speedMul: 1.18, ngetemBoost: 0.0,  queueVisualScale: 0.56 },
@@ -1016,7 +1017,7 @@
         cumWaitSec: 0,
         recentWaitSec: 0,
         stallBypassTimer: 0,
-        unsigCreepOffset: (Math.random() - 0.35) * 1.4,
+        unsigCreepOffset: (Math.random() - 0.5) * 0.45,
         ngetemTimer: 0,
         ngetemCooldown: 8 + Math.random() * 14,
         _pos: new THREE.Vector3(),
@@ -1125,10 +1126,12 @@
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
         if (!v.visible) continue;
-        const dKsu = Math.hypot(v._pos.x - worldRefs.ksuXY[0], v._pos.z - (-worldRefs.ksuXY[1]));
-        const dRs = Math.hypot(v._pos.x - worldRefs.rsXY[0], v._pos.z - (-worldRefs.rsXY[1]));
-        if (dKsu < 13.5) ksuBoxBusy = true;
-        if (dRs < 13.5) rsBoxBusy = true;
+        if (isInsideJunctionBox(v)) {
+          const dKsu = Math.hypot(v._pos.x - worldRefs.ksuXY[0], v._pos.z - (-worldRefs.ksuXY[1]));
+          const dRs = Math.hypot(v._pos.x - worldRefs.rsXY[0], v._pos.z - (-worldRefs.rsXY[1]));
+          if (dKsu < 13.5) ksuBoxBusy = true;
+          if (dRs < 13.5) rsBoxBusy = true;
+        }
 
         for (let k = 0; k < (v.route.stops || []).length; k++) {
           const st = v.route.stops[k];
@@ -1152,7 +1155,7 @@
             ms.timer = 0;
           }
         } else if (ms.phase === "CLEAR_TO_MINOR") {
-          if (ms.timer >= 2.8 || (!boxBusy && ms.timer >= 1.6)) {
+          if ((!boxBusy && ms.timer >= 1.2) || ms.timer >= 4.5) {
             ms.phase = "MINOR_GO";
             ms.timer = 0;
           }
@@ -1162,7 +1165,7 @@
             ms.timer = 0;
           }
         } else if (ms.phase === "CLEAR_TO_MAJOR") {
-          if (ms.timer >= 2.6 || (!boxBusy && ms.timer >= 1.5)) {
+          if ((!boxBusy && ms.timer >= 1.2) || ms.timer >= 4.5) {
             ms.phase = "MAJOR_GO";
             ms.timer = 0;
           }
@@ -1170,23 +1173,23 @@
       };
 
       const demandScale = Math.max(0.7, Math.min(1.5, Number(cfg.volScale || 1.0) * (cfg.year === "2046" ? 1.35 : cfg.year === "2041" ? 1.2 : 1.0)));
-      const alt0HoldMul = sc === "alt0" ? 1.48 : 1.0;
-      stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, (10.5 / demandScale), (8.2 * alt0HoldMul) * Math.min(1.25, demandScale));
-      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, (9.5 / demandScale), (9.0 * alt0HoldMul) * Math.min(1.25, demandScale));
+      const alt0HoldMul = sc === "alt0" ? 1.25 : 1.0;
+      stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, ((sc === "alt0" ? 11.2 : 10.5) / demandScale), (8.2 * alt0HoldMul) * Math.min(1.20, demandScale));
+      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, ((sc === "alt0" ? 11.0 : 9.5) / demandScale), (8.2 * alt0HoldMul) * Math.min(1.20, demandScale));
 
       // Yogya Depok west zebra marshal on ALT-0
       const yog = state.marshalState.yogya;
       yog.timer += dt;
       const anyYogyaCrossing = state.pedestrians.some((p) => p.zebraId === "zebra_yogya_existing_west" && p.onAsphalt);
-      const anyYogyaWaiting = state.pedestrians.some((p) => p.zebraId === "zebra_yogya_existing_west" && !p.crossing && p.waitTimer >= 9.0);
+      const anyYogyaWaiting = state.pedestrians.some((p) => p.zebraId === "zebra_yogya_existing_west" && !p.crossing && p.waitTimer >= (sc === "alt0" ? 5.5 : 9.0));
       yog.pedWaiting = anyYogyaWaiting;
       if (yog.phase === "FLOW") {
-        if (anyYogyaWaiting && yog.timer >= 10.0) {
+        if (anyYogyaWaiting && yog.timer >= (sc === "alt0" ? 8.0 : 10.0)) {
           yog.phase = "STOP_FOR_PED";
           yog.timer = 0;
         }
       } else {
-        if (!anyYogyaCrossing && yog.timer >= 5.5) {
+        if (!anyYogyaCrossing && yog.timer >= (sc === "alt0" ? 5.8 : 5.5)) {
           yog.phase = "FLOW";
           yog.timer = 0;
         }
@@ -1419,34 +1422,55 @@
         const dx = nx - o._pos.x;
         const dz = nz - o._pos.z;
         const distToNode = Math.hypot(dx, dz);
-        if (distToNode > 19.0) continue;
+        if (distToNode > 28.0) continue;
         const headingTowardNode = dx * o._dir.x + dz * o._dir.z;
-        if (headingTowardNode > -2.5 && o.v > 1.5) return true;
+        if (headingTowardNode > -4.0 && (o.v > 0.25 || isInsideJunctionBox(o))) return true;
       }
       return false;
     }
+
+    const _ybjExitPos = new THREE.Vector3();
+    const _ybjExitDir = new THREE.Vector3();
 
     function isYbjBlockedAhead(veh, st) {
       if (!st || (st.node !== "ksu" && st.node !== "rs")) return false;
       const nodeXY = st.node === "ksu" ? worldRefs.ksuXY : worldRefs.rsXY;
       const nx = nodeXY[0];
       const nz = -nodeXY[1];
+      const hasExitPt = Boolean(st.juncExit && st.juncExit < veh.route.poly.totalLen - 6);
+      if (hasExitPt) {
+        sampleRouteInto(veh.route.poly, st.juncExit + 4.5, 0, _ybjExitPos, _ybjExitDir);
+      }
       for (let i = 0; i < state.vehicles.length; i++) {
         const o = state.vehicles[i];
         if (o === veh || !o.visible) continue;
-        // 1. Cross-route vehicle (crossing/turning) currently occupying this intersection YBJ
-        if (o.route !== veh.route && isInsideJunctionBox(o) && getJunctionExitRem(o) > 5.0) {
-          const dx = o._pos.x - nx;
-          const dz = o._pos.z - nz;
-          if (dx * dx + dz * dz < 14.5 * 14.5) {
+        // 1. Cross-route vehicle (crossing/turning) currently occupying or entering this intersection box
+        const dx = o._pos.x - nx;
+        const dz = o._pos.z - nz;
+        const inNodeCore = dx * dx + dz * dz < 14.2 * 14.2;
+        if (o.route !== veh.route && ((isInsideJunctionBox(o) && getJunctionExitRem(o) > 0.5) || (inNodeCore && o.v > 0.3))) {
+          if (dx * dx + dz * dz < 16.5 * 16.5) {
             const dotDir = Math.abs(veh._dir.x * o._dir.x + veh._dir.z * o._dir.z);
             const isOpposingRightTurn = (o.route.turnDir === 1 && o.route.isMajor && veh.route.isMajor && (veh._dir.x * o._dir.x + veh._dir.z * o._dir.z) < 0.2);
-            if (dotDir < 0.72 || isOpposingRightTurn || o.v < 1.2) return true;
+            const isNarrowRsConflict = st.node === "rs" && (
+              (veh.route.id === "RS_TO_EB" && o.route.id === "TOLE_WB_TO_RS") ||
+              (veh.route.id === "TOLE_WB_TO_RS" && o.route.id === "RS_TO_EB")
+            );
+            if (dotDir < 0.82 || isOpposingRightTurn || isNarrowRsConflict || (isInsideJunctionBox(o) && o.v < 1.2)) return true;
           }
         }
-        // 2. Same-route exit immediately beyond YBJ is blocked by a stopped queue
-        if (o.route === veh.route && o.v < 0.6 && st.juncExit && o.s >= st.juncExit - 2.0 && o.s <= st.juncExit + 6.5) {
+        // 2. Same-route exit immediately beyond junction box is blocked by a slow/stopped queue
+        if (o.route === veh.route && o.v < 1.8 && st.juncExit && o.s >= st.juncExit - 2.0 && o.s <= st.juncExit + 12.0) {
           return true;
+        }
+        // 3. Shared exit corridor beyond junction box (e.g. KSU_TO_EB & TOLE_EB sharing exit toward Yogya) is packed/slow
+        if (hasExitPt && o.v < 1.8) {
+          const exDx = o._pos.x - _ybjExitPos.x;
+          const exDz = o._pos.z - _ybjExitPos.z;
+          if (exDx * exDx + exDz * exDz < 10.5 * 10.5) {
+            const dotExit = o._dir.x * _ybjExitDir.x + o._dir.z * _ybjExitDir.z;
+            if (dotExit > 0.65) return true;
+          }
         }
       }
       return false;
@@ -1481,12 +1505,12 @@
       const frictionMul = Math.max(0.84, 1.0 - (frictionPct / 100) * 0.16);
       let maxAllowedV = veh.maxV * envFactor * frictionMul * scDyn.speedMul;
 
-      // Localized side-friction slowdown ONLY right at commercial Yogya Depok friction spot (24 m), not open road!
+      // Localized side-friction slowdown ONLY right at commercial Yogya Depok friction spot (32 m), not open road!
       if (frictionPct > 25) {
-        const nearYogyaSpot = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 24;
+        const nearYogyaSpot = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 32;
         if (nearYogyaSpot) {
           const zoneSlow = sc === "alt0"
-            ? Math.max(0.76, 1.0 - (frictionPct / 100) * 0.24)
+            ? Math.max(0.64, 1.0 - (frictionPct / 100) * 0.36)
             : Math.max(0.84, 1.0 - (frictionPct / 100) * 0.16);
           maxAllowedV *= zoneSlow;
           if (veh.ngetemTimer > 0) {
@@ -1556,9 +1580,15 @@
               shouldStop = true;
             } else if (st.marshalControl === "minor" && ms.phase !== "MINOR_GO") {
               shouldStop = true;
+            } else if (veh.route.turnDir === 1 && veh.route.isMajor && distToStop >= 0.0 && distToStop <= 10.0 && hasOncomingMajorGapBlocked(veh, st)) {
+              // Wait cleanly behind conflict line for safe gap in oncoming major stream
+              shouldStop = true;
+            } else if (distToStop >= 0.0 && distToStop <= 16.0 && isYbjBlockedAhead(veh, st)) {
+              // Don't Block the Box: marshal holds entry until exit corridor clears so junction never deadlocks!
+              shouldStop = true;
             } else if (distToStop > 0 && distToStop < 14) {
               // Marshal waves traffic through with cautious unsignalized speed ONLY inside conflict apex
-              targetV = Math.min(targetV, sc === "alt0" ? 6.2 : 8.2);
+              targetV = Math.min(targetV, sc === "alt0" ? 6.5 : 8.2);
             }
           }
         }
@@ -1652,7 +1682,7 @@
             const dotHeading = fwdX * oFx + fwdZ * oFz;
             const otherInsideJunc = isInsideJunctionBox(other);
             if (!egoInsideJunc && !otherInsideJunc && dotHeading < -0.62 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.24) continue;
-            if ((egoInsideJunc || otherInsideJunc) && dotHeading < -0.95 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.55) continue;
+            if ((egoInsideJunc || otherInsideJunc) && dotHeading < -0.82 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.38) continue;
             const otherFwdPre = (-rxM) * oFx + (-rzM) * oFz;
             const bothSlow = veh.v < 1.35 && other.v < 1.35;
             const egoExitRem = egoInsideJunc ? getJunctionExitRem(veh) : 9999;
@@ -1754,17 +1784,23 @@
         const veh = state.vehicles[i];
         veh.inJuncWarned = false;
 
-        // Angkot ngetem behavior near Yogya Depok / KSU proportional to scenario & frictionPct
-        if (veh.group === "AU" && frictionPct >= 30 && scDyn.ngetemBoost > 0) {
+        // Angkot ngetem + Yogya Depok drop-off/parking friction proportional to scenario & frictionPct
+        const canYogyaDropoff = cfg.scenario === "alt0" && veh.group === "MP" && (veh.id % 7 === 0);
+        if ((veh.group === "AU" || canYogyaDropoff) && frictionPct >= 30 && scDyn.ngetemBoost > 0) {
           if (veh.ngetemTimer > 0) {
             veh.ngetemTimer = Math.max(0, veh.ngetemTimer - dt);
           } else {
             veh.ngetemCooldown -= dt;
-            const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 28;
-            const nearKsuEdge = cfg.scenario === "alt0" && Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 26;
+            const nearYogya = Math.hypot(veh._pos.x - (-42), veh._pos.z - (-9)) < 32;
+            const nearKsuEdge = veh.group === "AU" && cfg.scenario === "alt0" && Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1])) < 28;
             if ((nearYogya || nearKsuEdge) && veh.ngetemCooldown <= 0 && !isInsideJunctionBox(veh)) {
-              veh.ngetemTimer = (1.6 + (frictionPct / 100) * 2.5) * scDyn.ngetemBoost;
-              veh.ngetemCooldown = cfg.scenario === "alt0" ? 18 : 28;
+              if (veh.group === "AU") {
+                veh.ngetemTimer = (1.6 + (frictionPct / 100) * 2.2) * scDyn.ngetemBoost * 0.80;
+                veh.ngetemCooldown = cfg.scenario === "alt0" ? 13 : 26;
+              } else {
+                veh.ngetemTimer = 2.0 + (frictionPct / 100) * 1.6;
+                veh.ngetemCooldown = 28;
+              }
             }
           }
         } else {
@@ -1795,23 +1831,10 @@
             } else {
               veh.stallBypassTimer = 0;
             }
-            // Universal VISSIM-style Junction Deadlock Diffusion (ALT-0..ALT-3): dissolves extreme rare knots cleanly
-            const juncLimit = apillOn ? 11.0 : 12.0;
-            if ((apillOn && veh.stallBypassTimer >= 7.5) || veh.juncTotalStallSec >= juncLimit) {
-              state.vehicles.splice(i, 1);
-              state.throughputCount++;
-              continue;
-            }
+            // NEVER vanish vehicles mid-jam! Only keep clearing priority organic; track extreme stalls without popping cars off screen.
           } else {
             veh.stallBypassTimer = 0;
             veh.juncTotalStallSec = 0;
-            // Anti-freeze watchdog outside junction box (exceeds max APILL red 57s / unsignalized marshal cycle 48s)
-            const maxWaitFreeze = apillOn ? 72.0 : 52.0;
-            if (veh.v < 0.25 && veh.waitSec >= maxWaitFreeze) {
-              state.vehicles.splice(i, 1);
-              state.throughputCount++;
-              continue;
-            }
           }
         } else {
           veh.waitSec = 0;
@@ -1950,8 +1973,8 @@
         cfg.volScale ?? 1.0,
         state.dynamicHour
       ) || 3960;
-      const scaleRate = Math.max(0.25, Math.min(2.10, (demandVehH / 3960) * scDyn.maxVehMul));
-      const entryClearM = cfg.scenario === "alt0" ? 7.6 : cfg.scenario === "alt1" ? 12.5 : 17.5;
+      const scaleRate = Math.max(0.25, Math.min(1.56, (demandVehH / 3960) * scDyn.maxVehMul));
+      const entryClearM = cfg.scenario === "alt0" ? 6.4 : cfg.scenario === "alt1" ? 12.5 : 17.5;
 
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
         const rt = routes[rIdx];
@@ -2633,20 +2656,67 @@
       state.pedVehicleCollisions = 0;
       state.blinkerAudit = { checked: 0, wrongSide: 0 };
       state.maxJuncStallSec = 0;
+      state.vanishedCount = 0;
       state.pedestrians = [];
       state.marshalState = {
-        ksu: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
+        ksu: { phase: cfg.scenario === "alt0" ? "MINOR_GO" : "MAJOR_GO", timer: 0, minorWaitCount: 0 },
         rs: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
-        yogya: { phase: "FLOW", timer: 0, pedWaiting: false },
+        yogya: { phase: cfg.scenario === "alt0" ? "STOP_FOR_PED" : "FLOW", timer: 0, pedWaiting: false },
       };
       syncPedestrians(cfg, wRefs);
 
       const scDyn = getScDyn(cfg.scenario || "alt0");
       const baseYrStep = cfg.year === "2046" ? 24 : cfg.year === "2041" ? 27 : cfg.year === "2036" ? 31 : 35;
-      const yrScale = Math.max(10.0, baseYrStep * scDyn.seedStepMul);
-      const minGapSq = cfg.scenario === "alt0" ? 6.8 * 6.8 : 11.5 * 11.5;
+      const yrScale = Math.max(8.5, baseYrStep * scDyn.seedStepMul);
+      const minGapSq = cfg.scenario === "alt0" ? 5.4 * 5.4 : 11.5 * 11.5;
+
+      // On ALT-0, pack authentic bumper-to-bumper queues directly behind Simpang KSU & Yogya Depok first!
+      if (cfg.scenario === "alt0") {
+        const seedZones = [
+          { rid: "TOLE_EB", stopNode: "ksu", count: 14 },
+          { rid: "TOLE_EB", stopNode: "yogya_existing", count: 12 },
+          { rid: "TOLE_WB", stopNode: "yogya_existing", count: 14 },
+          { rid: "TOLE_WB", stopNode: "ksu", count: 12 },
+          { rid: "KSU_TO_EB", stopNode: "ksu", count: 10 },
+        ];
+        for (const sz of seedZones) {
+          const rt = routeById[sz.rid];
+          if (!rt) continue;
+          const st = (rt.stops || []).find((x) => x.node === sz.stopNode);
+          if (!st) continue;
+          let cursorS = (st.sUnsig ?? st.s) - 3.0;
+          for (let q = 0; q < sz.count && cursorS > 16; q++) {
+            const vKey = pickVariantKey(rt.id);
+            const spec = VEHICLE_SPECS[vKey];
+            const sPos = cursorS - spec.len * 0.5;
+            if (sPos <= 14) break;
+            let insideBox = false;
+            for (const b of rt.juncBoxes || []) {
+              if (sPos >= b[0] - 4 && sPos <= b[1] + 4) insideBox = true;
+            }
+            if (insideBox) { cursorS -= spec.len + 2.0; continue; }
+            sampleRouteInto(rt.poly, sPos, 0, _tmpSpawnPos, _tmpSpawnDir);
+            let tooClose = false;
+            for (let j = 0; j < state.vehicles.length; j++) {
+              const ov = state.vehicles[j];
+              const dx = ov._pos.x - _tmpSpawnPos.x;
+              const dz = ov._pos.z - _tmpSpawnPos.z;
+              const minD = (spec.len + ov.len) * 0.5 + 0.9;
+              if (dx * dx + dz * dz < minD * minD) { tooClose = true; break; }
+            }
+            if (!tooClose) {
+              const v = createVehicleData(rt, vKey, scDyn.speedMul, sPos);
+              v.v = 0.4;
+              v.braking = true;
+              state.vehicles.push(v);
+            }
+            cursorS = sPos - spec.len * 0.5 - 1.15;
+          }
+        }
+      }
+
       for (const rt of routes) {
-        const stepS = rt.isMajor ? yrScale : yrScale + 6;
+        const stepS = rt.isMajor ? yrScale : yrScale + 5;
         for (let s = 18; s < rt.poly.totalLen - 35; s += stepS) {
           let insideBox = false;
           for (const b of rt.juncBoxes || []) {
