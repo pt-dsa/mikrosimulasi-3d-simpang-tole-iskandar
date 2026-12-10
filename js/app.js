@@ -717,9 +717,31 @@
     document.getElementById("kpiActive").textContent = String(stats.activeVehicles);
     document.getElementById("kpiThroughput").textContent = throughput.toLocaleString("id-ID");
     document.getElementById("kpiSpeed").textContent = `${stats.avgSpeedKmh.toFixed(1).replace(".", ",")} km/j`;
-    document.getElementById("kpiDelay").textContent = `${(stats.avgDelayS ?? 14.5).toFixed(1).replace(".", ",")} det`;
-    document.getElementById("kpiQueueRs").textContent = `${Math.round(stats.rsQueueM)} m`;
-    document.getElementById("kpiQueueKsu").textContent = `${Math.round(stats.ksuQueueM)} m`;
+    document.getElementById("kpiDelay").textContent = `${(stats.avgDelayS ?? 4.5).toFixed(1).replace(".", ",")} det`;
+    const kpiQRs = document.getElementById("kpiQueueRs");
+    const kpiQKsu = document.getElementById("kpiQueueKsu");
+    const kpiQRsSub = document.getElementById("kpiQueueRsSub");
+    const kpiQKsuSub = document.getElementById("kpiQueueKsuSub");
+    const qRsVal = Math.round(stats.rsQueueM || 0);
+    const qKsuVal = Math.round(stats.ksuQueueM || 0);
+    if (kpiQRs) {
+      kpiQRs.textContent = `${qRsVal} m`;
+      const rb = stats.rsQueueBreakdown;
+      if (rb) kpiQRs.title = `Kaki R. Saleh: ${rb.south} m | Tole Timur: ${rb.wb} m | Segmen Yogya: ${rb.linkEb} m`;
+    }
+    if (kpiQKsu) {
+      kpiQKsu.textContent = `${qKsuVal} m`;
+      const kb = stats.ksuQueueBreakdown;
+      if (kb) kpiQKsu.title = `Kaki KSU: ${kb.south} m | Tole Barat: ${kb.eb} m | Segmen Yogya: ${kb.wb} m`;
+    }
+    if (kpiQRsSub) {
+      kpiQRsSub.textContent = stats.rsQueueLeg || (qRsVal >= 6 ? "Pendekat R. Saleh" : "Lancar");
+      kpiQRsSub.className = qRsVal >= 65 ? "kpi-sub is-bad" : qRsVal >= 25 ? "kpi-sub is-warn" : "kpi-sub";
+    }
+    if (kpiQKsuSub) {
+      kpiQKsuSub.textContent = stats.ksuQueueLeg || (qKsuVal >= 6 ? "Pendekat KSU" : "Lancar");
+      kpiQKsuSub.className = qKsuVal >= 65 ? "kpi-sub is-bad" : qKsuVal >= 25 ? "kpi-sub is-warn" : "kpi-sub";
+    }
 
     const d = stats.avgDelayS ?? 14.5;
     const los = d <= 5 ? "A" : d <= 15 ? "B" : d <= 25 ? "C" : d <= 40 ? "D" : d <= 60 ? "E" : "F";
@@ -738,13 +760,13 @@
       const qKsu = Math.round(stats.ksuQueueM);
       const spdKmh = Number(stats.avgSpeedKmh ?? 25);
       spBadge.className = "hud-chip spillback-badge";
-      if (qRs >= 255 || (los === "F" && spdKmh <= 10.5)) {
-        spLbl.textContent = qRs >= 255 ? "SPILLBACK KSU!" : "MACET KRITIS (LOS F)";
+      if (qRs >= 110 && qKsu >= 100 && spdKmh <= 10.5) {
+        spLbl.textContent = "SPILLBACK KSU!";
         spBadge.classList.add("is-danger");
-      } else if (qRs >= 175 || (qRs + qKsu >= 220) || los === "E" || spdKmh <= 12.0) {
-        spLbl.textContent = qRs >= 175 ? "PADAT (<262 m)" : `TERHAMBAT (LOS ${los})`;
+      } else if (qRs >= 100 || (qRs + qKsu >= 165 && spdKmh <= 14.5) || los === "E" || los === "F" || spdKmh <= 12.0) {
+        spLbl.textContent = qRs >= 100 ? "PADAT (<262 m)" : `TERHAMBAT (LOS ${los})`;
         spBadge.classList.add("is-danger");
-      } else if (qRs >= 115 || los === "D") {
+      } else if (qRs >= 78 || (qRs + qKsu >= 130 && spdKmh <= 15.5) || los === "D" || spdKmh <= 14.5) {
         spLbl.textContent = "RAMAI (<262 m)";
         spBadge.classList.add("is-warn");
       } else {
@@ -784,7 +806,7 @@
     });
     if (telemetryHistory.length > 140) telemetryHistory.shift();
     drawLiveChart();
-    if (lastSsotLiveRefresh < 0 || engine.state.simTime - lastSsotLiveRefresh >= 1.2) {
+    if (lastSsotLiveRefresh < 0 || engine.state.simTime < lastSsotLiveRefresh || engine.state.simTime - lastSsotLiveRefresh >= 0.6) {
       lastSsotLiveRefresh = engine.state.simTime;
       updateSsotLivePill();
     }

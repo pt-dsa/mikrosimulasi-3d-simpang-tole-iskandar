@@ -583,7 +583,7 @@
           { s: ebStopRs, sSm: ebStopRs + 3.0, sUnsig: ebUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebStopRs + 28 },
         ],
         juncBoxes: [[ebStopKsu + 6.5, ebStopKsu + 26.5], [ebStopRs + 6.5, ebStopRs + 26.5]],
-        queueKey: { ksu: [ebStopKsu - 125, ebStopKsu + 4], link: [ebStopRs - 195, ebStopRs + 4] },
+        queueKey: { ksu: [Math.max(8, ebStopKsu - 125), ebStopKsu + 4], link: [Math.max(ebStopYogyaExist + 24, ebStopRs - 115), ebStopRs + 4] },
       },
       {
         id: "TOLE_WB", isMajor: true, rateShare: 0.26, maxVeh: 34, poly: polyWb,
@@ -595,7 +595,7 @@
           { s: wbStopKsu, sSm: wbStopKsu + 3.0, sUnsig: wbUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbStopKsu + 28 },
         ],
         juncBoxes: [[wbStopRs + 6.5, wbStopRs + 26.5], [wbStopKsu + 6.5, wbStopKsu + 26.5]],
-        queueKey: { rs: [wbStopRs - 125, wbStopRs + 4] },
+        queueKey: { rs: [Math.max(8, wbStopRs - 125), wbStopRs + 4], ksuWb: [Math.max(wbStopYogyaExist + 24, wbStopKsu - 105), wbStopKsu + 4] },
       },
       {
         id: "KSU_TO_EB", isMajor: false, rateShare: 0.08, maxVeh: 18, poly: rKsuEb.poly,
@@ -607,7 +607,7 @@
           { s: ksuEbStopRs, sSm: ksuEbStopRs + 3.0, sUnsig: ksuEbUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ksuEbStopRs + 28 },
         ],
         juncBoxes: [[rKsuEb.turnStartS + 0.5, rKsuEb.turnEndS + 2.5], [ksuEbStopRs + 6.5, ksuEbStopRs + 26.5]],
-        queueKey: { ksuSouth: [ksuEbStop - 105, ksuEbStop + 5], link: [ksuEbStopRs - 195, ksuEbStopRs + 4] },
+        queueKey: { ksuSouth: [Math.max(8, ksuEbStop - 115), ksuEbStop + 5], link: [Math.max(ksuEbStopYogyaExist + 24, ksuEbStopRs - 115), ksuEbStopRs + 4] },
       },
       {
         id: "KSU_TO_WB", isMajor: false, rateShare: 0.06, maxVeh: 16, poly: rKsuWb.poly,
@@ -616,7 +616,7 @@
           { s: ksuWbStop, sSm: ksuWbStop + 2.5, sUnsig: ksuWbUnsig, node: "ksu", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: ksuWbStop + 24 },
         ],
         juncBoxes: [[rKsuWb.turnStartS + 0.5, rKsuWb.turnEndS + 2.5]],
-        queueKey: { ksuSouth: [ksuWbStop - 105, ksuWbStop + 5] },
+        queueKey: { ksuSouth: [Math.max(8, ksuWbStop - 115), ksuWbStop + 5] },
       },
       {
         id: "RS_TO_WB", isMajor: false, rateShare: 0.07, maxVeh: 16, poly: rRsWb.poly,
@@ -628,7 +628,7 @@
           { s: rsWbStopKsu, sSm: rsWbStopKsu + 3.0, sUnsig: rsWbUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: rsWbStopKsu + 28 },
         ],
         juncBoxes: [[rRsWb.turnStartS + 0.5, rRsWb.turnEndS + 2.5], [rsWbStopKsu + 6.5, rsWbStopKsu + 26.5]],
-        queueKey: { rsSouth: [rsWbStop - 100, rsWbStop + 5] },
+        queueKey: { rsSouth: [Math.max(8, rsWbStop - 115), rsWbStop + 5], ksuWb: [Math.max(rsWbStopYogyaExist + 24, rsWbStopKsu - 105), rsWbStopKsu + 4] },
       },
       {
         id: "RS_TO_EB", isMajor: false, rateShare: 0.06, maxVeh: 15, poly: rRsEb.poly,
@@ -637,7 +637,7 @@
           { s: rsEbStop, sSm: rsEbStop + 2.5, sUnsig: rsEbUnsig, node: "rs", leg: "minor", pelicanOnly: false, marshalControl: "minor", juncExit: rsEbStop + 24 },
         ],
         juncBoxes: [[rRsEb.turnStartS + 0.5, rRsEb.turnEndS + 2.5]],
-        queueKey: { rsSouth: [rsEbStop - 100, rsEbStop + 5] },
+        queueKey: { rsSouth: [Math.max(8, rsEbStop - 115), rsEbStop + 5] },
       },
       {
         id: "TOLE_EB_TO_KSU", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rEbKsu.poly,
@@ -646,7 +646,7 @@
           { s: ebKsuStop, sSm: ebKsuStop + 3.0, sUnsig: ebKsuUnsig, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebKsuStop + 24 },
         ],
         juncBoxes: [[rEbKsu.turnStartS + 0.5, rEbKsu.turnEndS + 2.5]],
-        queueKey: { ksu: [ebKsuStop - 125, ebKsuStop + 4] },
+        queueKey: { ksu: [Math.max(8, ebKsuStop - 125), ebKsuStop + 4] },
       },
       {
         id: "TOLE_WB_TO_KSU", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rWbKsu.poly,
@@ -658,7 +658,7 @@
           { s: wbKsuStopKsu, sSm: wbKsuStopKsu + 3.0, sUnsig: wbKsuUnsigKsu, node: "ksu", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbKsuStopKsu + 24 },
         ],
         juncBoxes: [[wbKsuStopRs + 6.5, wbKsuStopRs + 26.5], [rWbKsu.turnStartS + 0.5, rWbKsu.turnEndS + 2.5]],
-        queueKey: { rs: [wbKsuStopRs - 125, wbKsuStopRs + 4] },
+        queueKey: { rs: [Math.max(8, wbKsuStopRs - 125), wbKsuStopRs + 4], ksuWb: [Math.max(wbKsuStopYogyaExist + 24, wbKsuStopKsu - 105), wbKsuStopKsu + 4] },
       },
       {
         id: "TOLE_EB_TO_RS", isMajor: true, rateShare: 0.05, maxVeh: 14, poly: rEbRs.poly,
@@ -670,7 +670,7 @@
           { s: ebRsStopRs, sSm: ebRsStopRs + 3.0, sUnsig: ebRsUnsigRs, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: ebRsStopRs + 24 },
         ],
         juncBoxes: [[ebRsStopKsu + 6.5, ebRsStopKsu + 26.5], [rEbRs.turnStartS + 0.5, rEbRs.turnEndS + 2.5]],
-        queueKey: { ksu: [ebRsStopKsu - 125, ebRsStopKsu + 4], link: [ebRsStopRs - 195, ebRsStopRs + 4] },
+        queueKey: { ksu: [Math.max(8, ebRsStopKsu - 125), ebRsStopKsu + 4], link: [Math.max(ebRsStopYogyaExist + 24, ebRsStopRs - 115), ebRsStopRs + 4] },
       },
       {
         id: "TOLE_WB_TO_RS", isMajor: true, rateShare: 0.04, maxVeh: 12, poly: rWbRs.poly,
@@ -679,7 +679,7 @@
           { s: wbRsStop, sSm: wbRsStop + 3.0, sUnsig: wbRsUnsig, node: "rs", leg: "main", pelicanOnly: false, marshalControl: "major", juncExit: wbRsStop + 24 },
         ],
         juncBoxes: [[rWbRs.turnStartS + 0.5, rWbRs.turnEndS + 2.5]],
-        queueKey: { rs: [wbRsStop - 125, wbRsStop + 4] },
+        queueKey: { rs: [Math.max(8, wbRsStop - 125), wbRsStop + 4] },
       },
     ];
   }
@@ -862,8 +862,10 @@
       blinkerAudit: { checked: 0, wrongSide: 0 },
       maxJuncStallSec: 0,
       vanishedCount: 0,
-      queueByCorridor: { ksuEb: 0, ksuSouth: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
-      liveTelemetry: { rsWaitS: 14.5, ksuWaitS: 11.2, speedKmh: 28.0 },
+      queueByCorridor: { ksuEb: 0, ksuSouth: 0, ksuWb: 0, linkEb: 0, rsWb: 0, rsSouth: 0 },
+      rsRecentDelays: [],
+      ksuRecentDelays: [],
+      liveTelemetry: { rsWaitS: 4.5, ksuWaitS: 4.5, speedKmh: 28.0, rsQueueLeg: "Lancar", ksuQueueLeg: "Lancar" },
     };
 
     const SCENARIO_DYNAMICS = {
@@ -1016,6 +1018,12 @@
         waitSec: 0,
         cumWaitSec: 0,
         recentWaitSec: 0,
+        rsZoneWaitSec: 0,
+        ksuZoneWaitSec: 0,
+        _enteredRs: false,
+        _loggedRs: false,
+        _enteredKsu: false,
+        _loggedKsu: false,
         stallBypassTimer: 0,
         unsigCreepOffset: (Math.random() - 0.5) * 0.45,
         ngetemTimer: 0,
@@ -1175,7 +1183,7 @@
       const demandScale = Math.max(0.7, Math.min(1.5, Number(cfg.volScale || 1.0) * (cfg.year === "2046" ? 1.35 : cfg.year === "2041" ? 1.2 : 1.0)));
       const alt0HoldMul = sc === "alt0" ? 1.25 : 1.0;
       stepJunctionMarshal(state.marshalState.ksu, ksuMinorQ, ksuBoxBusy, ((sc === "alt0" ? 11.2 : 10.5) / demandScale), (8.2 * alt0HoldMul) * Math.min(1.20, demandScale));
-      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, ((sc === "alt0" ? 11.0 : 9.5) / demandScale), (8.2 * alt0HoldMul) * Math.min(1.20, demandScale));
+      stepJunctionMarshal(state.marshalState.rs, rsMinorQ, rsBoxBusy, ((sc === "alt0" ? 11.0 : 9.5) / demandScale), (8.0 * alt0HoldMul) * Math.min(1.20, demandScale));
 
       // Yogya Depok west zebra marshal on ALT-0
       const yog = state.marshalState.yogya;
@@ -1407,11 +1415,12 @@
       return 9999;
     }
 
-    function hasOncomingMajorGapBlocked(veh, st) {
+    function hasOncomingMajorGapBlocked(veh, st, apillActive = false) {
       if (!st || (st.node !== "ksu" && st.node !== "rs")) return false;
       const nodeXY = st.node === "ksu" ? worldRefs.ksuXY : worldRefs.rsXY;
       const nx = nodeXY[0];
       const nz = -nodeXY[1];
+      const maxCheckM = apillActive ? 36.0 : 26.0;
       for (let i = 0; i < state.vehicles.length; i++) {
         const o = state.vehicles[i];
         if (o === veh || !o.visible || o.route === veh.route) continue;
@@ -1422,7 +1431,7 @@
         const dx = nx - o._pos.x;
         const dz = nz - o._pos.z;
         const distToNode = Math.hypot(dx, dz);
-        if (distToNode > 28.0) continue;
+        if (distToNode > maxCheckM) continue;
         const headingTowardNode = dx * o._dir.x + dz * o._dir.z;
         if (headingTowardNode > -4.0 && (o.v > 0.25 || isInsideJunctionBox(o))) return true;
       }
@@ -1432,7 +1441,7 @@
     const _ybjExitPos = new THREE.Vector3();
     const _ybjExitDir = new THREE.Vector3();
 
-    function isYbjBlockedAhead(veh, st) {
+    function isYbjBlockedAhead(veh, st, apillActive = false) {
       if (!st || (st.node !== "ksu" && st.node !== "rs")) return false;
       const nodeXY = st.node === "ksu" ? worldRefs.ksuXY : worldRefs.rsXY;
       const nx = nodeXY[0];
@@ -1441,6 +1450,7 @@
       if (hasExitPt) {
         sampleRouteInto(veh.route.poly, st.juncExit + 4.5, 0, _ybjExitPos, _ybjExitDir);
       }
+      const coreCheckR = apillActive ? 21.0 : 16.5;
       for (let i = 0; i < state.vehicles.length; i++) {
         const o = state.vehicles[i];
         if (o === veh || !o.visible) continue;
@@ -1448,8 +1458,9 @@
         const dx = o._pos.x - nx;
         const dz = o._pos.z - nz;
         const inNodeCore = dx * dx + dz * dz < 14.2 * 14.2;
-        if (o.route !== veh.route && ((isInsideJunctionBox(o) && getJunctionExitRem(o) > 0.5) || (inNodeCore && o.v > 0.3))) {
-          if (dx * dx + dz * dz < 16.5 * 16.5) {
+        const isTurnInApproach = apillActive && o.route.turnDir === 1 && o.route.isMajor && dx * dx + dz * dz < 21.0 * 21.0;
+        if (o.route !== veh.route && ((isInsideJunctionBox(o) && getJunctionExitRem(o) > 0.5) || (inNodeCore && o.v > 0.3) || (isTurnInApproach && o.v > 0.2))) {
+          if (dx * dx + dz * dz < coreCheckR * coreCheckR) {
             const dotDir = Math.abs(veh._dir.x * o._dir.x + veh._dir.z * o._dir.z);
             const isOpposingRightTurn = (o.route.turnDir === 1 && o.route.isMajor && veh.route.isMajor && (veh._dir.x * o._dir.x + veh._dir.z * o._dir.z) < 0.2);
             const isNarrowRsConflict = st.node === "rs" && (
@@ -1561,10 +1572,10 @@
           else if (sig.state === "GREEN" && !st.pelicanOnly && veh.route.turnDir === 1 && veh.route.isMajor && sig.rem <= 4 && distToStop > 0.2) {
             // Opposing right-turners hold at stop line during final 4s of green to never strand inside YBJ
             shouldStop = true;
-          } else if (sig.state === "GREEN" && !st.pelicanOnly && veh.route.turnDir === 1 && veh.route.isMajor && distToStop >= 0.0 && distToStop <= 10.0 && hasOncomingMajorGapBlocked(veh, st)) {
+          } else if (sig.state === "GREEN" && !st.pelicanOnly && veh.route.turnDir === 1 && veh.route.isMajor && distToStop >= -1.0 && distToStop <= 14.0 && hasOncomingMajorGapBlocked(veh, st, true)) {
             // Wait cleanly behind stop line for safe gap in oncoming fast TOLE_WB before entering YBJ
             shouldStop = true;
-          } else if (sig.state === "GREEN" && !st.pelicanOnly && distToStop >= 0.0 && distToStop <= 18.0 && isYbjBlockedAhead(veh, st)) {
+          } else if (sig.state === "GREEN" && !st.pelicanOnly && distToStop >= 0.0 && distToStop <= 18.0 && isYbjBlockedAhead(veh, st, true)) {
             shouldStop = true;
           }
         } else if (st.existingZebraOnly) {
@@ -1681,7 +1692,8 @@
             // Opposite direction lanes pass cleanly ONLY on straight approaches (never skip turning cars inside junction boxes!)
             const dotHeading = fwdX * oFx + fwdZ * oFz;
             const otherInsideJunc = isInsideJunctionBox(other);
-            if (!egoInsideJunc && !otherInsideJunc && dotHeading < -0.62 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.24) continue;
+            if (!egoInsideJunc && !otherInsideJunc && dotHeading < -0.62 && projRight > (veh.wid + other.wid) * 0.5 + 0.18) continue;
+            if (egoInsideJunc && !otherInsideJunc && other.v < 0.35 && dotHeading < -0.50 && projRight > (veh.wid + other.wid) * 0.5 + 0.24) continue;
             if ((egoInsideJunc || otherInsideJunc) && dotHeading < -0.82 && projRight > (veh.wid * 0.5) + otherHalfProjRight + 0.38) continue;
             const otherFwdPre = (-rxM) * oFx + (-rzM) * oFz;
             const bothSlow = veh.v < 1.35 && other.v < 1.35;
@@ -1690,9 +1702,13 @@
             const egoClearing = egoInsideJunc && (veh.stallBypassTimer || 0) >= 1.8;
             const otherClearing = otherInsideJunc && (other.stallBypassTimer || 0) >= 1.8;
             let iMustYield = false;
-            const otherBlockedByMe = otherFwdPre > 0.25 && Math.abs((-rxM) * oRx + (-rzM) * oRz) < (other.wid * 0.5) + (Math.abs(fwdX * oRx + fwdZ * oRz) * veh.len * 0.5 + Math.abs(rightX * oRx + rightZ * oRz) * veh.wid * 0.5) + 0.35;
+            const otherProjRight = Math.abs((-rxM) * oRx + (-rzM) * oRz);
+            const otherBlockedByMe = otherFwdPre > 0.25 && otherProjRight < (other.wid * 0.5) + (Math.abs(fwdX * oRx + fwdZ * oRz) * veh.len * 0.5 + Math.abs(rightX * oRx + rightZ * oRz) * veh.wid * 0.5) + 0.35;
+            const egoHalfProjOnOther = Math.abs(fwdX * oFx + fwdZ * oFz) * (veh.len * 0.5) + Math.abs(rightX * oFx + rightZ * oFz) * (veh.wid * 0.5);
+            const otherGapLong = otherFwdPre - ((other.len * 0.5) + egoHalfProjOnOther + 2.55);
             const solidAhead = gapLong <= 1.15 && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.48 && (projFwd > otherFwdPre + 0.25 || !otherBlockedByMe);
-            const stationaryObstacleAhead = other.v < 0.75 && (veh.v >= 0.85 || (veh.v >= 0.25 && !otherBlockedByMe)) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72;
+            const otherSolidAhead = otherBlockedByMe && otherGapLong <= 1.15 && (otherFwdPre > projFwd + 0.25 || !(gapLong <= 1.15 && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.48));
+            const stationaryObstacleAhead = other.v < 0.75 && (veh.v >= 0.85 || (veh.v >= 0.25 && !otherBlockedByMe)) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72 && !(egoInsideJunc && projRight > otherProjRight + 0.35 && projRight > (veh.wid + other.wid) * 0.5 + 0.25);
             if (dotHeading > 0.40 && projRight < safeRightLimit) {
               // Strict antisymmetric merge/following: trailing vehicle yields + fast converging guard
               if (projFwd > otherFwdPre + 0.05 || (gapLong <= 0.45 && other.v > 1.2)) {
@@ -1702,22 +1718,34 @@
               } else {
                 iMustYield = false;
               }
+            } else if (bothSlow && (egoClearing || otherClearing)) {
+              // Antisymmetric T-bone & YBJ clearing: vehicle whose forward lane is clearer (larger projRight) ALWAYS clears first!
+              if (projRight > otherProjRight + 0.35) {
+                iMustYield = false;
+              } else if (otherProjRight > projRight + 0.35) {
+                iMustYield = true;
+              } else if (solidAhead && !otherSolidAhead) {
+                iMustYield = true;
+              } else if (!solidAhead && otherSolidAhead) {
+                iMustYield = false;
+              } else {
+                const egoWins = egoExitRem < otherExitRem - 0.5 || (Math.abs(egoExitRem - otherExitRem) <= 0.5 && veh.id < other.id);
+                iMustYield = !egoWins;
+              }
             } else if (stationaryObstacleAhead) {
               // Moving vehicle must ALWAYS brake for a stopped vehicle physically sitting in its swept path
               iMustYield = true;
-            } else if (bothSlow && (egoClearing || otherClearing)) {
-              // Acyclic YBJ clearing order while strictly forbidding driving through a solid bumper directly ahead
-              const egoWins = !solidAhead && (egoExitRem < otherExitRem - 0.5 || (Math.abs(egoExitRem - otherExitRem) <= 0.5 && veh.id < other.id));
-              iMustYield = !egoWins;
             } else if (bothSlow) {
-              // Both vehicles slow/stopped crossing each other: acyclic exitRem priority + solid-body protection
-              if (solidAhead) iMustYield = true;
+              // Both vehicles slow/stopped crossing each other: clearer forward path clears first
+              if (projRight > otherProjRight + 0.45 && !solidAhead) iMustYield = false;
+              else if (otherProjRight > projRight + 0.45 && !otherSolidAhead) iMustYield = true;
+              else if (solidAhead) iMustYield = true;
               else if (egoInsideJunc && !otherInsideJunc) iMustYield = false;
               else if (!egoInsideJunc && otherInsideJunc) iMustYield = true;
               else if (egoInsideJunc && otherInsideJunc && Math.abs(egoExitRem - otherExitRem) > 0.5) iMustYield = egoExitRem > otherExitRem;
               else if (Math.abs(projFwd - otherFwdPre) > 0.25) iMustYield = projFwd > otherFwdPre;
               else iMustYield = veh.id > other.id;
-            } else if ((other.v < 1.2 || gapLong <= 2.6) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72 && (projFwd > otherFwdPre + 0.08 || (Math.abs(projFwd - otherFwdPre) <= 0.08 && veh.id > other.id))) {
+            } else if ((!egoInsideJunc || otherInsideJunc) && (other.v < 1.2 || gapLong <= 2.6) && projRight < (veh.wid * 0.5) + otherHalfProjRight + 0.72 && (projFwd > otherFwdPre + 0.08 || (Math.abs(projFwd - otherFwdPre) <= 0.08 && veh.id > other.id))) {
               iMustYield = true;
             } else if (otherInsideJunc && !egoInsideJunc) {
               iMustYield = true;
@@ -1819,6 +1847,24 @@
         }
         if (targetV <= 0.05 && veh.v < 0.75) veh.v = 0;
         veh.braking = mustBrake || veh.v < 0.75;
+        const dRsNow = Math.hypot(veh._pos.x - worldRefs.rsXY[0], veh._pos.z - (-worldRefs.rsXY[1]));
+        const dKsuNow = Math.hypot(veh._pos.x - worldRefs.ksuXY[0], veh._pos.z - (-worldRefs.ksuXY[1]));
+        if (dRsNow < 45) veh._enteredRs = true;
+        if (dKsuNow < 45) veh._enteredKsu = true;
+        if (veh.v < 1.5) {
+          if (dRsNow < 95) veh.rsZoneWaitSec = Math.min(75, (veh.rsZoneWaitSec || 0) + dt);
+          if (dKsuNow < 95) veh.ksuZoneWaitSec = Math.min(75, (veh.ksuZoneWaitSec || 0) + dt);
+        }
+        if (veh._enteredRs && !veh._loggedRs && dRsNow > 70) {
+          veh._loggedRs = true;
+          state.rsRecentDelays.push(Math.min(80, (veh.rsZoneWaitSec || 0) + 4.5));
+          if (state.rsRecentDelays.length > 48) state.rsRecentDelays.shift();
+        }
+        if (veh._enteredKsu && !veh._loggedKsu && dKsuNow > 70) {
+          veh._loggedKsu = true;
+          state.ksuRecentDelays.push(Math.min(80, (veh.ksuZoneWaitSec || 0) + 4.2));
+          if (state.ksuRecentDelays.length > 48) state.ksuRecentDelays.shift();
+        }
         if (veh.v < 1.2) {
           veh.waitSec += dt;
           veh.cumWaitSec = Math.min(180, veh.cumWaitSec + dt);
@@ -1851,10 +1897,10 @@
             const stopLine = (!st.pelicanOnly && veh.group === "SM") ? st.sSm : st.s;
             const prevFront = prevS + veh.len * 0.5;
             const curFront = veh.s + veh.len * 0.5;
-            if (prevFront <= stopLine + 0.35 && curFront > stopLine - 0.15) {
+            if (prevFront <= stopLine + 0.35 && curFront > stopLine - 0.42) {
               const sig = evalSignalState(state.simTime, cfg, st.node, st.leg);
               if (sig.state === "RED") {
-                veh.s = Math.max(prevS, stopLine - veh.len * 0.5 - 0.2);
+                veh.s = Math.min(prevS, stopLine - veh.len * 0.5 - 0.45);
                 veh.v = 0;
                 veh.braking = true;
               }
@@ -1875,6 +1921,7 @@
           const fAx = _tmpSpawnDir.x, fAz = _tmpSpawnDir.z;
           const rAx = fAz, rAz = -fAx;
           let wouldHit = false;
+          let hitOb = null;
           for (let gdz = -1; gdz <= 1 && !wouldHit; gdz++) {
             const grz = gcz + gdz;
             if (grz < 0 || grz >= GRID_ROWS) continue;
@@ -1899,7 +1946,7 @@
                 else if (Math.abs(ddx * rAx + ddz * rAz) >= aWidH + bLenH * Math.abs(fBx * rAx + fBz * rAz) + bWidH * Math.abs(rBx * rAx + rBz * rAz) - 0.04) sep = true;
                 else if (Math.abs(ddx * fBx + ddz * fBz) >= bLenH + aLenH * Math.abs(fAx * fBx + fAz * fBz) + aWidH * Math.abs(rAx * fBx + rAz * fBz) - 0.04) sep = true;
                 else if (Math.abs(ddx * rBx + ddz * rBz) >= bWidH + aLenH * Math.abs(fAx * rBx + fAz * rBz) + aWidH * Math.abs(rAx * rBx + rAz * rBz) - 0.04) sep = true;
-                if (!sep) { wouldHit = true; break; }
+                if (!sep) { wouldHit = true; hitOb = ob; break; }
               }
             }
           }
@@ -1907,6 +1954,31 @@
             veh.s = prevS;
             veh.v = 0;
             veh.braking = true;
+            // Organic micro-yield backoff when two stopped vehicles graze corners near/inside YBJ >= 4s (0 collisions, 0 vanish!)
+            if (hitOb && (isInsideJunctionBox(veh) || isInsideJunctionBox(hitOb)) && (veh.waitSec || 0) >= 4.0 && hitOb.v < 0.25 && (hitOb.waitSec || 0) >= 3.5) {
+              const backTarget = (veh.route.turnDir === 0 && hitOb.route.turnDir !== 0)
+                ? hitOb
+                : (hitOb.route.turnDir === 0 && veh.route.turnDir !== 0)
+                  ? veh
+                  : (veh.id > hitOb.id ? veh : hitOb);
+              const stepBack = 0.45;
+              if (backTarget.s > stepBack + 4.0) {
+                let rearClear = true;
+                for (let r = 0; r < state.vehicles.length; r++) {
+                  const rv = state.vehicles[r];
+                  if (rv === backTarget || !rv.visible) continue;
+                  if (rv.route === backTarget.route && rv.s < backTarget.s && (backTarget.s - stepBack - backTarget.len * 0.5) - (rv.s + rv.len * 0.5) < 0.75) {
+                    rearClear = false;
+                    break;
+                  }
+                }
+                if (rearClear) {
+                  backTarget.s -= stepBack;
+                  sampleRouteInto(backTarget.route.poly, backTarget.s, effectiveRouteLat(backTarget, backTarget.s), backTarget._pos, backTarget._dir);
+                  backTarget._yaw = Math.atan2(backTarget._dir.x, backTarget._dir.z);
+                }
+              }
+            }
           } else {
             veh._pos.x = _tmpSpawnPos.x;
             veh._pos.z = _tmpSpawnPos.z;
@@ -1976,9 +2048,12 @@
       const scaleRate = Math.max(0.25, Math.min(1.56, (demandVehH / 3960) * scDyn.maxVehMul));
       const entryClearM = cfg.scenario === "alt0" ? 6.4 : cfg.scenario === "alt1" ? 12.5 : 17.5;
 
+      const maxGlobalVeh = cfg.scenario === "alt0" ? 236 : 200;
       for (let rIdx = 0; rIdx < routes.length; rIdx++) {
+        if (state.vehicles.length >= maxGlobalVeh) break;
         const rt = routes[rIdx];
-        const routeTargetRate = (demandVehH / 3600) * rt.rateShare * 0.88 * scDyn.demandMul;
+        const minorAlt0Boost = (cfg.scenario === "alt0" && !rt.isMajor) ? 1.12 : 1.0;
+        const routeTargetRate = (demandVehH / 3600) * rt.rateShare * 0.88 * scDyn.demandMul * minorAlt0Boost;
         const minHeadwayS = Math.max(0.38, 1.0 / Math.max(0.08, routeTargetRate));
         const lastT = state.lastSpawn[rt.id] ?? -10;
         if (state.simTime - lastT < minHeadwayS) continue;
@@ -2007,11 +2082,29 @@
       }
     }
 
+    function measureContiguousQueueM(items, maxCapM) {
+      if (!items || items.length === 0) return 0;
+      items.sort((a, b) => a.frontDist - b.frontDist);
+      if (items[0].frontDist > 22.0) return 0;
+      let tailDist = items[0].backDist;
+      for (let i = 1; i < items.length; i++) {
+        const gap = items[i].frontDist - tailDist;
+        if (gap <= 15.5) {
+          if (items[i].backDist > tailDist) tailDist = items[i].backDist;
+        } else {
+          break;
+        }
+      }
+      const q = Math.min(maxCapM, Math.max(0, tailDist));
+      return q < 4.0 ? 0 : Number(q.toFixed(1));
+    }
+
     function updateMetricsAndCollisionAudit(cfg, warmupOnly = false) {
       let spdSum = 0;
       let vehCnt = 0;
-      let ksuEbLen = 0, ksuSouthLen = 0, linkEbLen = 0, rsWbLen = 0, rsSouthLen = 0;
-      let rsWaitSum = 0, rsWaitCnt = 0, ksuWaitSum = 0, ksuWaitCnt = 0;
+      const qBuckets = { ksuEb: [], ksuSouth: [], ksuWb: [], linkEb: [], rsWb: [], rsSouth: [] };
+      let rsActiveWaitSum = 0, rsActiveWaitCnt = 0;
+      let ksuActiveWaitSum = 0, ksuActiveWaitCnt = 0;
 
       for (let i = 0; i < state.vehicles.length; i++) {
         const v = state.vehicles[i];
@@ -2020,21 +2113,45 @@
         spdSum += v.v;
         const dRs = Math.hypot(v._pos.x - worldRefs.rsXY[0], v._pos.z - (-worldRefs.rsXY[1]));
         const dKsu = Math.hypot(v._pos.x - worldRefs.ksuXY[0], v._pos.z - (-worldRefs.ksuXY[1]));
-        if (dRs < 120) { rsWaitSum += Math.min(95, v.recentWaitSec ?? v.cumWaitSec ?? 0); rsWaitCnt++; }
-        if (dKsu < 120) { ksuWaitSum += Math.min(95, v.recentWaitSec ?? v.cumWaitSec ?? 0); ksuWaitCnt++; }
+        if (dRs < 95) {
+          rsActiveWaitSum += Math.min(120, (v.rsZoneWaitSec || 0) + 4.5);
+          rsActiveWaitCnt++;
+        }
+        if (dKsu < 95) {
+          ksuActiveWaitSum += Math.min(120, (v.ksuZoneWaitSec || 0) + 4.2);
+          ksuActiveWaitCnt++;
+        }
 
-        if (v.v < 2.2) {
+        if (v.v < 2.6) {
           const qk = v.route.queueKey || {};
-          if (qk.ksu && v.s >= qk.ksu[0] && v.s <= qk.ksu[1]) ksuEbLen = Math.max(ksuEbLen, qk.ksu[1] - v.s);
-          if (qk.ksuSouth && v.s >= qk.ksuSouth[0] && v.s <= qk.ksuSouth[1]) ksuSouthLen = Math.max(ksuSouthLen, qk.ksuSouth[1] - v.s);
-          if (qk.link && v.s >= qk.link[0] && v.s <= qk.link[1]) linkEbLen = Math.max(linkEbLen, qk.link[1] - v.s);
-          if (qk.rs && v.s >= qk.rs[0] && v.s <= qk.rs[1]) rsWbLen = Math.max(rsWbLen, qk.rs[1] - v.s);
-          if (qk.rsSouth && v.s >= qk.rsSouth[0] && v.s <= qk.rsSouth[1]) rsSouthLen = Math.max(rsSouthLen, qk.rsSouth[1] - v.s);
+          const pushItem = (arr, range) => {
+            if (!range || v.s < range[0] || v.s > range[1]) return;
+            const stopRef = range[1] - 4.0;
+            const distCenter = Math.max(0, stopRef - v.s);
+            arr.push({
+              frontDist: Math.max(0, distCenter - v.len * 0.5),
+              backDist: distCenter + v.len * 0.5,
+            });
+          };
+          pushItem(qBuckets.ksuEb, qk.ksu);
+          pushItem(qBuckets.ksuSouth, qk.ksuSouth);
+          pushItem(qBuckets.ksuWb, qk.ksuWb);
+          pushItem(qBuckets.linkEb, qk.link);
+          pushItem(qBuckets.rsWb, qk.rs);
+          pushItem(qBuckets.rsSouth, qk.rsSouth);
         }
       }
 
+      const ksuEbLen = measureContiguousQueueM(qBuckets.ksuEb, 125);
+      const ksuSouthLen = measureContiguousQueueM(qBuckets.ksuSouth, 115);
+      const ksuWbLen = measureContiguousQueueM(qBuckets.ksuWb, 105);
+      const linkEbLen = measureContiguousQueueM(qBuckets.linkEb, 115);
+      const rsWbLen = measureContiguousQueueM(qBuckets.rsWb, 125);
+      const rsSouthLen = measureContiguousQueueM(qBuckets.rsSouth, 115);
+
       state.queueByCorridor.ksuEb = ksuEbLen;
       state.queueByCorridor.ksuSouth = ksuSouthLen;
+      state.queueByCorridor.ksuWb = ksuWbLen;
       state.queueByCorridor.linkEb = linkEbLen;
       state.queueByCorridor.rsWb = rsWbLen;
       state.queueByCorridor.rsSouth = rsSouthLen;
@@ -2146,48 +2263,53 @@
         }
       }
 
-      // Real-time Dynamic Telemetry reacting to friction, weather, APILL, & live queues
-      const dynHr = state.dynamicHour ?? 17;
-      const met = window.SIM3D.SSOT?.getScenarioMetricsForYear?.(
-        cfg.scenario || "alt0",
-        cfg.year || "2026",
-        cfg.period || "sore",
-        dynHr,
-        cfg.volScale ?? 1.0
-      );
-      const dynAdj = window.SIM3D.SSOT?.computeDynamicAdjustmentFactor?.(
-        cfg.scenario || "alt0",
-        cfg.frictionPct ?? 75,
-        cfg.weatherMode || cfg.weather || "clear",
-        cfg
-      ) || 1.0;
+      // 100% Pure Live Physical Telemetry (0% Static PKJI Blending!) - Matches Map & 3D Ribbons 1:1
+      const rsLegs = [
+        { key: "south", label: "Kaki R. Saleh", val: rsSouthLen },
+        { key: "wb", label: "Tole Timur", val: rsWbLen },
+        { key: "linkEb", label: "Segmen Yogya", val: linkEbLen },
+      ];
+      rsLegs.sort((a, b) => b.val - a.val);
+      const rsQueueM = Math.round(rsLegs[0].val);
+      const rsQueueLeg = rsQueueM >= 6 ? rsLegs[0].label : "Lancar";
 
-      const liveRsQ = Math.max(rsWbLen, rsSouthLen, linkEbLen * 0.85);
-      const liveKsuQ = Math.max(ksuEbLen, ksuSouthLen);
-      const ssotRsQ = (met?.rs?.qEff ?? 80) * dynAdj;
-      const ssotKsuQ = (met?.ksu?.qEff ?? 55) * dynAdj;
-      const ssotRsT = (met?.rs?.tEff ?? 15.0) * dynAdj;
-      const ssotKsuT = (met?.ksu?.tEff ?? 11.0) * dynAdj;
-      const liveRsWait = rsWaitCnt > 0 ? Math.min(110, rsWaitSum / rsWaitCnt) : ssotRsT;
-      const liveKsuWait = ksuWaitCnt > 0 ? Math.min(110, ksuWaitSum / ksuWaitCnt) : ssotKsuT;
+      const ksuLegs = [
+        { key: "south", label: "Kaki KSU", val: ksuSouthLen },
+        { key: "eb", label: "Tole Barat", val: ksuEbLen },
+        { key: "wb", label: "Segmen Yogya", val: ksuWbLen },
+      ];
+      ksuLegs.sort((a, b) => b.val - a.val);
+      const ksuQueueM = Math.round(ksuLegs[0].val);
+      const ksuQueueLeg = ksuQueueM >= 6 ? ksuLegs[0].label : "Lancar";
 
-      let waitingCnt = 0;
-      for (let i = 0; i < state.vehicles.length; i++) if (state.vehicles[i].v < 1.5) waitingCnt++;
-      const liveWaitRatio = vehCnt > 0 ? waitingCnt / vehCnt : 0;
+      const rsPassedSum = state.rsRecentDelays.reduce((acc, x) => acc + x, 0);
+      const rsDenom = state.rsRecentDelays.length + rsActiveWaitCnt * 0.65;
+      const rsNumer = rsPassedSum + rsActiveWaitSum * 0.65;
+      const rawRsDelay = rsDenom > 0 ? (rsNumer / rsDenom) : (4.5 + rsQueueM * 0.12);
+      const avgDelayS = Number(Math.min(135, Math.max(4.5, rawRsDelay)).toFixed(2));
 
-      const rsQueueM = Math.round(liveRsQ * 0.50 + ssotRsQ * 0.50);
-      const ksuQueueM = Math.round(liveKsuQ * 0.50 + ssotKsuQ * 0.50);
-      const boundedDelay = Math.min(135, Math.max(4.5, (liveRsWait * 0.38 + ssotRsT * 0.62) + liveWaitRatio * 5.2));
-      const avgDelayS = Number(boundedDelay.toFixed(2));
+      const ksuPassedSum = state.ksuRecentDelays.reduce((acc, x) => acc + x, 0);
+      const ksuDenom = state.ksuRecentDelays.length + ksuActiveWaitCnt * 0.65;
+      const ksuNumer = ksuPassedSum + ksuActiveWaitSum * 0.65;
+      const rawKsuDelay = ksuDenom > 0 ? (ksuNumer / ksuDenom) : (4.2 + ksuQueueM * 0.11);
+      const ksuDelayS = Number(Math.min(125, Math.max(4.2, rawKsuDelay)).toFixed(2));
+
       const rawSpeedKmh = vehCnt > 0 ? (spdSum / vehCnt) * 3.6 : 30.0;
-      const avgSpeedKmh = Math.max(4.5, Math.min(52.0, rawSpeedKmh));
+      const avgSpeedKmh = Math.max(4.0, Math.min(52.0, rawSpeedKmh));
+
+      const rsQueueBreakdown = { south: Math.round(rsSouthLen), wb: Math.round(rsWbLen), linkEb: Math.round(linkEbLen) };
+      const ksuQueueBreakdown = { south: Math.round(ksuSouthLen), eb: Math.round(ksuEbLen), wb: Math.round(ksuWbLen) };
 
       state.liveTelemetry = {
         rsWaitS: avgDelayS,
-        ksuWaitS: Number(Math.min(110, Math.max(4.0, liveKsuWait * 0.38 + ssotKsuT * 0.62)).toFixed(2)),
+        ksuWaitS: ksuDelayS,
         speedKmh: avgSpeedKmh,
-        ssotRsQ,
-        ssotKsuQ,
+        rsQueueM,
+        ksuQueueM,
+        rsQueueLeg,
+        ksuQueueLeg,
+        rsQueueBreakdown,
+        ksuQueueBreakdown,
       };
 
       return {
@@ -2196,6 +2318,10 @@
         avgDelayS,
         rsQueueM,
         ksuQueueM,
+        rsQueueLeg,
+        ksuQueueLeg,
+        rsQueueBreakdown,
+        ksuQueueBreakdown,
         queueByCorridor: state.queueByCorridor,
         vehCollisions: state.vehCollisions,
         redViolations: state.redViolations,
@@ -2208,64 +2334,64 @@
       if (!hm || !hm.visible || !hm.userData) return;
       const ud = hm.userData;
       const q = state.queueByCorridor;
-      const sc = cfg?.scenario || "alt0";
-      const scDyn = getScDyn(sc);
-      const ssotRsQ = state.liveTelemetry?.ssotRsQ ?? 80;
-      const ssotKsuQ = state.liveTelemetry?.ssotKsuQ ?? 55;
 
-      // Blend physical live queue with scenario-calibrated SSOT queue so ALT-0..ALT-3 immediately show true congestion footprint
-      const effKsuEb = (q.ksuEb * 0.52 + ssotKsuQ * 0.48) * scDyn.queueVisualScale;
-      const effKsuS = (q.ksuSouth * 0.52 + ssotKsuQ * 0.42) * scDyn.queueVisualScale;
-      const effLink = (q.linkEb * 0.52 + ssotRsQ * 0.48) * scDyn.queueVisualScale;
-      const effRsWb = (q.rsWb * 0.52 + ssotRsQ * 0.44) * scDyn.queueVisualScale;
-      const effRsS = (q.rsSouth * 0.52 + ssotRsQ * 0.46) * scDyn.queueVisualScale;
-
-      function applyRibbon(mesh, qMeters, baseCapM) {
+      // 1:1 Exact Physical Queue Ribbon (0% Static PKJI Blending!)
+      function applyRibbon(mesh, qMeters) {
         if (!mesh || !mesh.geometry || !mesh.userData) return;
         const segCount = mesh.userData.segCount || 20;
-        if (qMeters < 8) {
+        const totalLen = Math.max(20, mesh.userData.totalLen || 110);
+        if (qMeters < 6) {
           mesh.visible = false;
           return;
         }
         mesh.visible = true;
-        const ratio = Math.max(0.08, Math.min(1.0, (qMeters + 10) / Math.max(40, baseCapM)));
-        const drawSegs = Math.max(2, Math.min(segCount, Math.round(segCount * ratio)));
+        const ratio = Math.max(0.05, Math.min(1.0, qMeters / totalLen));
+        const drawSegs = Math.max(1, Math.min(segCount, Math.round(segCount * ratio)));
         mesh.geometry.setDrawRange(0, drawSegs * 6);
-        if (qMeters > baseCapM * 0.62 || (sc === "alt0" && qMeters > baseCapM * 0.36)) {
-          mesh.material.color.setHex(qMeters > baseCapM * 0.85 ? 0x991b1b : 0xdc2626);
-          mesh.material.opacity = 0.52;
-        } else if (qMeters > baseCapM * 0.24 || sc === "alt0") {
-          mesh.material.color.setHex(0xf59e0b);
+        if (qMeters >= 65) {
+          mesh.material.color.setHex(qMeters >= 95 ? 0x991b1b : 0xdc2626);
+          mesh.material.opacity = 0.50;
+        } else if (qMeters >= 28) {
+          mesh.material.color.setHex(0xdc2626);
           mesh.material.opacity = 0.42;
         } else {
           mesh.material.color.setHex(0xf59e0b);
-          mesh.material.opacity = 0.22;
+          mesh.material.opacity = 0.34;
         }
       }
 
-      applyRibbon(ud.qKsuEb, effKsuEb, 120);
-      applyRibbon(ud.qKsuSouth, effKsuS, 95);
-      applyRibbon(ud.qLinkEb, effLink, 195);
-      applyRibbon(ud.qRsWb, effRsWb, 120);
-      applyRibbon(ud.qRsSouth, effRsS, 95);
+      applyRibbon(ud.qKsuEb, q.ksuEb || 0);
+      applyRibbon(ud.qKsuSouth, q.ksuSouth || 0);
+      applyRibbon(ud.qKsuWb, q.ksuWb || 0);
+      applyRibbon(ud.qLinkEb, q.linkEb || 0);
+      applyRibbon(ud.qRsWb, q.rsWb || 0);
+      applyRibbon(ud.qRsSouth, q.rsSouth || 0);
 
       if (ud.qKsuEb?.material?.map) {
         ud.qKsuEb.material.map.offset.y -= dt * 0.42;
       }
 
-      const ksuLoad = Math.max(effKsuEb / 120, effKsuS / 95);
-      const rsLoad = Math.max(effRsWb / 120, effRsS / 95, effLink / 195);
+      const maxKsuQ = Math.max(q.ksuEb || 0, q.ksuSouth || 0, q.ksuWb || 0);
+      const maxRsQ = Math.max(q.rsWb || 0, q.rsSouth || 0, q.linkEb || 0);
+      const ksuLoad = Math.min(1.0, maxKsuQ / 100);
+      const rsLoad = Math.min(1.0, maxRsQ / 100);
       if (ud.hmKsu) {
-        const sK = 0.80 + Math.min(0.75, ksuLoad * 0.72);
-        ud.hmKsu.scale.set(sK, sK, 1);
-        ud.hmKsu.material.color.setHex(ksuLoad > 0.52 || sc === "alt0" ? 0xdc2626 : 0xf59e0b);
-        ud.hmKsu.material.opacity = Math.min(0.48, 0.16 + ksuLoad * 0.32);
+        ud.hmKsu.visible = maxKsuQ >= 8;
+        if (ud.hmKsu.visible) {
+          const sK = 0.75 + Math.min(0.75, ksuLoad * 0.72);
+          ud.hmKsu.scale.set(sK, sK, 1);
+          ud.hmKsu.material.color.setHex(maxKsuQ >= 45 ? 0xdc2626 : 0xf59e0b);
+          ud.hmKsu.material.opacity = Math.min(0.48, 0.16 + ksuLoad * 0.32);
+        }
       }
       if (ud.hmRs) {
-        const sR = 0.80 + Math.min(0.75, rsLoad * 0.72);
-        ud.hmRs.scale.set(sR, sR, 1);
-        ud.hmRs.material.color.setHex(rsLoad > 0.52 || sc === "alt0" ? 0xdc2626 : 0xf59e0b);
-        ud.hmRs.material.opacity = Math.min(0.52, 0.18 + rsLoad * 0.34);
+        ud.hmRs.visible = maxRsQ >= 8;
+        if (ud.hmRs.visible) {
+          const sR = 0.75 + Math.min(0.75, rsLoad * 0.72);
+          ud.hmRs.scale.set(sR, sR, 1);
+          ud.hmRs.material.color.setHex(maxRsQ >= 45 ? 0xdc2626 : 0xf59e0b);
+          ud.hmRs.material.opacity = Math.min(0.52, 0.18 + rsLoad * 0.34);
+        }
       }
     }
 
@@ -2657,10 +2783,12 @@
       state.blinkerAudit = { checked: 0, wrongSide: 0 };
       state.maxJuncStallSec = 0;
       state.vanishedCount = 0;
+      state.rsRecentDelays = [];
+      state.ksuRecentDelays = [];
       state.pedestrians = [];
       state.marshalState = {
         ksu: { phase: cfg.scenario === "alt0" ? "MINOR_GO" : "MAJOR_GO", timer: 0, minorWaitCount: 0 },
-        rs: { phase: "MAJOR_GO", timer: 0, minorWaitCount: 0 },
+        rs: { phase: cfg.scenario === "alt0" ? "MAJOR_GO" : "MAJOR_GO", timer: 0, minorWaitCount: 0 },
         yogya: { phase: cfg.scenario === "alt0" ? "STOP_FOR_PED" : "FLOW", timer: 0, pedWaiting: false },
       };
       syncPedestrians(cfg, wRefs);
@@ -2670,14 +2798,18 @@
       const yrScale = Math.max(8.5, baseYrStep * scDyn.seedStepMul);
       const minGapSq = cfg.scenario === "alt0" ? 5.4 * 5.4 : 11.5 * 11.5;
 
-      // On ALT-0, pack authentic bumper-to-bumper queues directly behind Simpang KSU & Yogya Depok first!
+      // On ALT-0, pack authentic bumper-to-bumper queues directly behind Simpang KSU, Yogya Depok, & Simpang R. Saleh!
       if (cfg.scenario === "alt0") {
+        const yrBonus = cfg.year === "2046" ? 3 : cfg.year === "2041" ? 2 : 0;
         const seedZones = [
-          { rid: "TOLE_EB", stopNode: "ksu", count: 14 },
-          { rid: "TOLE_EB", stopNode: "yogya_existing", count: 12 },
-          { rid: "TOLE_WB", stopNode: "yogya_existing", count: 14 },
-          { rid: "TOLE_WB", stopNode: "ksu", count: 12 },
-          { rid: "KSU_TO_EB", stopNode: "ksu", count: 10 },
+          { rid: "TOLE_EB", stopNode: "ksu", count: 10 + yrBonus },
+          { rid: "TOLE_EB", stopNode: "yogya_existing", count: 9 + yrBonus },
+          { rid: "TOLE_EB", stopNode: "rs", count: 7 + yrBonus },
+          { rid: "TOLE_WB", stopNode: "rs", count: 8 + yrBonus },
+          { rid: "TOLE_WB", stopNode: "yogya_existing", count: 10 + yrBonus },
+          { rid: "TOLE_WB", stopNode: "ksu", count: 9 + yrBonus },
+          { rid: "KSU_TO_EB", stopNode: "ksu", count: 8 + yrBonus },
+          { rid: "RS_TO_WB", stopNode: "rs", count: 8 + yrBonus },
         ];
         for (const sz of seedZones) {
           const rt = routeById[sz.rid];

@@ -2231,10 +2231,11 @@
     }
 
     const qKsuEb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sKsuOnTole - 18, Math.max(8, sKsuOnTole - 138), 2.1, false), 3.4, 0.096, queueTex);
-    const qKsuSouth = buildQueueCorridorMesh(sampleCorridorPts(ksuHelper, ksuHelper.totalLen - 17, Math.max(8, ksuHelper.totalLen - 112), 1.75, false), 2.9, 0.096, queueTex);
-    const qLinkEb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sRsOnTole - 17, Math.max(sKsuOnTole + 22, sRsOnTole - 212), 2.1, false), 3.4, 0.096, queueTex);
+    const qKsuSouth = buildQueueCorridorMesh(sampleCorridorPts(ksuHelper, ksuHelper.totalLen - 17, Math.max(8, ksuHelper.totalLen - 120), 1.75, false), 2.9, 0.096, queueTex);
+    const qKsuWb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sKsuOnTole + 18, Math.min(sYogyaOnTole - 26, sKsuOnTole + 112), -2.1, true), 3.4, 0.096, queueTex);
+    const qLinkEb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sRsOnTole - 17, Math.max(sYogyaOnTole + 22, sRsOnTole - 122), 2.1, false), 3.4, 0.096, queueTex);
     const qRsWb = buildQueueCorridorMesh(sampleCorridorPts(toleHelper, sRsOnTole + 17, Math.min(toleHelper.totalLen - 8, sRsOnTole + 137), -2.1, true), 3.4, 0.096, queueTex);
-    const qRsSouth = buildQueueCorridorMesh(sampleCorridorPts(rsHelper, rsHelper.totalLen - 16, Math.max(8, rsHelper.totalLen - 111), 1.45, false), 2.5, 0.096, queueTex);
+    const qRsSouth = buildQueueCorridorMesh(sampleCorridorPts(rsHelper, rsHelper.totalLen - 16, Math.max(8, rsHelper.totalLen - 120), 1.45, false), 2.5, 0.096, queueTex);
 
     const makeHalo = (pos3) => {
       const m = new THREE.Mesh(
@@ -2260,8 +2261,8 @@
     const hmKsu = makeHalo(pt(ksuXY[0], ksuXY[1], 0.098));
     const hmRs = makeHalo(pt(rsXY[0], rsXY[1], 0.098));
 
-    [qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs].forEach((m) => { if (m) refs.heatmapGroup.add(m); });
-    refs.heatmapGroup.userData = { qKsuEb, qKsuSouth, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs };
+    [qKsuEb, qKsuSouth, qKsuWb, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs].forEach((m) => { if (m) refs.heatmapGroup.add(m); });
+    refs.heatmapGroup.userData = { qKsuEb, qKsuSouth, qKsuWb, qLinkEb, qRsWb, qRsSouth, hmKsu, hmRs };
 
     // 8F. Directional Traffic Congestion Pattern Layer (8 Corridor Segments merged into 1 Vertex-Color Mesh = +1 Draw Call, 100.00% Inside Asphalt!)
     refs.gmapsTrafficRanges = {};

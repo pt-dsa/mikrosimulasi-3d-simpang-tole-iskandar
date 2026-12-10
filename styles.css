@@ -996,7 +996,19 @@ abbr.abbr-term:focus-visible {
 }
 .kpi-head > span:first-child { min-inline-size: 0; }
 .kpi-head .info-dot { flex-shrink: 0; }
-.kpi-card strong { font-size: 1.14rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.kpi-card strong { font-size: 1.14rem; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.15; }
+.kpi-sub {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-sub.is-warn { color: var(--accent-amber); }
+.kpi-sub.is-bad { color: var(--accent-red); }
 
 .los-banner {
   display: flex;
